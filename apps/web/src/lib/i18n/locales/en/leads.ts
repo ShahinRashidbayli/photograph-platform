@@ -199,8 +199,7 @@ export const leads = {
   'request.budget.range': '{from} – {to}',
   'request.budget.over': 'Over {amount}',
   'request.okTitle': 'Request sent',
-  'request.okText':
-    'You will receive a personal reply with availability and packages within a few hours.',
+  'request.okText': 'You will receive a personal reply with availability and next steps.',
   'request.error.rateLimited': 'Too many requests — please try again in a few minutes.',
   'request.error.notFound': 'This studio could not be found.',
   'request.error.failed': 'Your request could not be sent. Please try again.',

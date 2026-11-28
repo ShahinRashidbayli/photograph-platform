@@ -195,7 +195,7 @@ export const leads: Record<keyof EnLeads, string> = {
   'request.budget.over': 'Über {amount}',
   'request.okTitle': 'Anfrage gesendet',
   'request.okText':
-    'Sie bekommen in wenigen Stunden eine persönliche Antwort mit freien Terminen und Paketen.',
+    'Sie bekommen eine persönliche Antwort mit freien Terminen und den nächsten Schritten.',
   'request.error.rateLimited':
     'Zu viele Anfragen — bitte versuchen Sie es in ein paar Minuten erneut.',
   'request.error.notFound': 'Dieses Studio wurde nicht gefunden.',

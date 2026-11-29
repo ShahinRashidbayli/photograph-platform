@@ -70,7 +70,7 @@ class ImageSignatureTest {
     @Test
     void requireImageNamesTheAcceptedFormatsWhenTheBytesAreNotAnImage() {
         assertThatThrownBy(() -> ImageSignature.requireImage(Optional.of(ascii("plain text"))))
-            .isInstanceOf(IllegalArgumentException.class)
+            .isInstanceOf(RejectedUploadException.class)
             .hasMessageContaining("JPEG, PNG, WEBP and AVIF");
     }
 

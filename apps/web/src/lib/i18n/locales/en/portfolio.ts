@@ -51,6 +51,12 @@ export const portfolio = {
   'portfolio.category.deleteError': 'Could not delete the category.',
 
   'portfolio.dismiss': 'Dismiss',
+
+  // The studio's public page (/p/…), read by its visitors — not the photographer.
+  'portfolio.public.contact.label': 'Get in touch',
+  'portfolio.public.contact.title': "Let's plan your session.",
+  'portfolio.public.contact.lede':
+    'Tell {name} a few details about your event. You will receive a personal reply with availability and next steps.',
 } as const;
 
 export type EnPortfolio = typeof portfolio;

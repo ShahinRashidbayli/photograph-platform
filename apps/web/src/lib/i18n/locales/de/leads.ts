@@ -178,7 +178,7 @@ export const leads: Record<keyof EnLeads, string> = {
   // ── Public request form (r/[subdomain], embedded on p/[subdomain]) ──────
   'request.title': 'Shooting anfragen',
   'request.lede':
-    'Schicken Sie {name} ein paar Details zu Ihrem Shooting — Sie bekommen bald eine Antwort.',
+    'Schicken Sie {name} ein paar Details zu Ihrem Shooting — Sie bekommen eine persönliche Antwort.',
   'request.name': 'Ihr Name',
   'request.email': 'E-Mail',
   'request.phone': 'Telefon (optional)',
@@ -195,7 +195,7 @@ export const leads: Record<keyof EnLeads, string> = {
   'request.budget.over': 'Über {amount}',
   'request.okTitle': 'Anfrage gesendet',
   'request.okText':
-    'Sie bekommen in wenigen Stunden eine persönliche Antwort mit freien Terminen und Paketen.',
+    'Sie bekommen eine persönliche Antwort mit freien Terminen und den nächsten Schritten.',
   'request.error.rateLimited':
     'Zu viele Anfragen — bitte versuchen Sie es in ein paar Minuten erneut.',
   'request.error.notFound': 'Dieses Studio wurde nicht gefunden.',

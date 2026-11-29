@@ -75,7 +75,7 @@ export const settings: Record<keyof EnSettings, string> = {
   'settings.packages.loadError': 'Pakete konnten nicht geladen werden.',
   'settings.packages.empty': 'Noch keine Pakete',
   'settings.packages.emptyBody':
-    'Lege ein Preispaket an, um die automatische Preisübernahme bei Buchungen zu nutzen. Kunden sehen diese Pakete auf deiner öffentlichen Seite.',
+    'Lege ein Preispaket an, um die automatische Preisübernahme bei Buchungen zu nutzen.',
   'settings.packages.name': 'Paketname *',
   'settings.packages.namePlaceholder': 'z. B. Hochzeit Standard',
   'settings.packages.price': 'Preis (€) *',

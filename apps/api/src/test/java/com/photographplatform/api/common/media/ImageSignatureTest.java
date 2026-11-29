@@ -64,19 +64,19 @@ class ImageSignatureTest {
     @Test
     void requireImageAcceptsAnImage() {
         assertThatNoException().isThrownBy(() ->
-            RejectedUploadException.requireImage(Optional.of(bytes(0xFF, 0xD8, 0xFF, 0xE1))));
+            ImageSignature.requireImage(Optional.of(bytes(0xFF, 0xD8, 0xFF, 0xE1))));
     }
 
     @Test
     void requireImageNamesTheAcceptedFormatsWhenTheBytesAreNotAnImage() {
-        assertThatThrownBy(() -> RejectedUploadException.requireImage(Optional.of(ascii("plain text"))))
+        assertThatThrownBy(() -> ImageSignature.requireImage(Optional.of(ascii("plain text"))))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("JPEG, PNG, WEBP and AVIF");
     }
 
     @Test
     void requireImageSaysTheUploadDidNotArriveWhenThereIsNoObject() {
-        assertThatThrownBy(() -> RejectedUploadException.requireImage(Optional.empty()))
+        assertThatThrownBy(() -> ImageSignature.requireImage(Optional.empty()))
             .isInstanceOf(RejectedUploadException.class)
             .hasMessageContaining("did not arrive");
     }

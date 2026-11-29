@@ -342,8 +342,7 @@ public class GalleryService {
         photo.setFileSizeBytes(sizeBytes);
         photo = deliveryPhotoRepository.save(photo);
 
-        String uploadUrl = storage
-            .orElseThrow(() -> new IllegalStateException("R2 storage not configured"))
+        String uploadUrl = requireStorage()
             .generateUploadUrl(r2Key, type.contentType(), sizeBytes);
         return new InitiateUploadResponse(photo.getId(), r2Key, uploadUrl, type.contentType());
     }
@@ -358,9 +357,8 @@ public class GalleryService {
         DeliveryPhoto photo = deliveryPhotoRepository.findById(photoId)
             .orElseThrow(() -> new NotFoundException("Photo not found: " + photoId));
         try {
-            RejectedUploadException.requireImage(storage
-                .orElseThrow(() -> new IllegalStateException("R2 storage not configured"))
-                .readHead(photo.getR2Key(), ImageSignature.HEADER_BYTES));
+            ImageSignature.requireImage(
+                requireStorage().readHead(photo.getR2Key(), ImageSignature.HEADER_BYTES));
         } catch (RejectedUploadException ex) {
             // Committed despite the exception (noRollbackFor): the row goes, its
             // object after commit, and no thumbnail or watermark is started.
@@ -659,6 +657,10 @@ public class GalleryService {
 
     private String presignedUrl(String r2Key) {
         return storage.map(s -> s.generateDownloadUrl(r2Key)).orElse(null);
+    }
+
+    private R2StorageService requireStorage() {
+        return storage.orElseThrow(() -> new IllegalStateException("R2 storage not configured"));
     }
 
     /**

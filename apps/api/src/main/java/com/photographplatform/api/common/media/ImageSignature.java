@@ -2,6 +2,7 @@ package com.photographplatform.api.common.media;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Optional;
 
 /**
  * Decides from a file's first bytes whether it is one of the image types
@@ -61,6 +62,26 @@ public final class ImageSignature {
             || startsWith(head, 0, PNG)
             || startsWith(head, 0, RIFF) && startsWith(head, 8, WEBP)
             || isAvif(head);
+    }
+
+    /**
+     * Checks what object storage holds for a just-completed upload.
+     *
+     * @param head the object's first {@link #HEADER_BYTES} bytes,
+     *             or empty when there is no object under the key
+     * @throws RejectedUploadException if the object is missing or is not a
+     *                                 JPEG, PNG, WEBP or AVIF image
+     */
+    public static void requireImage(Optional<byte[]> head) {
+        if (head.isEmpty()) {
+            // Object storage is read-after-write consistent, so a missing object
+            // is an upload that failed, not one that has yet to show up.
+            throw new RejectedUploadException("The upload did not arrive. Please upload the file again.");
+        }
+        if (!isAcceptedImage(head.get())) {
+            throw new RejectedUploadException(
+                "The uploaded file is not an image. Accepted types are JPEG, PNG, WEBP and AVIF.");
+        }
     }
 
     /**

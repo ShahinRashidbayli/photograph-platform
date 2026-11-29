@@ -111,7 +111,7 @@ public class PhotoService {
         Photo photo = photoRepository.findById(photoId)
             .orElseThrow(() -> new NotFoundException("Photo not found: " + photoId));
         try {
-            RejectedUploadException.requireImage(
+            ImageSignature.requireImage(
                 storage().readHead(photo.getR2Key(), ImageSignature.HEADER_BYTES));
         } catch (RejectedUploadException ex) {
             // Committed despite the exception (noRollbackFor), and thrown before

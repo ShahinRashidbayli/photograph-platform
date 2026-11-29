@@ -79,6 +79,12 @@ public class R2StorageService {
             .apiCallTimeout(Duration.ofSeconds(60))
             .build();
 
+    /** HTTP 404 without the {@code NoSuchKey} code, which some S3-compatible stores send. */
+    private static final int NOT_FOUND = 404;
+
+    /** HTTP 416: a range on an empty object, which has no first byte to start from. */
+    private static final int RANGE_NOT_SATISFIABLE = 416;
+
     private final S3Presigner presigner;
     private final S3Client s3Client;
     private final R2Properties props;
@@ -174,9 +180,6 @@ public class R2StorageService {
         return resp.asByteArray();
     }
 
-    /** HTTP 416: a range on an empty object, which has no first byte to start from. */
-    private static final int RANGE_NOT_SATISFIABLE = 416;
-
     /**
      * Reads at most the first {@code maxBytes} of an object, for checking what
      * an upload really is ({@code ImageSignature}) without pulling a 50 MB
@@ -199,6 +202,9 @@ public class R2StorageService {
         } catch (NoSuchKeyException ex) {
             return Optional.empty();
         } catch (S3Exception ex) {
+            if (ex.statusCode() == NOT_FOUND) {
+                return Optional.empty();
+            }
             if (ex.statusCode() == RANGE_NOT_SATISFIABLE) {
                 return Optional.of(new byte[0]);
             }

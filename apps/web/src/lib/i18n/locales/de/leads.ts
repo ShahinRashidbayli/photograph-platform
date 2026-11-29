@@ -178,7 +178,7 @@ export const leads: Record<keyof EnLeads, string> = {
   // ── Public request form (r/[subdomain], embedded on p/[subdomain]) ──────
   'request.title': 'Shooting anfragen',
   'request.lede':
-    'Schicken Sie {name} ein paar Details zu Ihrem Shooting — Sie bekommen bald eine Antwort.',
+    'Schicken Sie {name} ein paar Details zu Ihrem Shooting — Sie bekommen eine persönliche Antwort.',
   'request.name': 'Ihr Name',
   'request.email': 'E-Mail',
   'request.phone': 'Telefon (optional)',

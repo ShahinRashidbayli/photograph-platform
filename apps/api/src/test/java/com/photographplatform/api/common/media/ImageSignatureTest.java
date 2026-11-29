@@ -52,6 +52,15 @@ class ImageSignatureTest {
         assertThat(ImageSignature.isAcceptedImage(withTrailingAvif)).isFalse();
     }
 
+    /** ISOBMFF size 0: the box extends to the end of the file, so its compatible brands still count. */
+    @Test
+    void anAvifCompatibleBrandCountsWhenTheFtypBoxRunsToTheEndOfTheFile() {
+        byte[] head = ftyp("mif1", "mif1", "avif");
+        head[3] = 0;
+
+        assertThat(ImageSignature.isAcceptedImage(head)).isTrue();
+    }
+
     @Test
     void requireImageAcceptsAnImage() {
         assertThatNoException().isThrownBy(() ->

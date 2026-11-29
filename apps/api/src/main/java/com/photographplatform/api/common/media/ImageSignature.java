@@ -73,9 +73,10 @@ public final class ImageSignature {
             return false;
         }
         // The box declares its own size; brands past it belong to the next box.
+        // Size 0 means the box runs to the end of the file, so every brand read counts.
         long boxSize = ((head[0] & 0xFFL) << 24) | ((head[1] & 0xFFL) << 16)
             | ((head[2] & 0xFFL) << 8) | (head[3] & 0xFFL);
-        long end = Math.min(boxSize, head.length);
+        long end = boxSize == 0 ? head.length : Math.min(boxSize, head.length);
         if (isAvifBrand(head, 8)) {
             return true;
         }

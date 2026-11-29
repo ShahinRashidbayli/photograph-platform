@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from '@/lib/i18n';
 import RequestForm from '../../r/[subdomain]/RequestForm';
 import type { PublicPortfolioPayload } from './page';
 
@@ -717,6 +718,8 @@ function ContactSection({
   palette: Palette;
   variant: 'light' | 'dark';
 }) {
+  // In the visitor's language, like the request form beside it.
+  const { t } = useTranslation();
   return (
     <section
       id="contact"
@@ -738,7 +741,7 @@ function ContactSection({
           }}
         >
           <div>
-            <SectionLabel palette={palette}>Get in touch</SectionLabel>
+            <SectionLabel palette={palette}>{t('portfolio.public.contact.label')}</SectionLabel>
             <h2
               style={{
                 fontFamily: DISPLAY_FONT,
@@ -750,9 +753,7 @@ function ContactSection({
                 color: palette.text,
               }}
             >
-              Let&apos;s plan
-              <br />
-              your session.
+              {t('portfolio.public.contact.title')}
             </h2>
             <p
               style={{
@@ -763,8 +764,7 @@ function ContactSection({
                 maxWidth: 420,
               }}
             >
-              Tell {photographer.displayName} a few details about your event. You&apos;ll receive a
-              personal reply with availability and next steps.
+              {t('portfolio.public.contact.lede', { name: photographer.displayName })}
             </p>
           </div>
 

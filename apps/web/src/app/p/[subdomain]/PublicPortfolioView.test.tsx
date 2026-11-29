@@ -46,4 +46,12 @@ describe('PublicPortfolioView', () => {
     expect(screen.queryByText(/^Languages$/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Deutsch · English/)).not.toBeInTheDocument();
   });
+
+  it('invites a German visitor in German, still without the made-up facts', () => {
+    renderWithProviders(<PublicPortfolioView data={studio} />, { lang: 'de' });
+
+    expect(screen.getByText(/Erzählen Sie Studio Berg ein paar Details/)).toBeInTheDocument();
+    expect(screen.queryByText(/wenigen Stunden/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tell Studio Berg/)).not.toBeInTheDocument();
+  });
 });

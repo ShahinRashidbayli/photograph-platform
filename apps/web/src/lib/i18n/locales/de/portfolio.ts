@@ -49,4 +49,9 @@ export const portfolio: Record<keyof EnPortfolio, string> = {
   'portfolio.category.deleteError': 'Die Kategorie konnte nicht gelöscht werden.',
 
   'portfolio.dismiss': 'Schließen',
+
+  'portfolio.public.contact.label': 'Kontakt',
+  'portfolio.public.contact.title': 'Planen wir Ihr Shooting.',
+  'portfolio.public.contact.lede':
+    'Erzählen Sie {name} ein paar Details zu Ihrem Anlass. Sie bekommen eine persönliche Antwort mit freien Terminen und den nächsten Schritten.',
 };

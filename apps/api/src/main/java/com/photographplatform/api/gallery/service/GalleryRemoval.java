@@ -6,13 +6,10 @@ import com.photographplatform.api.gallery.domain.Gallery;
 import com.photographplatform.api.gallery.repository.DeliveryPhotoRepository;
 import com.photographplatform.api.gallery.repository.GalleryRepository;
 import com.photographplatform.api.portfolio.service.R2StorageService;
+import com.photographplatform.api.portfolio.service.StorageCleanup;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Deleting a gallery means deleting its photos — the files, not just the rows.
@@ -29,11 +26,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * for the same reason: deleting objects inside a transaction that then rolls
  * back leaves rows pointing at bytes that no longer exist. The cost is the
  * opposite failure, objects outliving their rows if storage is down at that
- * moment; that is logged with every key so it can be cleaned up by hand.
+ * moment; see {@link StorageCleanup}.
  */
 final class GalleryRemoval {
-
-    private static final Logger LOG = LoggerFactory.getLogger(GalleryRemoval.class);
 
     private GalleryRemoval() {
     }
@@ -53,39 +48,7 @@ final class GalleryRemoval {
             .toList();
         // delivery_photos and gallery_expiry_reminders go with it by ON DELETE CASCADE.
         galleries.delete(gallery);
-        deleteFilesAfterCommit(keys, storage, "gallery " + gallery.getId());
+        StorageCleanup.deleteFilesAfterCommit(keys, storage, "gallery " + gallery.getId());
         return held.size();
-    }
-
-    /**
-     * Deletes {@code keys} from storage once the current transaction has
-     * committed, or straight away when there is none.
-     *
-     * <p>A failure here is logged, not thrown. By the time it runs the rows are
-     * gone for good, so an exception could only turn a delete that happened
-     * into an error response that says it did not.
-     */
-    static void deleteFilesAfterCommit(List<String> keys, Optional<R2StorageService> storage, String owner) {
-        if (keys.isEmpty() || storage.isEmpty()) {
-            return;
-        }
-        Runnable delete = () -> {
-            try {
-                storage.get().deleteObjects(keys);
-            } catch (RuntimeException ex) {
-                LOG.error("Rows for {} are deleted but its {} objects could not be removed from storage "
-                    + "and are now orphaned: {}", owner, keys.size(), keys, ex);
-            }
-        };
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            delete.run();
-            return;
-        }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                delete.run();
-            }
-        });
     }
 }

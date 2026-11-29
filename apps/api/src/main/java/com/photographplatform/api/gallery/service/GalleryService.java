@@ -9,7 +9,9 @@ import com.photographplatform.api.branding.service.BrandingService;
 import com.photographplatform.api.common.config.TenantContext;
 import com.photographplatform.api.common.exception.ConflictException;
 import com.photographplatform.api.common.exception.NotFoundException;
+import com.photographplatform.api.common.media.ImageSignature;
 import com.photographplatform.api.common.media.ImageUploadType;
+import com.photographplatform.api.common.media.RejectedUploadException;
 import com.photographplatform.api.common.media.UploadLimits;
 import com.photographplatform.api.common.security.SecurityUtils;
 import com.photographplatform.api.common.util.Normalize;
@@ -32,6 +34,7 @@ import com.photographplatform.api.portfolio.dto.InitiateUploadRequest;
 import com.photographplatform.api.portfolio.dto.InitiateUploadResponse;
 import com.photographplatform.api.portfolio.config.R2Properties;
 import com.photographplatform.api.portfolio.service.R2StorageService;
+import com.photographplatform.api.portfolio.service.StorageCleanup;
 import com.photographplatform.api.portfolio.service.ThumbnailService;
 import com.photographplatform.api.common.security.RateLimiter;
 import com.photographplatform.api.tenant.service.PublicTenantResolver;
@@ -345,11 +348,26 @@ public class GalleryService {
         return new InitiateUploadResponse(photo.getId(), r2Key, uploadUrl, type.contentType());
     }
 
-    /** File size is fixed at initiate-time — see {@code PhotoService#completeUpload}. */
-    @Transactional
+    /**
+     * File size is fixed at initiate-time, and what arrived must be an image —
+     * see {@code PhotoService#completeUpload} for both. A Customer's ZIP holding
+     * a text file named {@code .jpg} is the failure the check prevents here.
+     */
+    @Transactional(noRollbackFor = RejectedUploadException.class)
     public DeliveryPhotoResponse completePhotoUpload(UUID photoId, CompleteUploadRequest req) {
         DeliveryPhoto photo = deliveryPhotoRepository.findById(photoId)
             .orElseThrow(() -> new NotFoundException("Photo not found: " + photoId));
+        try {
+            RejectedUploadException.requireImage(storage
+                .orElseThrow(() -> new IllegalStateException("R2 storage not configured"))
+                .readHead(photo.getR2Key(), ImageSignature.HEADER_BYTES));
+        } catch (RejectedUploadException ex) {
+            // Committed despite the exception (noRollbackFor): the row goes, its
+            // object after commit, and no thumbnail or watermark is started.
+            deliveryPhotoRepository.delete(photo);
+            StorageCleanup.deleteFilesAfterCommit(derivativeKeys(photo), storage, "photo " + photoId);
+            throw ex;
+        }
         if (req.width() != null) {
             photo.setWidth(req.width());
         }
@@ -389,7 +407,7 @@ public class GalleryService {
         List<String> keys = derivativeKeys(photo);
         UUID galleryId = photo.getGalleryId();
         deliveryPhotoRepository.delete(photo);
-        GalleryRemoval.deleteFilesAfterCommit(keys, storage, "photo " + photoId);
+        StorageCleanup.deleteFilesAfterCommit(keys, storage, "photo " + photoId);
 
         auditService.log("GALLERY_PHOTO_DELETED", "GALLERY", galleryId,
             SecurityUtils.requireCurrentTenantId(), SecurityUtils.requireCurrentUserId(), ipAddress);

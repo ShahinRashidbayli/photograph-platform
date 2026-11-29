@@ -44,6 +44,8 @@ public final class ImageSignature {
     private static final int BRAND_LENGTH = 4;
     /** Where the {@code ftyp} box's compatible brands start: size, "ftyp", major brand, minor version. */
     private static final int FIRST_COMPATIBLE_BRAND = 16;
+    /** The 64-bit size that follows "ftyp" when the 32-bit size field holds 1. */
+    private static final int LARGE_SIZE_LENGTH = 8;
 
     private ImageSignature() {
     }
@@ -95,18 +97,38 @@ public final class ImageSignature {
         }
         // The box declares its own size; brands past it belong to the next box.
         // Size 0 means the box runs to the end of the file, so every brand read counts.
-        long boxSize = ((head[0] & 0xFFL) << 24) | ((head[1] & 0xFFL) << 16)
-            | ((head[2] & 0xFFL) << 8) | (head[3] & 0xFFL);
+        // Size 1 means a 64-bit size follows the type, pushing the brands back by its length.
+        long boxSize = readUnsigned(head, 0, 4);
+        int shift = 0;
+        if (boxSize == 1) {
+            if (head.length < 8 + LARGE_SIZE_LENGTH) {
+                return false;
+            }
+            boxSize = readUnsigned(head, 8, LARGE_SIZE_LENGTH);
+            shift = LARGE_SIZE_LENGTH;
+        }
         long end = boxSize == 0 ? head.length : Math.min(boxSize, head.length);
-        if (isAvifBrand(head, 8)) {
+        if (isAvifBrand(head, shift + 8)) {
             return true;
         }
-        for (int at = FIRST_COMPATIBLE_BRAND; at + BRAND_LENGTH <= end; at += BRAND_LENGTH) {
+        for (int at = shift + FIRST_COMPATIBLE_BRAND; at + BRAND_LENGTH <= end; at += BRAND_LENGTH) {
             if (isAvifBrand(head, at)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * A big-endian unsigned integer of up to eight bytes. A 64-bit size past
+     * {@code Long.MAX_VALUE} reads negative, which no real file has.
+     */
+    private static long readUnsigned(byte[] head, int offset, int length) {
+        long value = 0;
+        for (int i = offset; i < offset + length; i++) {
+            value = (value << 8) | (head[i] & 0xFFL);
+        }
+        return value;
     }
 
     private static boolean isAvifBrand(byte[] head, int offset) {

@@ -61,6 +61,24 @@ class ImageSignatureTest {
         assertThat(ImageSignature.isAcceptedImage(head)).isTrue();
     }
 
+    /**
+     * ISOBMFF size 1: a 64-bit size follows the type, so the brands start eight
+     * bytes later than usual. Reading them at the usual offsets refused the file.
+     */
+    @Test
+    void anAvifBrandCountsWhenTheFtypBoxHasALargeSize() {
+        byte[] major = concat(bytes(0, 0, 0, 1), ascii("ftyp"), bytes(0, 0, 0, 0, 0, 0, 0, 28),
+            ascii("avif"), bytes(0, 0, 0, 0), ascii("mif1"));
+        byte[] compatible = concat(bytes(0, 0, 0, 1), ascii("ftyp"), bytes(0, 0, 0, 0, 0, 0, 0, 32),
+            ascii("mif1"), bytes(0, 0, 0, 0), ascii("mif1"), ascii("avif"));
+        byte[] heic = concat(bytes(0, 0, 0, 1), ascii("ftyp"), bytes(0, 0, 0, 0, 0, 0, 0, 28),
+            ascii("heic"), bytes(0, 0, 0, 0), ascii("mif1"));
+
+        assertThat(ImageSignature.isAcceptedImage(major)).isTrue();
+        assertThat(ImageSignature.isAcceptedImage(compatible)).isTrue();
+        assertThat(ImageSignature.isAcceptedImage(heic)).isFalse();
+    }
+
     @Test
     void requireImageAcceptsAnImage() {
         assertThatNoException().isThrownBy(() ->

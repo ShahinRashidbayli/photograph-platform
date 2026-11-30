@@ -198,7 +198,7 @@
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>s3</artifactId>
-            <version>2.59.8</version>
+            <version>2.59.10</version>
         </dependency>
 
         <!-- Thumbnailator — pure-Java image scaling, no native deps. Used by
@@ -217,7 +217,7 @@
         <dependency>
             <groupId>io.github.openhtmltopdf</groupId>
             <artifactId>openhtmltopdf-pdfbox</artifactId>
-            <version>1.1.117</version>
+            <version>1.1.121</version>
         </dependency>
 
         <!-- Actuator — /actuator/health only (see application.yml).

@@ -2,10 +2,12 @@ package com.photographplatform.api.instagram;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.photographplatform.api.common.config.TenantContext;
+import com.photographplatform.api.common.domain.CustomerLanguage;
 import com.photographplatform.api.common.exception.ConflictException;
 import com.photographplatform.api.entitlement.config.EntitlementProperties;
 import com.photographplatform.api.entitlement.domain.Capability;
 import com.photographplatform.api.entitlement.service.EntitlementService;
+import com.photographplatform.api.instagram.application.AutomatedReplyService;
 import com.photographplatform.api.instagram.application.InstagramWebhookService;
 import com.photographplatform.api.instagram.config.InstagramProperties;
 import com.photographplatform.api.instagram.domain.InstagramConnection;
@@ -66,11 +68,15 @@ class InstagramWebhookServiceTest {
     private static final String TOKEN = "studio-token";
     private static final UUID TENANT_ID = UUID.randomUUID();
     private static final Instant NOW = Instant.parse("2026-12-04T10:00:00Z");
+    /** The {@code timestamp} {@link #dm} carries, in seconds. */
+    private static final Instant SENT_AT = Instant.ofEpochSecond(1764842400);
+    private static final UUID LEAD_ID = UUID.randomUUID();
 
     private InstagramConnectionRepository connections;
     private ProcessedInstagramMessageRepository processed;
     private MetaInstagramClient meta;
     private LeadService leadService;
+    private AutomatedReplyService automatedReplies;
     private Tenant studio;
     private InstagramConnection connection;
     private InstagramProperties props;
@@ -82,6 +88,9 @@ class InstagramWebhookServiceTest {
         processed = mock(ProcessedInstagramMessageRepository.class);
         meta = mock(MetaInstagramClient.class);
         leadService = mock(LeadService.class);
+        automatedReplies = mock(AutomatedReplyService.class);
+        when(leadService.createFromInstagramDm(any(), anyString(), anyString(), anyString(), anyString(), any()))
+            .thenReturn(LEAD_ID);
 
         props = new InstagramProperties();
         props.setAppId("meta-app-id");
@@ -106,7 +115,7 @@ class InstagramWebhookServiceTest {
         EntitlementService entitlements = new EntitlementService(
             entitlementProperties(), new PaymentProperties(), tenantRepository, clock);
         service = new InstagramWebhookService(connections, processed, meta, props, entitlements,
-            new PublicTenantResolver(tenantRepository, null), leadService, new ObjectMapper(),
+            new PublicTenantResolver(tenantRepository, null), leadService, automatedReplies, new ObjectMapper(),
             mock(PlatformTransactionManager.class), clock);
     }
 
@@ -120,9 +129,36 @@ class InstagramWebhookServiceTest {
         deliver(dm("Hallo! Habt ihr im Juni noch Termine frei?", false));
 
         verify(leadService, times(1)).createFromInstagramDm(
-            studio, "Maria Kellner", "maria.k", MID, "Hallo! Habt ihr im Juni noch Termine frei?");
+            studio, "Maria Kellner", "maria.k", MID, "Hallo! Habt ihr im Juni noch Termine frei?",
+            CustomerLanguage.DE);
         verify(processed).tryClaim(TENANT_ID, MID);
         assertThat(TenantContext.getTenant()).isNull();
+    }
+
+    @Test
+    void anEnquiryFromADmQueuesTheAutomatedReplyInTheDmsLanguage() {
+        deliver(dm("Hi! Do you have availability for a wedding in June?", false));
+
+        verify(leadService).createFromInstagramDm(studio, "Maria Kellner", "maria.k", MID,
+            "Hi! Do you have availability for a wedding in June?", CustomerLanguage.EN);
+        verify(automatedReplies).queueFor(studio, LEAD_ID, "maria.k", SENDER_ID, CustomerLanguage.EN, SENT_AT);
+    }
+
+    @Test
+    void aTimestampInMillisecondsIsReadAsMilliseconds() {
+        deliver(dm("Hallo!", false).replace("\"timestamp\":1764842400", "\"timestamp\":1764842400123"));
+
+        verify(automatedReplies).queueFor(studio, LEAD_ID, "maria.k", SENDER_ID, CustomerLanguage.DE,
+            Instant.ofEpochMilli(1764842400123L));
+    }
+
+    @Test
+    void aFollowUpQueuesNoSecondReply() {
+        when(leadService.hasOpenInstagramEnquiry("maria.k")).thenReturn(true);
+
+        deliver(dm("Und noch eine Frage", false));
+
+        verifyNoInteractions(automatedReplies);
     }
 
     @Test
@@ -131,7 +167,8 @@ class InstagramWebhookServiceTest {
 
         deliver(dm("Preis für ein Portrait?", false));
 
-        verify(leadService).createFromInstagramDm(studio, "maria.k", "maria.k", MID, "Preis für ein Portrait?");
+        verify(leadService).createFromInstagramDm(
+            studio, "maria.k", "maria.k", MID, "Preis für ein Portrait?", CustomerLanguage.DE);
     }
 
     @Test
@@ -140,7 +177,8 @@ class InstagramWebhookServiceTest {
 
         deliver(dm("Und noch eine Frage", false));
 
-        verify(leadService, never()).createFromInstagramDm(any(), anyString(), anyString(), anyString(), anyString());
+        verify(leadService, never())
+            .createFromInstagramDm(any(), anyString(), anyString(), anyString(), anyString(), any());
         // #176: not even the message id is kept for a DM that is not an Enquiry.
         verifyNoInteractions(processed);
     }
@@ -203,7 +241,8 @@ class InstagramWebhookServiceTest {
 
         deliver(dm("Hallo!", false));
 
-        verify(leadService, never()).createFromInstagramDm(any(), anyString(), anyString(), anyString(), anyString());
+        verify(leadService, never())
+            .createFromInstagramDm(any(), anyString(), anyString(), anyString(), anyString(), any());
     }
 
     @Test

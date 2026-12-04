@@ -2,6 +2,7 @@ package com.photographplatform.api.instagram.infrastructure;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.photographplatform.api.instagram.config.InstagramProperties;
+import java.util.Map;
 import java.util.function.Supplier;
 import org.apache.hc.client5.http.impl.classic.HttpClientBuilder;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
@@ -106,6 +107,25 @@ public class MetaInstagramClient {
             .body(JsonNode.class));
         String name = profile == null ? null : profile.path("name").asText(null);
         return new MetaProfile(text(profile, "username"), name == null || name.isBlank() ? null : name);
+    }
+
+    /**
+     * Sends a text message into the DM conversation with {@code recipientId}
+     * (the sender id a webhook named), from the studio's account. Meta accepts
+     * it only within its messaging window; outside it the call fails and the
+     * caller decides whether trying again can help.
+     */
+    public void sendText(String recipientId, String text, String accessToken) {
+        Map<String, Object> body = Map.of(
+            "recipient", Map.of("id", recipientId),
+            "message", Map.of("text", text));
+        call("send message", () -> restClient.post()
+            .uri(props.getGraphUrl() + "/me/messages")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(body)
+            .retrieve()
+            .body(JsonNode.class));
     }
 
     private String accountIdFor(String accessToken) {

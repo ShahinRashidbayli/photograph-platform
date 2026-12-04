@@ -86,6 +86,10 @@ public class Lead {
     @Column(name = "ig_username", length = 100)
     private String igUsername;
 
+    /** When the Automated reply into this Enquiry's DM conversation was queued (V46); null if none was. */
+    @Column(name = "ig_automated_reply_at")
+    private OffsetDateTime igAutomatedReplyAt;
+
     /** The language every Customer message about this record is written in (V40). */
     @Convert(converter = CustomerLanguageConverter.class)
     @Column(nullable = false, length = 2)
@@ -236,6 +240,14 @@ public class Lead {
 
     public void setIgUsername(String igUsername) {
         this.igUsername = igUsername;
+    }
+
+    public OffsetDateTime getIgAutomatedReplyAt() {
+        return igAutomatedReplyAt;
+    }
+
+    public void setIgAutomatedReplyAt(OffsetDateTime igAutomatedReplyAt) {
+        this.igAutomatedReplyAt = igAutomatedReplyAt;
     }
 
     public CustomerLanguage getLanguage() {

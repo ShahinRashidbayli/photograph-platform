@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.photographplatform.api.common.config.TenantContext;
+import com.photographplatform.api.common.domain.CustomerLanguage;
 import com.photographplatform.api.common.exception.ConflictException;
 import com.photographplatform.api.common.logging.LogFields;
 import com.photographplatform.api.common.logging.MdcScope;
@@ -11,6 +12,7 @@ import com.photographplatform.api.entitlement.domain.Capability;
 import com.photographplatform.api.entitlement.service.EntitlementService;
 import com.photographplatform.api.instagram.config.InstagramProperties;
 import com.photographplatform.api.instagram.domain.DmEnquiryRule;
+import com.photographplatform.api.instagram.domain.DmLanguage;
 import com.photographplatform.api.instagram.domain.IncomingDm;
 import com.photographplatform.api.instagram.domain.InstagramConnection;
 import com.photographplatform.api.instagram.domain.InstagramConnectionStatus;
@@ -23,6 +25,7 @@ import com.photographplatform.api.lead.service.LeadService;
 import com.photographplatform.api.tenant.domain.Tenant;
 import com.photographplatform.api.tenant.service.PublicTenantResolver;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,6 +61,7 @@ public class InstagramWebhookService {
     private final EntitlementService entitlementService;
     private final PublicTenantResolver tenants;
     private final LeadService leadService;
+    private final AutomatedReplyService automatedReplies;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate freshTransaction;
     private final Clock clock;
@@ -71,6 +75,7 @@ public class InstagramWebhookService {
         EntitlementService entitlementService,
         PublicTenantResolver tenants,
         LeadService leadService,
+        AutomatedReplyService automatedReplies,
         ObjectMapper objectMapper,
         PlatformTransactionManager transactionManager,
         Clock clock
@@ -82,6 +87,7 @@ public class InstagramWebhookService {
         this.entitlementService = entitlementService;
         this.tenants = tenants;
         this.leadService = leadService;
+        this.automatedReplies = automatedReplies;
         this.objectMapper = objectMapper;
         this.freshTransaction = new TransactionTemplate(transactionManager);
         this.clock = clock;
@@ -180,11 +186,16 @@ public class InstagramWebhookService {
                 return;
             }
             String name = sender.name() != null ? sender.name() : sender.username();
+            CustomerLanguage language = DmLanguage.of(dm.text());
             UUID leadId = leadService.createFromInstagramDm(
-                studio.tenant(), name, sender.username(), dm.messageId(), dm.text());
+                studio.tenant(), name, sender.username(), dm.messageId(), dm.text(), language);
             LOG.atInfo().addKeyValue(LogFields.LEAD_ID, leadId)
                 .addKeyValue(LogFields.INSTAGRAM_MESSAGE_ID, dm.messageId())
                 .log("An Instagram DM became an Enquiry");
+            // Queued in this transaction, sent later by the outbox (ADR-005):
+            // never a call to Meta while this one holds a connection.
+            automatedReplies.queueFor(
+                studio.tenant(), leadId, sender.username(), dm.senderId(), language, dm.sentAt());
         });
     }
 
@@ -249,10 +260,26 @@ public class InstagramWebhookService {
                     event.path("sender").path("id").asText(null),
                     messageId,
                     message.path("text").asText(null),
-                    message.path("is_echo").asBoolean(false)));
+                    message.path("is_echo").asBoolean(false),
+                    sentAt(event.path("timestamp"))));
             }
         }
         return messages;
+    }
+
+    /**
+     * When the sender wrote the message. Meta's samples give {@code timestamp}
+     * in milliseconds for some products and in seconds for others; a value
+     * below 10^11 cannot be milliseconds of any date since 1973, so it is read
+     * as seconds. Null when absent: the Automated reply's window then cannot
+     * be known, and none is sent.
+     */
+    private static Instant sentAt(JsonNode timestamp) {
+        if (!timestamp.canConvertToLong() || timestamp.asLong() <= 0) {
+            return null;
+        }
+        long value = timestamp.asLong();
+        return value < 100_000_000_000L ? Instant.ofEpochSecond(value) : Instant.ofEpochMilli(value);
     }
 
     /**

@@ -326,6 +326,9 @@ app:
   outbox:
     enabled: ${OUTBOX_ENABLED:true}
     email-poll-ms: ${OUTBOX_EMAIL_POLL_MS:1000}
+    # Automated replies into Instagram DMs (#197): its own queue, so a slow
+    # Meta never holds up a sign-in code.
+    instagram-poll-ms: ${OUTBOX_INSTAGRAM_POLL_MS:5000}
     purge-cron: ${OUTBOX_PURGE_CRON:0 30 3 * * *}
   # Fotolio's Meta app, through which a studio connects its Instagram
   # professional account (#173). Blank until the app exists and has passed

@@ -189,7 +189,7 @@ class LeadServiceCreateLeadTest {
     @Test
     void anEnquiryFromAnInstagramDmIsStoredWithoutAnAddress() {
         service.createFromInstagramDm(new Tenant("anna-foto", "anna@example.test"),
-            "Maria Kellner", "maria.k", "m_1", "Habt ihr im Juni noch Termine frei?");
+            "Maria Kellner", "maria.k", "m_1", "Habt ihr im Juni noch Termine frei?", CustomerLanguage.EN);
 
         ArgumentCaptor<Lead> lead = ArgumentCaptor.forClass(Lead.class);
         verify(leadRepository).save(lead.capture());
@@ -199,12 +199,13 @@ class LeadServiceCreateLeadTest {
         assertThat(lead.getValue().getIgUsername()).isEqualTo("maria.k");
         assertThat(lead.getValue().getIgMessageId()).isEqualTo("m_1");
         assertThat(lead.getValue().getMessage()).isEqualTo("Habt ihr im Juni noch Termine frei?");
+        assertThat(lead.getValue().getLanguage()).isEqualTo(CustomerLanguage.EN);
     }
 
     @Test
     void anEnquiryFromAnInstagramDmAlertsTheStudioButWritesNoEmailToTheCustomer() {
         service.createFromInstagramDm(new Tenant("anna-foto", "anna@example.test"),
-            "Maria Kellner", "maria.k", "m_1", "Hallo!");
+            "Maria Kellner", "maria.k", "m_1", "Hallo!", CustomerLanguage.DE);
 
         LeadCreatedEvent event = published();
         assertThat(event.getOrigin()).isEqualTo(LeadCreatedEvent.Origin.INSTAGRAM_DM);

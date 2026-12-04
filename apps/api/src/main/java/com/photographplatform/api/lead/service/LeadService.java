@@ -21,6 +21,7 @@ import com.photographplatform.api.lead.dto.UpdateLeadRequest;
 import com.photographplatform.api.lead.event.LeadCreatedEvent;
 import com.photographplatform.api.lead.repository.LeadRepository;
 import com.photographplatform.api.tenant.domain.Tenant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
@@ -364,6 +365,39 @@ public class LeadService {
     }
 
     /**
+     * Whether an Automated reply has already gone into this Instagram user's
+     * DM conversation with the current studio, on any of their Enquiries,
+     * open or closed: a conversation gets one at most (#197).
+     */
+    @Transactional(readOnly = true)
+    public boolean hasInstagramAutomatedReply(String igUsername) {
+        return leadRepository.existsByIgUsernameAndSourceAndIgAutomatedReplyAtIsNotNull(
+            igUsername, EnquirySource.INSTAGRAM_DM.name());
+    }
+
+    /**
+     * Records that an Automated reply into this Enquiry's DM conversation was
+     * queued. Joins the caller's transaction, so the mark and the queued reply
+     * commit or roll back together.
+     */
+    @Transactional
+    public void markInstagramAutomatedReply(UUID leadId, OffsetDateTime at) {
+        Lead lead = leadRepository.findById(leadId)
+            .orElseThrow(() -> new NotFoundException("Lead not found"));
+        lead.setIgAutomatedReplyAt(at);
+        leadRepository.save(lead);
+    }
+
+    /**
+     * Whether the Enquiry still exists at the current studio. An Automated
+     * reply queued for one the studio has since erased (Art. 17) is not sent.
+     */
+    @Transactional(readOnly = true)
+    public boolean exists(UUID leadId) {
+        return leadRepository.existsById(leadId);
+    }
+
+    /**
      * Records a DM to the studio's connected Instagram account as an Enquiry.
      * Whether the DM qualifies is {@code instagram}'s decision; this only
      * stores it. The tenant must already be bound: the caller is a webhook,
@@ -377,10 +411,12 @@ public class LeadService {
      * @param igUsername  their Instagram username
      * @param igMessageId Meta's id for the DM
      * @param text        the DM itself, which is the Enquiry's message
+     * @param language    the language the DM is written in, for every Customer message about it
      */
     @Transactional
+    @SuppressWarnings("checkstyle:ParameterNumber")
     public UUID createFromInstagramDm(Tenant tenant, String name, String igUsername, String igMessageId,
-                                      String text) {
+                                      String text, CustomerLanguage language) {
         String score = leadScoringService.rollup(null, null, null);
         Lead lead = new Lead(name, null, null, null, null, null, text, null);
         lead.setTenantId(tenant.getId());
@@ -388,6 +424,7 @@ public class LeadService {
         lead.setSource(EnquirySource.INSTAGRAM_DM);
         lead.setIgUsername(igUsername);
         lead.setIgMessageId(igMessageId);
+        lead.setLanguage(language);
         Lead saved = leadRepository.save(lead);
 
         auditService.log("LEAD_CREATED", "LEAD", saved.getId(), tenant.getId(),

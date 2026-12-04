@@ -1,7 +1,8 @@
 export interface Lead {
   id: string;
   name: string;
-  email: string;
+  /** Null on an Enquiry from an Instagram DM until the studio adds an address (V45). */
+  email: string | null;
   phone?: string;
   message: string;
   /**
@@ -28,10 +29,11 @@ export interface Lead {
 
 /**
  * Mirrors `EnquirySource` on the API: the public form with the bio link's
- * `?ref=ig` is `INSTAGRAM_BIO`, without it `FORM`; one the studio typed in is
+ * `?ref=ig` is `INSTAGRAM_BIO`, without it `FORM`; a DM to the studio's
+ * connected Instagram account is `INSTAGRAM_DM`; one the studio typed in is
  * `MANUAL`.
  */
-export type LeadSource = 'FORM' | 'INSTAGRAM_BIO' | 'MANUAL';
+export type LeadSource = 'FORM' | 'INSTAGRAM_BIO' | 'INSTAGRAM_DM' | 'MANUAL';
 
 /**
  * Audit-log entry as exposed by GET /api/leads/{id}/activity. Mirrors the

@@ -170,6 +170,10 @@ class EndpointRoleMatrixIT extends IntegrationTestBase {
         staffOnly("POST /api/galleries/{id}/photos/initiate-upload");
         staffOnly("GET /api/inquiries");
         staffOnly("PATCH /api/inquiries/{id}/status");
+        staffOnly("GET /api/instagram/connection");
+        staffOnly("DELETE /api/instagram/connection");
+        staffOnly("POST /api/instagram/connection/callback");
+        staffOnly("POST /api/instagram/connection/start");
         staffOnly("GET /api/invoices/export.datev.csv");
         staffOnly("GET /api/invoices/{id}");
         staffOnly("POST /api/invoices/{id}/storno");
@@ -211,6 +215,8 @@ class EndpointRoleMatrixIT extends IntegrationTestBase {
         publicEndpoint("GET /api/public/legal/{subdomain}");
         publicEndpoint("GET /api/public/portfolio/{subdomain}");
         publicEndpoint("GET /api/public/studios/{subdomain}/logo");
+        publicEndpoint("GET /api/public/webhooks/instagram");
+        publicEndpoint("POST /api/public/webhooks/instagram");
         publicEndpoint("POST /api/public/webhooks/stripe");
         publicEndpoint("POST /api/public/webhooks/stripe/billing");
         staffOnly("GET /api/resources");

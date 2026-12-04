@@ -186,6 +186,38 @@ class LeadServiceCreateLeadTest {
         assertThat(savedSource()).isEqualTo(EnquirySource.MANUAL);
     }
 
+    @Test
+    void anEnquiryFromAnInstagramDmIsStoredWithoutAnAddress() {
+        service.createFromInstagramDm(new Tenant("anna-foto", "anna@example.test"),
+            "Maria Kellner", "maria.k", "m_1", "Habt ihr im Juni noch Termine frei?");
+
+        ArgumentCaptor<Lead> lead = ArgumentCaptor.forClass(Lead.class);
+        verify(leadRepository).save(lead.capture());
+        assertThat(lead.getValue().getSource()).isEqualTo(EnquirySource.INSTAGRAM_DM);
+        assertThat(lead.getValue().getEmail()).isNull();
+        assertThat(lead.getValue().getName()).isEqualTo("Maria Kellner");
+        assertThat(lead.getValue().getIgUsername()).isEqualTo("maria.k");
+        assertThat(lead.getValue().getIgMessageId()).isEqualTo("m_1");
+        assertThat(lead.getValue().getMessage()).isEqualTo("Habt ihr im Juni noch Termine frei?");
+    }
+
+    @Test
+    void anEnquiryFromAnInstagramDmAlertsTheStudioButWritesNoEmailToTheCustomer() {
+        service.createFromInstagramDm(new Tenant("anna-foto", "anna@example.test"),
+            "Maria Kellner", "maria.k", "m_1", "Hallo!");
+
+        LeadCreatedEvent event = published();
+        assertThat(event.getOrigin()).isEqualTo(LeadCreatedEvent.Origin.INSTAGRAM_DM);
+        assertThat(event.getClientEmail()).isNull();
+        assertThat(event.getPhotographerEmail()).isEqualTo("anna@example.test");
+
+        CustomerMessageQueue customerMessages = mock(CustomerMessageQueue.class);
+        PublicTenantResolver tenants = mock(PublicTenantResolver.class);
+        new EnquiryReceivedMessage(customerMessages, tenants, mock(PortfolioPublication.class),
+            "https://app.fotolio.de").onLeadCreated(event);
+        verifyNoInteractions(customerMessages, tenants);
+    }
+
     private void typeInALead() {
         typeInALead(REQUEST);
     }

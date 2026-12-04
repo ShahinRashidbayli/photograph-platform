@@ -327,6 +327,19 @@ app:
     enabled: ${OUTBOX_ENABLED:true}
     email-poll-ms: ${OUTBOX_EMAIL_POLL_MS:1000}
     purge-cron: ${OUTBOX_PURGE_CRON:0 30 3 * * *}
+  # Fotolio's Meta app, through which a studio connects its Instagram
+  # professional account (#173). Blank until the app exists and has passed
+  # Meta's review: the connection then reports itself unavailable rather than
+  # sending a studio to a sign-in that cannot work.
+  instagram:
+    app-id: ${INSTAGRAM_APP_ID:}
+    app-secret: ${INSTAGRAM_APP_SECRET:}
+    # Blank = ${app.web.base-url}/settings/instagram/callback. Must match a
+    # redirect URI registered on the Meta app exactly.
+    redirect-uri: ${INSTAGRAM_REDIRECT_URI:}
+    # Any random string; entered again as the Verify Token when subscribing
+    # /api/public/webhooks/instagram in the Meta app dashboard.
+    webhook-verify-token: ${INSTAGRAM_WEBHOOK_VERIFY_TOKEN:}
   stripe:
     # Blank (not a placeholder like r2.endpoint above) is deliberate here:
     # StripeConfig's @ConditionalOnProperty requires a non-empty value, so the

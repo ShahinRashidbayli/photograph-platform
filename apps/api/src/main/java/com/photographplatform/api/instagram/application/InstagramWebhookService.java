@@ -152,15 +152,18 @@ public class InstagramWebhookService {
         }
 
         freshTransaction.executeWithoutResult(status -> {
-            // Claimed first, in the same transaction as the Enquiry: a failure
-            // below rolls the claim back and Meta's redelivery gets another go.
+            boolean hasOpenEnquiry = leadService.hasOpenInstagramEnquiry(sender.username());
+            if (!DmEnquiryRule.becomesEnquiry(dm, hasOpenEnquiry)) {
+                return;
+            }
+            // Claimed only once the DM qualifies: one that does not leaves no
+            // row at all (#176), and dropping it again on a redelivery is
+            // harmless. The claim shares the Enquiry's transaction, so a
+            // failure below rolls it back and Meta's redelivery gets another
+            // go; a concurrent copy blocks on the key and then sees it taken.
             if (processedMessages.tryClaim(tenantId, dm.messageId()) == 0) {
                 LOG.atInfo().addKeyValue(LogFields.INSTAGRAM_MESSAGE_ID, dm.messageId())
                     .log("Ignoring an Instagram DM already processed");
-                return;
-            }
-            boolean hasOpenEnquiry = leadService.hasOpenInstagramEnquiry(sender.username());
-            if (!DmEnquiryRule.becomesEnquiry(dm, hasOpenEnquiry)) {
                 return;
             }
             String name = sender.name() != null ? sender.name() : sender.username();

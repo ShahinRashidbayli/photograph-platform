@@ -139,6 +139,8 @@ class InstagramWebhookServiceTest {
         deliver(dm("Und noch eine Frage", false));
 
         verify(leadService, never()).createFromInstagramDm(any(), anyString(), anyString(), anyString(), anyString());
+        // #176: not even the message id is kept for a DM that is not an Enquiry.
+        verifyNoInteractions(processed);
     }
 
     @Test
@@ -199,7 +201,7 @@ class InstagramWebhookServiceTest {
 
         deliver(dm("Hallo!", false));
 
-        verifyNoInteractions(leadService);
+        verify(leadService, never()).createFromInstagramDm(any(), anyString(), anyString(), anyString(), anyString());
     }
 
     @Test

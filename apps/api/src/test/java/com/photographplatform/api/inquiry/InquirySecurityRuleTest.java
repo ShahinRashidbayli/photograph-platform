@@ -21,7 +21,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -168,7 +168,7 @@ class InquirySecurityRuleTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(badBody)
                 .with(xsrf()))
-            .andExpect(status().isUnprocessableEntity());
+            .andExpect(status().isUnprocessableContent());
 
         verify(inquiryService, never()).create(any(), nullable(String.class));
     }
@@ -184,7 +184,7 @@ class InquirySecurityRuleTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(pastBody)
                 .with(xsrf()))
-            .andExpect(status().isUnprocessableEntity());
+            .andExpect(status().isUnprocessableContent());
     }
 
     // ── the role boundary ─────────────────────────────────────────────────────
@@ -239,7 +239,7 @@ class InquirySecurityRuleTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"REJECTED\",\"note\":\"" + "x".repeat(1001) + "\"}")
                 .with(xsrf()))
-            .andExpect(status().isUnprocessableEntity());
+            .andExpect(status().isUnprocessableContent());
 
         verify(inquiryService, never()).updateStatus(any(), any(), any(), any());
     }

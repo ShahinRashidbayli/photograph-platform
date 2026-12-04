@@ -32,7 +32,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -138,7 +138,7 @@ class ContractSecurityRuleTest {
                     .header("Authorization", bearer("PHOTOGRAPHER"))
                     .contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"" + "x".repeat(1001) + "\"}")
                     .with(xsrf()))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent());
         }
         verify(contractService, never()).send(any(), any(), any());
         verify(contractService, never()).resend(any(), any(), any());

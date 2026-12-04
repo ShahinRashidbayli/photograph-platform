@@ -136,7 +136,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleIllegalArgument(
         IllegalArgumentException ex, HttpServletRequest request) {
         return respond(
-            HttpStatus.UNPROCESSABLE_ENTITY, ErrorCode.INVALID_REQUEST, ex.getMessage(), request);
+            HttpStatus.UNPROCESSABLE_CONTENT, ErrorCode.INVALID_REQUEST, ex.getMessage(), request);
     }
 
     /**
@@ -166,7 +166,7 @@ public class GlobalExceptionHandler {
         }
 
         return respond(
-            HttpStatus.UNPROCESSABLE_ENTITY, ErrorCode.VALIDATION_FAILED, message, request,
+            HttpStatus.UNPROCESSABLE_CONTENT, ErrorCode.VALIDATION_FAILED, message, request,
             details.isEmpty() ? null : details);
     }
 

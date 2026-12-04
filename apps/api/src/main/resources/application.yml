@@ -107,7 +107,7 @@ spring:
       request-timeout: -1
 
   http:
-    client:
+    clients:
       connect-timeout: 5s
       read-timeout: 10s
 

@@ -4,6 +4,7 @@ import {
   firstName,
   mailtoHref,
   priorityFactors,
+  sourceOf,
   waitingDays,
   withWhatsappText,
 } from './leads.inbox';
@@ -26,6 +27,7 @@ function lead(overrides: Partial<Lead> = {}): Lead {
     budgetRange: 'OVER_1000',
     score: 'HIGH',
     status: 'NEW',
+    source: 'FORM',
     createdAt: '2026-11-08T09:30:00Z',
     ...overrides,
   };
@@ -156,6 +158,41 @@ describe('priorityFactors', () => {
   it('has no components for a client request', () => {
     const item = buildInbox([], [inquiry()], '').reply[0];
     expect(priorityFactors(item)).toEqual({ strong: [], weak: [] });
+  });
+});
+
+describe('sourceOf', () => {
+  it('is the source the lead recorded', () => {
+    expect(
+      sourceOf({
+        kind: 'lead',
+        id: 'l1',
+        createdAt: '',
+        group: 'reply',
+        lead: lead({ source: 'INSTAGRAM_BIO' }),
+      })
+    ).toBe('INSTAGRAM_BIO');
+    expect(
+      sourceOf({
+        kind: 'lead',
+        id: 'l1',
+        createdAt: '',
+        group: 'reply',
+        lead: lead({ source: 'MANUAL' }),
+      })
+    ).toBe('MANUAL');
+  });
+
+  it('is the portal for a client request, whatever its column says', () => {
+    expect(
+      sourceOf({
+        kind: 'inquiry',
+        id: 'i1',
+        createdAt: '',
+        group: 'reply',
+        inquiry: inquiry({ source: 'BIO_LINK' }),
+      })
+    ).toBe('PORTAL');
   });
 });
 

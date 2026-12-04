@@ -1,13 +1,29 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import FullCalendar from '@fullcalendar/react';
-import dayGridPlugin from '@fullcalendar/daygrid';
-import timeGridPlugin from '@fullcalendar/timegrid';
-import interactionPlugin from '@fullcalendar/interaction';
-import type { EventInput, EventClickArg } from '@fullcalendar/core';
-import type { DateClickArg } from '@fullcalendar/interaction';
-import deLocale from '@fullcalendar/core/locales/de';
+import FullCalendar, {
+  joinClassNames,
+  type ButtonInfo,
+  type DateClickInfo,
+  type DayCellInfo,
+  type DayHeaderInfo,
+  type EventClickInfo,
+  type EventDisplayInfo,
+  type EventInput,
+  type PluginInput,
+} from '@fullcalendar/react';
+import dayGridPlugin from '@fullcalendar/react/daygrid';
+import timeGridPlugin from '@fullcalendar/react/timegrid';
+import interactionPlugin from '@fullcalendar/react/interaction';
+import classicThemePlugin from '@fullcalendar/react/themes/classic';
+import deLocale from '@fullcalendar/react/locales/de';
+// FullCalendar 7 no longer injects its CSS at runtime, and its look is a theme
+// plugin plus a stylesheet pair. Classic is the v6 look the overrides below
+// were written against; palette.css supplies the defaults for every variable
+// we do not remap.
+import '@fullcalendar/react/skeleton.css';
+import '@fullcalendar/react/themes/classic/theme.css';
+import '@fullcalendar/react/themes/classic/palette.css';
 
 import { Booking } from '@/types/api';
 import { todayIso } from '@/lib/helpers';
@@ -20,10 +36,27 @@ import {
   isNotHappening,
   toneToVisual,
   type BookingStatusKey,
+  type StatusTone,
 } from '@/lib/booking-status';
 import { getBookingsColors } from './bookings.styles';
 
 type Colors = ReturnType<typeof getBookingsColors>;
+
+/** A status tone, plus `off` for bookings that are not happening. */
+type CalendarTone = StatusTone | 'off';
+
+const CALENDAR_TONES: readonly CalendarTone[] = [
+  'neutral',
+  'warning',
+  'success',
+  'info',
+  'danger',
+  'off',
+];
+
+function toneFor(status: string): CalendarTone {
+  return isNotHappening(status) ? 'off' : getBookingStatusMeta(status).tone;
+}
 
 /**
  * Status → calendar palette, resolved through the same tone system the badges
@@ -44,12 +77,16 @@ type Colors = ReturnType<typeof getBookingsColors>;
  * colour makes a month full of noise. It stays findable (strikethrough, dimmed)
  * without competing with live work.
  */
-function paletteFor(status: string, c: Colors) {
-  if (isNotHappening(status)) {
+function paletteForTone(tone: CalendarTone, c: Colors) {
+  if (tone === 'off') {
     return { bg: c.neutralBg, border: c.neutral, text: c.textMuted };
   }
-  const visual = toneToVisual(getBookingStatusMeta(status).tone, c);
+  const visual = toneToVisual(tone, c);
   return { bg: visual.bg, border: visual.dot, text: visual.color };
+}
+
+function paletteFor(status: string, c: Colors) {
+  return paletteForTone(toneFor(status), c);
 }
 
 /**
@@ -86,7 +123,8 @@ function normaliseTime(value: string | undefined): string | null {
  * misleading for a shoot whose actual length we don't track yet.
  */
 function bookingToEvent(b: Booking, c: Colors): EventInput {
-  const palette = paletteFor(b.status, c);
+  const tone = toneFor(b.status);
+  const palette = paletteForTone(tone, c);
   const time = normaliseTime(b.eventTime);
   const titleParts = [b.clientName];
   if (b.eventType) titleParts.push(b.eventType);
@@ -95,16 +133,90 @@ function bookingToEvent(b: Booking, c: Colors): EventInput {
     title: titleParts.join(' — '),
     start: time ? `${b.eventDate}T${time}` : b.eventDate,
     allDay: !time,
-    backgroundColor: palette.bg,
-    borderColor: palette.border,
-    textColor: palette.text,
+    // FullCalendar 7 takes one `color` for fill and border alike, so the left
+    // accent bar gets its colour from the tone class instead (see themeCss).
+    color: palette.bg,
+    contrastColor: palette.text,
     extendedProps: {
       status: b.status,
       paymentState: b.paymentState,
       clientEmail: b.clientEmail,
     },
-    classNames: isNotHappening(b.status) ? ['booking-cancelled'] : [],
+    className: joinClassNames(`bk-cal-tone-${tone}`, tone === 'off' && 'booking-cancelled'),
   };
+}
+
+const PLUGINS: PluginInput[] = [
+  dayGridPlugin,
+  timeGridPlugin,
+  interactionPlugin,
+  classicThemePlugin,
+];
+
+/**
+ * FullCalendar 7 dropped the dates from the week view's title and column
+ * headers ("Nov – Dec 2026", "Mon 30"). Pinned back to the v6 formats: on a
+ * week that spans two months, "Mon 30" alone does not say which month.
+ */
+const VIEW_OPTIONS = {
+  timeGridWeek: {
+    titleFormat: { year: 'numeric', month: 'short', day: 'numeric' },
+    dayHeaderFormat: { weekday: 'short', month: 'numeric', day: 'numeric', omitCommas: true },
+  },
+  timeGridDay: { dayHeaderFormat: { weekday: 'long' } },
+} as const;
+
+/*
+ * Class hooks. FullCalendar 7 renders no `fc-*` class names of its own, so the
+ * overrides in the component's <style> block hang off these `bk-cal-*` names
+ * instead. Module-level so their identity is stable across renders.
+ */
+
+/** Sat/Sun wherever a day is drawn: header, month cell, week column. */
+function isWeekend(info: { dow: number }): boolean {
+  return info.dow === 0 || info.dow === 6;
+}
+
+function dayClass(info: { dow: number; isToday: boolean }): string {
+  return joinClassNames(isWeekend(info) && 'bk-cal-weekend', info.isToday && 'bk-cal-today');
+}
+
+function dayCellClass(info: DayCellInfo): string {
+  return joinClassNames(
+    dayClass(info),
+    !info.inPopover &&
+      (info.view.type === 'dayGridMonth' ? 'bk-cal-month-cell' : 'bk-cal-all-day-cell'),
+    // Only a day that can take a new booking shows the "+" affordance.
+    !info.isPast && !info.isOther && !info.inPopover && 'bk-cal-day-open',
+    info.isPast && 'bk-cal-day-past'
+  );
+}
+
+function dayNumberClass(info: DayCellInfo): string {
+  return joinClassNames(
+    'bk-cal-day-number',
+    info.isOther && 'bk-cal-day-number-other',
+    info.isToday && 'bk-cal-day-number-today'
+  );
+}
+
+// The "+N more" popover's title is a day header too; it keeps the theme's look.
+function dayHeaderClass(info: DayHeaderInfo): string {
+  return info.inPopover ? '' : dayClass(info);
+}
+
+function dayHeaderInnerClass(info: DayHeaderInfo): string {
+  if (info.inPopover) return '';
+  return joinClassNames('bk-cal-day-header', isWeekend(info) && 'bk-cal-day-header-weekend');
+}
+
+function buttonClass(info: ButtonInfo): string {
+  return joinClassNames(
+    'bk-cal-button',
+    info.buttonGroup && 'bk-cal-button-grouped',
+    info.isSelected && 'bk-cal-button-active',
+    info.isDisabled && 'bk-cal-button-disabled'
+  );
 }
 
 /** Statuses shown in the colour key, in pipeline order. */
@@ -186,32 +298,48 @@ export function BookingsCalendarView({
     };
   }, [popover, closePopover]);
 
-  // FullCalendar styles itself via a handful of CSS custom properties; remap
+  // FullCalendar's classic theme styles itself via CSS custom properties; remap
   // them to our design tokens here so the calendar respects light/dark mode
-  // without us shipping a separate stylesheet per theme.
-  const themeVars = useMemo(() => {
-    return {
-      '--fc-border-color': colors.border,
-      '--fc-page-bg-color': colors.surface,
-      '--fc-neutral-bg-color': colors.surfaceAlt,
-      '--fc-neutral-text-color': colors.text,
-      '--fc-today-bg-color': isDark ? 'rgba(255, 255, 255, 0.05)' : '#F3F2F0',
-      '--fc-button-bg-color': colors.surface,
-      '--fc-button-border-color': colors.border,
-      '--fc-button-text-color': colors.text,
-      '--fc-button-hover-bg-color': colors.surfaceHover,
-      '--fc-button-hover-border-color': colors.border,
-      '--fc-button-active-bg-color': colors.primary,
-      '--fc-button-active-border-color': colors.primary,
-      '--fc-list-event-hover-bg-color': colors.surfaceHover,
-    } as React.CSSProperties;
-  }, [colors, isDark]);
+  // without us shipping a separate stylesheet per theme. Declared on the
+  // "+N more" popover as well: FullCalendar portals it to <body>, outside the
+  // calendar root, where these would otherwise not reach.
+  const themeCss = useMemo(
+    () => `
+      .bk-cal-root, .bk-cal-popover {
+        --fc-classic-border: ${colors.border};
+        --fc-classic-strong-border: ${colors.border};
+        --fc-classic-background: ${colors.surface};
+        --fc-classic-foreground: ${colors.text};
+        --fc-classic-muted: ${colors.surfaceAlt};
+        --fc-classic-muted-foreground: ${colors.text};
+        --fc-classic-today: ${isDark ? 'rgba(255, 255, 255, 0.05)' : '#F3F2F0'};
+        --fc-classic-button: ${colors.surface};
+        --fc-classic-button-border: ${colors.border};
+        --fc-classic-button-foreground: ${colors.text};
+        --fc-classic-button-strong: ${colors.surfaceHover};
+        --fc-classic-button-strong-border: ${colors.border};
+        --fc-classic-now: ${colors.primary};
+      }
+      ${CALENDAR_TONES.map(
+        (tone) =>
+          `.bk-cal-tone-${tone} { border-left-color: ${paletteForTone(tone, colors).border} !important; }`
+      ).join('\n')}
+    `,
+    [colors, isDark]
+  );
+
+  // Highlight the currently-selected booking so the right-hand detail panel
+  // and the calendar grid stay visually correlated.
+  const eventClass = useCallback(
+    (info: EventDisplayInfo) =>
+      joinClassNames('bk-cal-event', info.event.id === selectedId && 'bk-cal-event-selected'),
+    [selectedId]
+  );
 
   return (
     <section
       aria-label={t('calendar.aria')}
       style={{
-        ...themeVars,
         background: colors.surface,
         borderRadius: '14px',
         border: `1px solid ${colors.border}`,
@@ -225,91 +353,108 @@ export function BookingsCalendarView({
           ignore the parent color, so we override the few selectors needed for
           legibility in both themes. */}
       {/* All FullCalendar overrides live here. Each rule has a clear reason —
-          removing one should be a deliberate choice, not a cleanup pass. */}
+          removing one should be a deliberate choice, not a cleanup pass.
+          FullCalendar 7 renders no fc-* class names to target, so the bk-cal-*
+          names come from the class hooks passed to it below (dayCellClass,
+          buttonClass, …). This block sits later in the document than the
+          theme's stylesheet, so it wins over the theme's single-class rules. */}
       <style>{`
+        ${themeCss}
+
         /* Cancelled bookings: struck through and dimmed. The date stays visibly
            held (you can still find it) without reading as active capacity. */
         .booking-cancelled { opacity: 0.6; }
-        .booking-cancelled .fc-event-title,
-        .booking-cancelled .fc-event-time { text-decoration: line-through; }
+        .booking-cancelled .bk-cal-event-title { text-decoration: line-through; }
 
         /* Weekends carry the money in this business — a photographer's first
            question of a month grid is "which Saturdays are still free?". They
            get a tinted column so the eye can answer that without reading. */
-        .fc .fc-day-sat, .fc .fc-day-sun { background: ${colors.surfaceAlt}; }
-        .fc .fc-day-sat.fc-day-today, .fc .fc-day-sun.fc-day-today {
-          background: var(--fc-today-bg-color);
-        }
-        .fc .fc-col-header-cell.fc-day-sat .fc-col-header-cell-cushion,
-        .fc .fc-col-header-cell.fc-day-sun .fc-col-header-cell-cushion {
-          color: ${colors.text};
-        }
+        .bk-cal-weekend { background: ${colors.surfaceAlt}; }
+        .bk-cal-weekend.bk-cal-today { background: var(--fc-classic-today); }
+        .bk-cal-day-header-weekend { color: ${colors.text} !important; }
 
         /* Toolbar */
-        .fc .fc-toolbar.fc-header-toolbar {
-          margin-bottom: 14px;
+        .bk-cal-root { gap: 14px; }
+        .bk-cal-toolbar {
           gap: ${space.md};
           flex-wrap: wrap;
         }
         /* Arrows, month and Today travel together on the left: pressing an
            arrow used to change a title sitting at the other end of the screen. */
-        .fc .fc-toolbar-chunk:first-child {
+        .bk-cal-toolbar-section:first-child {
           display: flex;
           align-items: center;
           gap: ${space.sm};
         }
-        .fc .fc-toolbar-title {
+        .bk-cal-title {
           font-size: 1.15rem !important;
           font-weight: 700;
           color: ${colors.text};
           letter-spacing: -0.01em;
           margin: 0 ${space.xs} !important;
         }
-        .fc .fc-button {
+        .bk-cal-button {
           padding: 5px 12px;
           font-size: 0.82rem;
           font-weight: 600;
+          line-height: 1.5;
+          border-width: 1px;
+          border-style: solid;
           border-radius: 8px;
           box-shadow: none !important;
         }
-        .fc .fc-button-primary:not(:disabled).fc-button-active,
-        .fc .fc-button-primary:not(:disabled):active {
+        /* Grouped buttons share their inner edges, as one segmented control. */
+        .bk-cal-button-grouped { position: relative; border-radius: 0; }
+        .bk-cal-button-grouped:not(:first-child) { margin-inline-start: -1px; }
+        .bk-cal-button-grouped:first-child {
+          border-start-start-radius: 8px;
+          border-end-start-radius: 8px;
+        }
+        .bk-cal-button-grouped:last-child {
+          border-start-end-radius: 8px;
+          border-end-end-radius: 8px;
+        }
+        .bk-cal-button-active,
+        .bk-cal-button:not(.bk-cal-button-disabled):active {
           /* Match the page's segmented control: muted primary, not solid. */
+          z-index: 1;
           background: ${colors.primaryBg};
           border-color: ${colors.primaryBorder};
           color: ${colors.primaryText};
         }
-        .fc .fc-button-primary:disabled { opacity: 0.5; }
+        .bk-cal-button-disabled { opacity: 0.5; }
 
-        /* Day grid. Headers are left-aligned to sit directly above the day
-           numbers — centred headers over left-aligned numbers made the eye
-           track two different columns inside the same cell. */
-        .fc .fc-col-header-cell { text-align: start; }
-        .fc-col-header-cell-cushion {
+        /* Day grid. Headers are left-aligned (dayHeaderAlign) to sit directly
+           above the day numbers — centred headers over left-aligned numbers
+           made the eye track two different columns inside the same cell. */
+        .bk-cal-day-header {
           color: ${colors.textMuted};
           text-decoration: none;
           font-size: ${fontSize.sm};
           font-weight: 500;
+          margin: 0 !important;
           padding: ${space.sm} ${space.sm} !important;
         }
         /* Day numbers sit top-left, where every other calendar puts them —
            right-aligned numbers under centred weekday headers meant the eye
            had to hunt in two different places per cell. */
-        .fc .fc-daygrid-day-top {
+        .bk-cal-day-top {
           flex-direction: row;
+          justify-content: flex-start;
           align-items: center;
           gap: ${space.sm};
           padding-inline-start: ${space.xs};
         }
-        .fc-daygrid-day-number {
+        .bk-cal-day-number {
           color: ${colors.text};
           text-decoration: none;
           font-size: ${fontSize.base};
           font-weight: 600;
+          margin: 0;
           padding: ${space.xs} ${space.sm} !important;
         }
-        .fc-day-other .fc-daygrid-day-number { color: ${colors.textMuted}; opacity: 0.55; }
-        .fc-day-today .fc-daygrid-day-number {
+        .bk-cal-day-number-other { color: ${colors.textMuted}; opacity: 0.55; }
+        .bk-cal-day-number-today {
           color: #FFFFFF;
           font-weight: 800;
           background: ${colors.primarySolid};
@@ -320,12 +465,21 @@ export function BookingsCalendarView({
           padding: 1px 6px !important;
         }
 
+        /* Month rows are as tall as their bookings, with a floor for an empty
+           week, and the all-day row likewise — the FullCalendar 6 layout. v7
+           sizes month rows from aspectRatio instead (see the prop), which made
+           every row ~140px. !important: the cells carry a skeleton utility
+           that resets min-height with !important. */
+        .bk-cal-month-cell { min-height: 75px !important; }
+        .bk-cal-all-day-cell { min-height: 49px !important; }
+        .bk-cal-day-bottom { min-height: 1em; }
+
         /* Empty days are clickable (they open the create form pre-filled), but
            nothing said so. A faint + on hover is the affordance — and it is
            deliberately absent on past days, which cannot take a new booking. */
-        .fc .fc-daygrid-day-frame { position: relative; }
-        .fc .fc-day-past { cursor: default; }
-        .fc .fc-daygrid-day:not(.fc-day-other):not(.fc-day-past):hover .fc-daygrid-day-frame::after {
+        .bk-cal-day-open { position: relative; }
+        .bk-cal-day-past { cursor: default; }
+        .bk-cal-day-open:hover::after {
           content: '+';
           position: absolute;
           top: 2px;
@@ -339,7 +493,7 @@ export function BookingsCalendarView({
         }
 
         /* Events */
-        .fc-event {
+        .bk-cal-event {
           border-radius: 6px !important;
           font-size: ${fontSize.sm};
           padding: 1px 4px;
@@ -348,9 +502,10 @@ export function BookingsCalendarView({
           border-left-width: 3px !important;
           border-left-style: solid !important;
         }
-        .fc-event-title { font-weight: 600; }
-        .fc-daygrid-event { margin-top: 2px !important; }
-        .fc .fc-daygrid-more-link {
+        .bk-cal-event-inner { font-size: inherit; line-height: inherit; padding: 0; }
+        .bk-cal-event-title { font-weight: 600; }
+        .bk-cal-row-event { margin-top: 2px !important; margin-bottom: 0 !important; }
+        .bk-cal-more-link {
           font-size: ${fontSize.xs};
           font-weight: 700;
           color: ${colors.primaryText};
@@ -358,23 +513,21 @@ export function BookingsCalendarView({
 
         /* Selected event: a subtle ring matched to the design system instead
            of the harsh full-blue outline that was reading as "broken". */
-        .fc-event-selected {
+        .bk-cal-event-selected {
           box-shadow: 0 0 0 2px ${colors.surface}, 0 0 0 3px ${colors.primary};
         }
 
-        /* Time grid (Week / Day views) */
-        .fc-timegrid-slot-label-cushion,
-        .fc-timegrid-axis-cushion {
+        /* Time grid (Week / Day views). The now-indicator takes its colour
+           from --fc-classic-now above. */
+        .bk-cal-axis {
           color: ${colors.textMuted};
           font-size: ${fontSize.sm};
           font-weight: 600;
         }
-        .fc-timegrid-now-indicator-line { border-color: ${colors.primary}; }
-        .fc-timegrid-now-indicator-arrow { border-color: ${colors.primary}; }
       `}</style>
 
       <FullCalendar
-        plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+        plugins={PLUGINS}
         initialView="dayGridMonth"
         headerToolbar={{
           left: 'prev,next today',
@@ -387,23 +540,44 @@ export function BookingsCalendarView({
         }}
         // FullCalendar renders its own chrome (weekday headers, the month
         // title); handing it the matching locale translates those, while
-        // buttonText keeps our own wording for the toolbar buttons.
+        // `buttons` keeps our own wording for the toolbar buttons.
         locale={lang === 'de' ? deLocale : undefined}
-        buttonText={{
-          today: t('calendar.today'),
-          month: t('calendar.month'),
-          week: t('calendar.week'),
-          day: t('calendar.day'),
+        buttons={{
+          today: { text: t('calendar.today') },
+          dayGridMonth: { text: t('calendar.month') },
+          timeGridWeek: { text: t('calendar.week') },
+          timeGridDay: { text: t('calendar.day') },
         }}
         events={events}
         // 24-hour times. FullCalendar's en default renders 15:00 as "3p",
         // which is wrong for a German-market product (and unreadable next to
         // a truncated client name); both locales get "15:00".
         eventTimeFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
-        slotLabelFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
-        // Highlight the currently-selected booking so the right-hand detail
-        // panel and the calendar grid stay visually correlated.
-        eventClassNames={(arg) => (arg.event.id === selectedId ? ['fc-event-selected'] : [])}
+        slotHeaderFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
+        views={VIEW_OPTIONS}
+        // v6's 1.5em slot; v7 sizes slots to their label (~22px), which
+        // squeezed a working day of the week view into less height.
+        slotMinHeight={24}
+        className="bk-cal-root"
+        popoverClass="bk-cal-popover"
+        toolbarClass="bk-cal-toolbar"
+        toolbarSectionClass="bk-cal-toolbar-section"
+        toolbarTitleClass="bk-cal-title"
+        buttonClass={buttonClass}
+        dayHeaderAlign="start"
+        dayHeaderClass={dayHeaderClass}
+        dayHeaderInnerClass={dayHeaderInnerClass}
+        dayCellClass={dayCellClass}
+        dayCellTopClass="bk-cal-day-top"
+        dayCellTopInnerClass={dayNumberClass}
+        dayCellBottomClass="bk-cal-day-bottom"
+        dayLaneClass={dayClass}
+        eventClass={eventClass}
+        eventInnerClass="bk-cal-event-inner"
+        rowEventClass="bk-cal-row-event"
+        moreLinkInnerClass="bk-cal-more-link"
+        slotHeaderInnerClass="bk-cal-axis"
+        allDayHeaderInnerClass="bk-cal-axis"
         // Payment rides on its own channel: the block's colour is the lifecycle,
         // the € glyph is the money. One mark can't carry two dimensions.
         eventContent={(arg) => (
@@ -414,7 +588,7 @@ export function BookingsCalendarView({
             colors={colors}
           />
         )}
-        eventClick={(arg: EventClickArg) => {
+        eventClick={(arg: EventClickInfo) => {
           // Prevent FullCalendar from following an href if one ever sneaks in;
           // we always handle navigation via React state.
           arg.jsEvent.preventDefault();
@@ -428,7 +602,7 @@ export function BookingsCalendarView({
           onDateClick
             ? // Week/Day views append a time to dateStr; the create form's date
               // input wants a bare YYYY-MM-DD, so keep just the date part.
-              (arg: DateClickArg) => {
+              (arg: DateClickInfo) => {
                 closePopover();
                 const date = arg.dateStr.slice(0, 10);
                 // A booking is scheduled work, so it cannot start in the past.
@@ -442,6 +616,10 @@ export function BookingsCalendarView({
         // Paging or switching views leaves the anchor behind.
         datesSet={closePopover}
         height="auto"
+        // With height:auto, FullCalendar 7 gives every month row a floor of
+        // width / aspectRatio / 6. A ratio this wide makes that floor ~0, so
+        // rows size to their bookings (and .bk-cal-month-cell) as they did in v6.
+        aspectRatio={100}
         // Per-event color is set on the EventInput; FullCalendar's defaults
         // would otherwise paint the unified blue for everything.
         eventDisplay="block"
@@ -607,6 +785,9 @@ function EventContent({
         display: 'flex',
         alignItems: 'center',
         gap: 4,
+        // FullCalendar lays the event's inner box out as a flex row; without a
+        // full width this shrinks to its text and the € no longer sits at the end.
+        width: '100%',
         minWidth: 0,
         overflow: 'hidden',
       }}
@@ -615,7 +796,7 @@ function EventContent({
         <span style={{ flexShrink: 0, opacity: 0.85, fontWeight: 600 }}>{timeText}</span>
       )}
       <span
-        className="fc-event-title"
+        className="bk-cal-event-title"
         style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
       >
         {title}

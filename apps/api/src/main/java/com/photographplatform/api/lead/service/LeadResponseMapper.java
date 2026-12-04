@@ -42,7 +42,7 @@ public class LeadResponseMapper {
             b.type(),
             b.time(),
             lead.getStatus().name(),
-            lead.getSource(),
+            lead.getSource().name(),
             lead.getIgMessageId(),
             lead.getIgUsername(),
             lead.getLanguage().code(),

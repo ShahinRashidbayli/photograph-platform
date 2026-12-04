@@ -72,6 +72,19 @@ public class InstagramConnection {
 
     // ── lifecycle ─────────────────────────────────────────────────────────────
 
+    /**
+     * The studio signed in with Instagram again, after disconnecting or after
+     * Meta stopped accepting the old token. The row is reused (one per studio,
+     * V44); it may now name a different account.
+     */
+    public void reconnect(String instagramAccountId, String accessToken, OffsetDateTime now) {
+        this.instagramAccountId = instagramAccountId;
+        this.accessToken = accessToken;
+        this.status = InstagramConnectionStatus.CONNECTED;
+        this.connectedAt = now;
+        this.lastCheckedAt = now;
+    }
+
     /** Meta accepted the token just now. */
     public void markChecked(OffsetDateTime now) {
         this.lastCheckedAt = now;

@@ -25,6 +25,9 @@ public final class LogFields {
     /** Prefixed because a bare {@code kind} would collide with the next thing that has kinds. */
     public static final String OUTBOX_KIND = "outbox_kind";
 
+    /** A studio's Instagram connection (V44); never the account's token. */
+    public static final String INSTAGRAM_CONNECTION_ID = "instagram_connection_id";
+
     // The access line's own fields.
     public static final String HTTP_METHOD = "method";
     public static final String ROUTE = "route";

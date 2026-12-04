@@ -170,6 +170,10 @@ class EndpointRoleMatrixIT extends IntegrationTestBase {
         staffOnly("POST /api/galleries/{id}/photos/initiate-upload");
         staffOnly("GET /api/inquiries");
         staffOnly("PATCH /api/inquiries/{id}/status");
+        staffOnly("GET /api/instagram/connection");
+        staffOnly("DELETE /api/instagram/connection");
+        staffOnly("POST /api/instagram/connection/callback");
+        staffOnly("POST /api/instagram/connection/start");
         staffOnly("GET /api/invoices/export.datev.csv");
         staffOnly("GET /api/invoices/{id}");
         staffOnly("POST /api/invoices/{id}/storno");

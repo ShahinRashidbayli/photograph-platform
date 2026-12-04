@@ -55,4 +55,16 @@ class InstagramConnectionTest {
 
         assertThat(connection.getStatus()).isEqualTo(InstagramConnectionStatus.DISCONNECTED);
     }
+
+    @Test
+    void reconnectingAfterADisconnectRestoresTheConnectionWithTheNewAccountAndToken() {
+        connection.disconnect();
+        connection.reconnect("1784777", "new-token", NOW.plusDays(2));
+
+        assertThat(connection.getStatus()).isEqualTo(InstagramConnectionStatus.CONNECTED);
+        assertThat(connection.getInstagramAccountId()).isEqualTo("1784777");
+        assertThat(connection.getAccessToken()).isEqualTo("new-token");
+        assertThat(connection.getConnectedAt()).isEqualTo(NOW.plusDays(2));
+        assertThat(connection.getLastCheckedAt()).isEqualTo(NOW.plusDays(2));
+    }
 }

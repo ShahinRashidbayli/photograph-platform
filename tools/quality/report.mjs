@@ -81,7 +81,7 @@ if (base) {
     out.push(`<details><summary>New findings in this pull request: ${count}</summary>`, '');
     for (const { label, fresh } of added) {
       out.push(`**${label}**`, '');
-      for (const item of fresh.slice(0, 20)) out.push(`- \`${item.text}\``);
+      for (const item of fresh.slice(0, 20)) out.push(`- ${codeSpan(item.text)}`);
       if (fresh.length > 20) out.push(`- … and ${fresh.length - 20} more`);
       out.push('');
     }
@@ -118,4 +118,14 @@ function delta(b, h) {
 
 function shortSha(sha) {
   return sha ? `\`${sha.slice(0, 7)}\`` : 'the last recorded run';
+}
+
+// A finding's text comes from source code and may hold backticks; a fence
+// longer than its longest run keeps it from closing the span early and
+// turning the rest into Markdown.
+function codeSpan(text) {
+  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = '`'.repeat(longest + 1);
+  const pad = longest ? ' ' : '';
+  return `${fence}${pad}${text}${pad}${fence}`;
 }

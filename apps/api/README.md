@@ -1,6 +1,6 @@
 # api
 
-Spring Boot 3 REST API backend for photograph-platform.
+Spring Boot 4 REST API backend for photograph-platform.
 
 ## Responsibilities
 

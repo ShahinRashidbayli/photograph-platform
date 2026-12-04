@@ -7,7 +7,7 @@ A multi-tenant SaaS platform for professional photographers — portfolio, booki
 ```
 photograph-platform/
 ├── apps/
-│   ├── api/          Spring Boot 3 REST API (Java 21)
+│   ├── api/          Spring Boot 4 REST API (Java 21)
 │   └── web/          Next.js 15 frontend (TypeScript + Bootstrap 5)
 ├── packages/
 │   └── shared/       Shared TypeScript types and utilities
@@ -21,7 +21,7 @@ photograph-platform/
 
 | Layer       | Technology                                          |
 |-------------|-----------------------------------------------------|
-| Backend     | Spring Boot 3.4, Java 21, Spring Security, JPA      |
+| Backend     | Spring Boot 4.2, Java 21, Spring Security, JPA      |
 | Auth        | JWT (HS256) + httpOnly cookies, refresh token rotation |
 | Multi-tenant| Schema-per-tenant (PostgreSQL), Flyway migrations   |
 | Rate limit  | Redis (login brute-force protection)                |

@@ -79,6 +79,8 @@ export const chrome: Record<keyof EnChrome, string> = {
   'verify.bannerTitle': 'Bestätigen Sie Ihre E-Mail-Adresse.',
   'verify.bannerBody':
     'Wir haben einen Bestätigungslink an {email} gesendet. Einige Funktionen bleiben gesperrt, bis Sie bestätigen.',
+  'verify.bannerBodyUnlocked':
+    'Wir haben einen Bestätigungslink an {email} gesendet. Bitte bestätigen Sie Ihre Adresse.',
   'verify.bannerSent':
     'Wir haben einen neuen Bestätigungslink an {email} gesendet. Er läuft in 24 Stunden ab.',
   'verify.bannerError':

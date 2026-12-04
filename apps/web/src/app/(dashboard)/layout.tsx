@@ -427,7 +427,12 @@ export default function DashboardLayout({ children }: Readonly<{ children: React
             style={{ width: '100%', maxWidth: '1400px', margin: '0 auto', padding: '0' }}
             className="responsive-container"
           >
-            {user && !user.emailVerified ? <VerifyEmailBanner email={user.email} /> : null}
+            {user && !user.emailVerified ? (
+              <VerifyEmailBanner
+                email={user.email}
+                locked={user.emailVerificationEnforced !== false}
+              />
+            ) : null}
             {/* Stripe returns SCA/3DS payers to whichever page they started
                 on, so the "did it go through?" answer lives in the layout
                 rather than being duplicated per route. */}

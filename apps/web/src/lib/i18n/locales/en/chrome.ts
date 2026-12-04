@@ -82,6 +82,8 @@ export const chrome = {
   'verify.bannerTitle': 'Confirm your email.',
   'verify.bannerBody':
     'We sent a verification link to {email}. Some features will stay locked until you confirm.',
+  'verify.bannerBodyUnlocked':
+    'We sent a verification link to {email}. Please confirm your address.',
   'verify.bannerSent': 'We sent a fresh verification link to {email}. It expires in 24 hours.',
   'verify.bannerError': 'Could not send verification email. Please try again later.',
   'verify.resend': 'Resend email',

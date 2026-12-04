@@ -60,7 +60,7 @@ public class LeadCsvExporter {
                 label(copy.eventTypes, lead.getEventType()),
                 label(copy.budgets, lead.getBudgetRange()),
                 label(copy.scores, lead.getScore()),
-                label(copy.statuses, lead.getStatus() == null ? null : lead.getStatus().name()),
+                label(copy.statuses, lead.getStatus().name()),
                 nullToEmpty(lead.getMessage()),
                 nullToEmpty(lead.getInternalNotes()),
                 lead.getCreatedAt() == null ? ""

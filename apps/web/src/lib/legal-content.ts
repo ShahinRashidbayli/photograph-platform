@@ -287,7 +287,7 @@ export const DATENSCHUTZ: LegalDoc = {
       blocks: [
         {
           type: 'p',
-          text: 'Wir verwenden ausschließlich technisch notwendige Cookies bzw. lokale Speicher: ein HTTP-only-Cookie zur Anmeldung/Sitzungsverwaltung sowie eine lokale Speicherung Ihrer Theme-Einstellung (hell/dunkel). Diese sind für den Betrieb erforderlich und nach §25 Abs. 2 TTDSG einwilligungsfrei.',
+          text: 'Wir verwenden ausschließlich technisch notwendige Cookies bzw. lokale Speicher: ein HTTP-only-Cookie zur Anmeldung/Sitzungsverwaltung sowie eine lokale Speicherung Ihrer Theme-Einstellung (hell/dunkel); im Zahlungsschritt zusätzlich die unten beschriebenen Cookies von Stripe. Diese sind für den Betrieb erforderlich und nach §25 Abs. 2 TTDSG einwilligungsfrei.',
         },
         {
           type: 'p',

@@ -6,6 +6,7 @@ import { useTranslation, type PluralKey, type TranslationKey } from '@/lib/i18n'
 import { useThemeStore } from '@/store/themeStore';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useErasePersonalData, usePreviewErasure, type ErasureItem } from '@/hooks/usePrivacy';
+import { useIsStudioOwner } from '@/hooks/useTeam';
 import {
   Alert,
   Badge,
@@ -93,6 +94,9 @@ export function PersonalDataErasure() {
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const previewErasure = usePreviewErasure();
   const eraseData = useErasePersonalData();
+  // Erasure is the owner's call — the API answers a member with 403 — so a
+  // member sees the screen with its controls switched off.
+  const memberOnly = useIsStudioOwner() === false;
   const busy = previewErasure.isPending || eraseData.isPending;
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<AsyncError | null>(null);
@@ -147,6 +151,12 @@ export function PersonalDataErasure() {
         </Alert>
       )}
 
+      {memberOnly && (
+        <Alert tone="info" style={{ marginBottom: 16 }}>
+          {t('privacy.ownerOnly')}
+        </Alert>
+      )}
+
       {phase.kind !== 'done' && (
         <form onSubmit={preview}>
           <Field label={t('privacy.emailLabel')}>
@@ -159,6 +169,7 @@ export function PersonalDataErasure() {
                   autoComplete="off"
                   value={email}
                   onChange={(e) => editEmail(e.target.value)}
+                  disabled={memberOnly}
                   placeholder={t('privacy.emailPlaceholder')}
                   maxLength={320}
                   style={{ flex: '1 1 240px' }}
@@ -167,7 +178,7 @@ export function PersonalDataErasure() {
                   type="submit"
                   busy={busy && phase.kind === 'idle'}
                   busyLabel={t('privacy.previewing')}
-                  disabled={!email.trim() || busy}
+                  disabled={!email.trim() || busy || memberOnly}
                 >
                   {t('privacy.preview')}
                 </Button>
@@ -323,12 +334,14 @@ function ReportRow({
 }
 
 /**
- * A 401 here is the owner check, not an expired session — the interceptor has
- * already refreshed and retried by the time it arrives. The server's own text
- * is English, so the case gets a translated message of its own.
+ * A 403 without a more specific code is the owner check. The server's own
+ * text is English, so the case gets a translated message of its own. (It was
+ * a 401 until the API stopped answering members as if their session had
+ * lapsed — which also cost a token refresh and a replay on every click.)
  */
 function erasureError(err: unknown, fallback: TranslationKey): AsyncError {
   const status = (err as { response?: { status?: number } })?.response?.status;
-  if (status === 401) return { key: 'privacy.ownerOnly' };
+  const code = (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
+  if (status === 403 && code === 'FORBIDDEN') return { key: 'privacy.ownerOnly' };
   return asyncError(err, fallback);
 }

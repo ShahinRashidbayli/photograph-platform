@@ -48,6 +48,8 @@ export const settings: Record<keyof EnSettings, string> = {
   'settings.subscription.locked': 'Nur-Lesen',
   'settings.subscription.lockedDetail':
     'Wähle einen Tarif, um wieder Buchungen, Galerien und Rechnungen anzulegen. Alles Bestehende bleibt verfügbar.',
+  'settings.subscription.ownerOnly':
+    'Nur die Inhaberin oder der Inhaber des Studios kann das Abo ändern oder verwalten.',
   'settings.subscription.manage': 'Abo verwalten',
   'settings.subscription.choose': '{plan} wählen',
   'settings.subscription.currentPlan': '{plan} (aktuell)',

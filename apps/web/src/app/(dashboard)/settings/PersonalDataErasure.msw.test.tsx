@@ -17,6 +17,15 @@ const REPORT: ErasureItem[] = [
   { category: 'invoices', deleted: 0, anonymized: 0, retained: 1, retentionBasis: 'TAX_RECORDS' },
 ];
 
+/** Who the caller is in the studio; erasure is the owner's call. */
+function teamWhereCallerManages(canManage: boolean) {
+  return http.get('/api/team', () =>
+    HttpResponse.json({ members: [], invitations: [], seatsUsed: 1, seatsTotal: 1, canManage })
+  );
+}
+
+beforeEach(() => server.use(teamWhereCallerManages(true)));
+
 function fakeApi(items: ErasureItem[] = REPORT) {
   const erased: string[] = [];
   server.use(
@@ -111,16 +120,18 @@ describe('PersonalDataErasure', () => {
   });
 
   /**
-   * The server refuses colleagues with 401. By then the interceptor has
-   * refreshed and retried, so this is the owner check — not a lapsed session —
-   * and it gets a message that says so, in the reader's language.
+   * The server refuses colleagues with 403. The screen normally knows first
+   * and switches its controls off, but a refusal that does arrive gets a
+   * message that says what it is, in the reader's language.
    */
   it('tells a colleague that only the owner can erase', async () => {
     server.use(
       http.post('/api/privacy/erasure/preview', () =>
-        HttpResponse.json({ error: 'Only the studio owner can do that' }, { status: 401 })
-      ),
-      http.post('/api/auth/refresh', () => new HttpResponse(null, { status: 200 }))
+        HttpResponse.json(
+          { error: 'Only the studio owner can do that', code: 'FORBIDDEN' },
+          { status: 403 }
+        )
+      )
     );
     const user = setupUser();
     renderWithProviders(<PersonalDataErasure />, { lang: 'de' });
@@ -133,5 +144,17 @@ describe('PersonalDataErasure', () => {
         screen.getByText('Nur die Inhaberin oder der Inhaber des Studios kann Daten löschen.')
       ).toBeInTheDocument()
     );
+  });
+
+  // Found in QA: a member saw the erasure controls enabled.
+  it('switches the controls off for a colleague', async () => {
+    server.use(teamWhereCallerManages(false));
+    renderWithProviders(<PersonalDataErasure />, { lang: 'en' });
+
+    expect(
+      await screen.findByText('Only the owner of the studio can erase data.')
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("The person's email address")).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Show what would be erased' })).toBeDisabled();
   });
 });

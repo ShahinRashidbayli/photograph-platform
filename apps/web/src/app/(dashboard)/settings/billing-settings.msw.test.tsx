@@ -69,9 +69,17 @@ function billing(subscriptionStatus: string) {
   };
 }
 
+/** Who the caller is in the studio; the plan's controls are the owner's. */
+function teamWhereCallerManages(canManage: boolean) {
+  return http.get('/api/team', () =>
+    HttpResponse.json({ members: [], invitations: [], seatsUsed: 2, seatsTotal: 3, canManage })
+  );
+}
+
 beforeEach(() => {
   params = new URLSearchParams('');
   replace.mockClear();
+  server.use(teamWhereCallerManages(true));
 });
 
 describe('BillingProfileSection', () => {
@@ -183,6 +191,24 @@ describe('SubscriptionSection', () => {
     expect(
       await screen.findByText('Could not open the checkout. Please try again.')
     ).toBeInTheDocument();
+  });
+
+  /**
+   * Found in QA: a member saw the plan buttons enabled, and every click was
+   * refused by the API. They still see the plan; they cannot change it.
+   */
+  it('shows a member the plan with its controls switched off', async () => {
+    server.use(
+      teamWhereCallerManages(false),
+      http.get('/api/billing', () => HttpResponse.json(billing('ACTIVE')))
+    );
+    renderWithProviders(<SubscriptionSection />, { lang: 'en' });
+
+    expect(
+      await screen.findByText('Only the owner of the studio can change the plan or manage billing.')
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choose STUDIO' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Manage billing' })).toBeDisabled();
   });
 
   /** The landing page opens on yearly; its plan card carries that choice here. */

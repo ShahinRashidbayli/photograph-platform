@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useBillingProfile, useSaveBillingProfile } from '@/hooks/useInvoices';
+import { useIsStudioOwner } from '@/hooks/useTeam';
 import {
   useBillingStatus,
   useDevSetPlan,
@@ -604,7 +605,9 @@ export function SubscriptionSection() {
   // so the visitor does not meet a different choice from the one they made.
   const [yearly, setYearly] = useState(searchParams.get('period') === 'yearly');
   // Held through success: each of these ends in a page navigation.
-  const busy = [checkout, portal, devPlan].some((m) => m.isPending || m.isSuccess);
+  // A member sees the plan but cannot change it: the API answers 403.
+  const memberOnly = useIsStudioOwner() === false;
+  const busy = memberOnly || [checkout, portal, devPlan].some((m) => m.isPending || m.isSuccess);
   const [actionError, setActionError] = useState<AsyncError | null>(null);
   const error =
     actionError ??
@@ -709,6 +712,12 @@ export function SubscriptionSection() {
 
         {!loading && status && (
           <>
+            {memberOnly && (
+              <Alert tone="info" style={{ marginBottom: 16 }}>
+                {t('settings.subscription.ownerOnly')}
+              </Alert>
+            )}
+
             <div
               style={{
                 display: 'flex',

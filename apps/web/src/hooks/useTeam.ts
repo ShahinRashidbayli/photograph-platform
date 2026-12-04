@@ -44,6 +44,20 @@ export function useTeam(enabled = true) {
   });
 }
 
+/**
+ * Whether the caller owns the studio — `undefined` until the team has loaded.
+ *
+ * <p>For screens that offer owner-only actions (plan, erasure): the API refuses
+ * a member with 403, so offering them the button is a promise the server
+ * breaks. Read from the same server-decided `canManage` the team screen uses,
+ * so the two cannot disagree. Callers disable only on an explicit `false`: an
+ * owner must not be locked out because this read failed — the API still
+ * guards the write.
+ */
+export function useIsStudioOwner(): boolean | undefined {
+  return useTeam().data?.canManage;
+}
+
 function useTeamMutation<T>(mutationFn: (_input: T) => Promise<unknown>) {
   const qc = useQueryClient();
   return useMutation({

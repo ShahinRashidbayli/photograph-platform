@@ -48,6 +48,8 @@ export const settings = {
   'settings.subscription.locked': 'Read-only',
   'settings.subscription.lockedDetail':
     'Choose a plan to start creating bookings, galleries and invoices again. Everything you already have stays available.',
+  'settings.subscription.ownerOnly':
+    'Only the owner of the studio can change the plan or manage billing.',
   'settings.subscription.manage': 'Manage billing',
   'settings.subscription.choose': 'Choose {plan}',
   'settings.subscription.currentPlan': '{plan} (current)',

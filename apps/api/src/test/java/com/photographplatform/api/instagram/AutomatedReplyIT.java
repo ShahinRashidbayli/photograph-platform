@@ -139,6 +139,23 @@ class AutomatedReplyIT extends IntegrationTestBase {
     }
 
     @Test
+    void aReplyStillQueuedForTheConversationKeepsOutASecondOneThatMissedTheMark() {
+        deliver(dm("m_first", "Hallo! Habt ihr im Juni noch Termine frei?", Instant.now()));
+        // Two DMs handled at once: the second transaction cannot see the first's
+        // mark on its lead yet. Stood in for by clearing the mark (and closing
+        // the Enquiry, so the second DM becomes one of its own).
+        executeAcrossTenants("UPDATE leads SET ig_automated_reply_at = NULL, status = 'REJECTED' "
+            + "WHERE tenant_id = ?", tenantId);
+
+        deliver(dm("m_second", "Hallo nochmal, jetzt für ein Familienshooting", Instant.now()));
+
+        assertThat(countAcrossTenants("SELECT count(*) FROM leads WHERE tenant_id = ?", tenantId)).isEqualTo(2L);
+        assertThat(queuedReplies()).isEqualTo(1L);
+        outboxWorker.drain(AutomatedReplyService.QUEUE);
+        assertThat(SENT).hasSize(1);
+    }
+
+    @Test
     void aStudioThatSwitchedItOffGetsNoReplyQueued() {
         executeAcrossTenants("UPDATE tenants SET instagram_automated_reply_enabled = FALSE WHERE id = ?", tenantId);
 

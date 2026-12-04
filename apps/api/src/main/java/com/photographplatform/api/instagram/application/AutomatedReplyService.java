@@ -97,7 +97,10 @@ public class AutomatedReplyService {
             // Past the window Meta refuses the message, so a reply still queued
             // then is dropped rather than retried (OutboxWorker).
             OffsetDateTime.ofInstant(closesAt, ZoneOffset.UTC),
-            KIND + ":" + leadId));
+            // Keyed by conversation, not by Enquiry: two DMs from one Customer
+            // handled at once both pass the check above, and the key's unique
+            // constraint is what keeps the second reply out.
+            KIND + ":" + tenant.getId() + ":" + recipientId));
         if (queued) {
             leadService.markInstagramAutomatedReply(leadId, OffsetDateTime.ofInstant(now, ZoneOffset.UTC));
         }

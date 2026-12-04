@@ -65,7 +65,9 @@ class AutomatedReplyServiceTest {
         // Expires when Meta's window closes, so a reply that waited too long is dropped, not sent late.
         assertThat(entry.getValue().expiresAt())
             .isEqualTo(OffsetDateTime.ofInstant(sentAt.plus(Duration.ofHours(24)), ZoneOffset.UTC));
-        assertThat(entry.getValue().idempotencyKey()).isEqualTo(AutomatedReplyService.KIND + ":" + LEAD_ID);
+        // Per conversation, so two Enquiries from one Customer queue one reply.
+        assertThat(entry.getValue().idempotencyKey())
+            .isEqualTo(AutomatedReplyService.KIND + ":" + studio.getId() + ":" + SENDER_ID);
         // Inputs only (ADR-005 §3): no rendered text, no studio name.
         assertThat(entry.getValue().payloadJson())
             .contains(LEAD_ID.toString()).contains(SENDER_ID).contains("\"en\"")

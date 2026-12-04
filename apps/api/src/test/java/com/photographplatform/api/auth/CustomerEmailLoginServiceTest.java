@@ -90,7 +90,7 @@ class CustomerEmailLoginServiceTest {
         service = new CustomerAuthService(
             tenantRepository, userRepository, tokenRepository, refreshTokenRepository,
             jwtService, emailService, rateLimiter, Clock.systemUTC(), auditService,
-            avatarUrlResolver, bookingQueryService, 3_600_000L);
+            avatarUrlResolver, bookingQueryService, 3_600_000L, true);
 
         studioA = tenant("studio-a", "Studio Alpha");
         studioB = tenant("studio-b", "Studio Beta");

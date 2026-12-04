@@ -79,6 +79,7 @@ public class AuthService {
     private final BillingProperties billingProperties;
     private final Clock clock;
     private final long refreshTokenExpiryMs;
+    private final boolean emailVerificationEnforced;
     /** See {@link #login} for why that method drives transactions by hand. */
     private final TransactionTemplate readOnlyTransaction;
     private final TransactionTemplate writeTransaction;
@@ -105,8 +106,10 @@ public class AuthService {
         BillingProperties billingProperties,
         Clock clock,
         PlatformTransactionManager transactionManager,
-        @Value("${app.jwt.refresh-token-expiry-ms}") long refreshTokenExpiryMs
+        @Value("${app.jwt.refresh-token-expiry-ms}") long refreshTokenExpiryMs,
+        @Value("${app.email.verification-enforced:true}") boolean emailVerificationEnforced
     ) {
+        this.emailVerificationEnforced = emailVerificationEnforced;
         this.tenantRepository = tenantRepository;
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
@@ -477,6 +480,7 @@ public class AuthService {
         return new MeResponse(
             user.getId(), user.getEmail(), user.getFullName(), user.getRole(),
             user.isEmailVerified(),
+            emailVerificationEnforced,
             new MeResponse.TenantInfo(tenant.getSubdomain(), tenant.getPlan()),
             avatarUrlResolver.resolve(user.getAvatarUrl()),
             user.getLanguage().code()
@@ -503,6 +507,7 @@ public class AuthService {
             user.getFullName(),
             user.getRole(),
             user.isEmailVerified(),
+            emailVerificationEnforced,
             new AuthResponse.TenantInfo(tenant.getSubdomain(), tenant.getPlan()),
             avatarUrlResolver.resolve(user.getAvatarUrl()),
             user.getLanguage().code()

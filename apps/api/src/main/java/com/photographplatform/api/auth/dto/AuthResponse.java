@@ -13,6 +13,13 @@ public record AuthResponse(
     String fullName,
     String role,
     boolean emailVerified,
+    /**
+     * Whether an unverified address actually locks anything on this
+     * deployment ({@code app.email.verification-enforced}). Without it the
+     * dashboard told every unverified photographer that features stay locked,
+     * on deployments where none were.
+     */
+    boolean emailVerificationEnforced,
     TenantInfo tenant,
     String avatarUrl,
     /** As {@link MeResponse#language()}. */

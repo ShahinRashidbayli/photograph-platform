@@ -65,6 +65,10 @@ class AuthControllerIT extends IntegrationTestBase {
         );
         assertThat(meResp.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(meResp.getBody().email()).isEqualTo("anna@test.com");
+        // The banner promises locked features only where the gate is on.
+        assertThat(meResp.getBody().emailVerified()).isFalse();
+        assertThat(meResp.getBody().emailVerificationEnforced()).isTrue();
+        assertThat(loginResp.getBody().emailVerificationEnforced()).isTrue();
 
         // Refresh (body-based — Postman / API client path)
         ResponseEntity<AuthResponse> refreshResp = rest.postForEntity(

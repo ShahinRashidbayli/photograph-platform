@@ -99,10 +99,6 @@ class ClientDirectoryIT extends IntegrationTestBase {
     @Test
     void aConvertedLeadAppearsInTheDirectory() {
         String token = registerStudio();
-        // Manual lead entry and conversion are gated on a verified address.
-        executeAcrossTenants(
-            "UPDATE users SET email_verified_at = now() "
-                + "WHERE email LIKE 'owner-%@example.test' AND email_verified_at IS NULL");
 
         ResponseEntity<Map> lead = rest.exchange("/api/leads", HttpMethod.POST, new HttpEntity<>(Map.of(
             "name", "Jonas Berg",
@@ -136,6 +132,11 @@ class ClientDirectoryIT extends IntegrationTestBase {
         rest.postForEntity("/api/auth/register",
             new RegisterRequest("Anna", email, TEST_PASSWORD, "studio-" + suffix, "PHOTOGRAPHER", "STARTER", null),
             AuthResponse.class);
+        // Creating a booking, entering a lead and converting it are all gated
+        // on a verified address.
+        executeAcrossTenants(
+            "UPDATE users SET email_verified_at = now() "
+                + "WHERE email LIKE 'owner-%@example.test' AND email_verified_at IS NULL");
         ResponseEntity<AuthResponse> login = rest.postForEntity("/api/auth/login",
             new LoginRequest(email, TEST_PASSWORD), AuthResponse.class);
         return extractCookie(login, "access_token");

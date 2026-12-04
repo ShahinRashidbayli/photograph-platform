@@ -36,6 +36,7 @@ const LEAD: Lead = {
   budgetRange: 'OVER_1000',
   score: 'HIGH',
   status: 'NEW',
+  source: 'FORM',
   createdAt: '2026-10-20T10:00:00Z',
 };
 
@@ -199,6 +200,20 @@ describe('LeadsPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('says an Enquiry came from the bio link', async () => {
+    fakeInbox([{ ...LEAD, source: 'INSTAGRAM_BIO' }]);
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    expect(await screen.findByText('Bio link')).toBeInTheDocument();
+  });
+
+  it('says so in German too', async () => {
+    fakeInbox([{ ...LEAD, source: 'INSTAGRAM_BIO' }]);
+    renderWithProviders(<LeadsPage />, { lang: 'de' });
+
+    expect(await screen.findByText('Bio-Link')).toBeInTheDocument();
+  });
+
   it('keeps the leads when only the inquiries fail', async () => {
     server.use(
       http.get('/api/leads', () => HttpResponse.json([LEAD])),
@@ -250,6 +265,13 @@ describe('the request decision', () => {
     );
     return bodies;
   }
+
+  it('says a client request came from the portal', async () => {
+    fakeRequests();
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    expect(await screen.findByText('Portal')).toBeInTheDocument();
+  });
 
   it('accepts with the Personal note typed into the dialog', async () => {
     const bodies = fakeRequests();

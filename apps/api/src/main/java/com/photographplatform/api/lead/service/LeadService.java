@@ -11,6 +11,7 @@ import com.photographplatform.api.common.exception.NotFoundException;
 import com.photographplatform.api.common.exception.UnauthorizedException;
 import com.photographplatform.api.common.util.Normalize;
 import com.photographplatform.api.common.util.Paging;
+import com.photographplatform.api.lead.domain.EnquirySource;
 import com.photographplatform.api.lead.domain.Lead;
 import com.photographplatform.api.lead.domain.LeadScore;
 import com.photographplatform.api.lead.domain.LeadStatus;
@@ -190,7 +191,7 @@ public class LeadService {
         // current data.
         CreateLeadRequest forScoring = new CreateLeadRequest(
             req.name(), req.email(), req.phone(), req.eventDate(),
-            req.eventType(), req.budgetRange(), req.message(), null, null
+            req.eventType(), req.budgetRange(), req.message(), null, null, null
         );
         lead.setScore(calculateScore(forScoring));
 
@@ -298,6 +299,8 @@ public class LeadService {
         // The manual form sends no language, so this is de unless a caller
         // says otherwise; the photographer corrects it on the booking.
         lead.setLanguage(CustomerLanguage.fromCodeOrDefault(req.language()));
+        // Whatever ref the caller sends: the studio typed this one in.
+        lead.setSource(EnquirySource.MANUAL);
         Lead saved = leadRepository.save(lead);
 
         auditService.log("LEAD_CREATED", "LEAD", saved.getId(), tenantId, actorId, ipAddress);
@@ -331,6 +334,7 @@ public class LeadService {
         lead.setTenantId(tenant.getId());
         lead.setScore(score);
         lead.setLanguage(CustomerLanguage.fromCodeOrDefault(req.language()));
+        lead.setSource(EnquirySource.fromRef(req.ref()));
 
         Lead saved = leadRepository.save(lead);
 

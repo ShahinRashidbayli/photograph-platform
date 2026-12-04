@@ -20,7 +20,10 @@ export type AttentionItem = {
   eventType: string | null;
   /** The shoot's date, not the enquiry's. Null until someone has proposed one. */
   eventDate: string | null;
-  /** Where a lead came in from, shown when there is nothing else to say. */
+  /**
+   * A lead's Enquiry source (`FORM`, `INSTAGRAM_BIO` or `MANUAL`, see
+   * EnquirySource on the API), shown when there is nothing else to say.
+   */
   source: string | null;
   createdAt: string;
 };

@@ -2,6 +2,7 @@ import { isNotHappening } from '@/lib/booking-status';
 import type { Booking, Lead } from '@/types/api';
 import type { Inquiry } from './inquiryTypes';
 import { inquiryDisplayName } from './inquiryTypes';
+import type { InboxSource } from './leadTypes';
 
 /**
  * The leads page as an inbox: where a request stands, how long it has waited,
@@ -162,6 +163,16 @@ export function factsOf(item: InboxItem): RequestFacts {
     score: i.score,
     location: i.location || null,
   };
+}
+
+/**
+ * Where the Enquiry came from, as a key of `SOURCE_LABEL_KEY`. A client's
+ * request is always `PORTAL`: the portal is the only way one is made, and the
+ * column's `BIO_LINK` default on `inquiry_requests` predates the Enquiry
+ * source and says nothing.
+ */
+export function sourceOf(item: InboxItem): InboxSource | null {
+  return item.kind === 'lead' ? (item.lead.source ?? null) : 'PORTAL';
 }
 
 /**

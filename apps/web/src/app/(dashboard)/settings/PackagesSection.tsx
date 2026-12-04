@@ -5,7 +5,7 @@ import { getColors, type Theme } from '@/lib/design-tokens';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { asyncError, asyncErrorText, type AsyncError } from '@/lib/async-error';
 import { extractApiError } from '@/lib/helpers';
-import { useTranslation } from '@/lib/i18n';
+import { INTL_LOCALE, useTranslation, type Formatters, type Locale } from '@/lib/i18n';
 import { Alert, Button, Field, Input } from '@/components/ui';
 import type { Package } from '@/types/api';
 import { useDeletePackage, usePackages, useSavePackage } from '@/hooks/usePackages';
@@ -33,15 +33,23 @@ const EMPTY_PACKAGE_FORM: PackageFormState = {
   sortOrder: '0',
 };
 
-function formatPriceEur(cents: number, currency: string): string {
-  // The catalog is small (single-digit packages); Intl.NumberFormat per call
-  // is fine. No need to memoise a formatter per currency.
+/**
+ * A package's price to the cent: it is the figure a booking is auto-filled
+ * with, so "1.235 €" here would not match the 1.234,56 € that gets invoiced.
+ */
+function formatPackagePrice(
+  cents: number,
+  currency: string,
+  lang: Locale,
+  format: Formatters
+): string {
+  if (currency === 'EUR') return format.eurExact(cents);
+  // The API accepts any currency code. The catalog is small (single-digit
+  // packages), so building a formatter per call is fine.
   try {
-    return new Intl.NumberFormat('de-DE', {
-      style: 'currency',
-      currency,
-      maximumFractionDigits: 0,
-    }).format(cents / 100);
+    return new Intl.NumberFormat(INTL_LOCALE[lang], { style: 'currency', currency }).format(
+      cents / 100
+    );
   } catch {
     // Fallback if the entity ever holds a non-ISO currency string.
     return `${(cents / 100).toFixed(2)} ${currency}`;
@@ -60,7 +68,7 @@ function packageToForm(pkg: Package): PackageFormState {
 }
 
 export function PackagesSection({ theme }: { readonly theme: Theme }) {
-  const { t } = useTranslation();
+  const { t, format, lang } = useTranslation();
   const c = useMemo(() => getColors(theme), [theme]);
 
   const packagesQuery = usePackages();
@@ -567,7 +575,7 @@ export function PackagesSection({ theme }: { readonly theme: Theme }) {
                       {pkg.name}
                     </td>
                     <td style={{ padding: '16px 12px', color: c.text, fontWeight: 500 }}>
-                      {formatPriceEur(pkg.priceCents, pkg.currency)}
+                      {formatPackagePrice(pkg.priceCents, pkg.currency, lang, format)}
                     </td>
                     <td style={{ padding: '16px 12px', color: c.textMuted }}>
                       {pkg.durationHours != null ? `${pkg.durationHours}h` : '—'}

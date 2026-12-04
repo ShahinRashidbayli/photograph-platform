@@ -302,7 +302,7 @@ export function BookingDetail({
             </Fact>
             {/* The agreed deposit, not what has been paid — that is under Payment. */}
             <Fact label={t('bookings.detail.deposit')} s={s}>
-              {booking.depositAmountCents > 0 ? format.eur(booking.depositAmountCents) : '—'}
+              {booking.depositAmountCents > 0 ? format.eurExact(booking.depositAmountCents) : '—'}
             </Fact>
             <Fact label={t('bookings.detail.assignedTo')} s={s} muted={!booking.assignedUserName}>
               {booking.assignedUserName || t('bookings.detail.unassigned')}
@@ -367,20 +367,20 @@ export function BookingDetail({
         )}
 
         <div style={s.figures}>
-          <Figure label={t('bookings.detail.total')} value={format.eur(total)} s={s} />
+          <Figure label={t('bookings.detail.total')} value={format.eurExact(total)} s={s} />
           {/* A cancelled booking owes nothing — "€X open" would read as a
               balance being chased, so only the total stays. */}
           {!notHappening && (
             <>
               <Figure
                 label={t('bookings.detail.paid')}
-                value={format.eur(paid)}
+                value={format.eurExact(paid)}
                 color={paid > 0 ? c.successText : undefined}
                 s={s}
               />
               <Figure
                 label={t('bookings.detail.open')}
-                value={format.eur(uncollected)}
+                value={format.eurExact(uncollected)}
                 color={uncollected > 0 ? c.warningText : c.textSubtle}
                 s={s}
               />

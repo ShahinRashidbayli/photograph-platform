@@ -66,7 +66,7 @@ export function BookingListItem({
     : [
         booking.location,
         uncollected > 0 && deadlineDate
-          ? t('bookings.balanceDue', { amount: format.eur(uncollected), date: deadlineDate })
+          ? t('bookings.balanceDue', { amount: format.eurExact(uncollected), date: deadlineDate })
           : null,
       ]
         .filter(Boolean)
@@ -98,13 +98,13 @@ export function BookingListItem({
       <div style={styles.listItemContent}>
         <div style={styles.listItemTopRow}>
           <span style={styles.listItemName}>{title}</span>
-          <span style={styles.listItemAmount}>{format.eur(booking.totalAmountCents)}</span>
+          <span style={styles.listItemAmount}>{format.eurExact(booking.totalAmountCents)}</span>
         </div>
         <div style={styles.listItemBottomRow}>
           <span style={styles.listItemMeta}>{metaText}</span>
           {isPhotographer && uncollected > 0 && (
             <span style={styles.listItemOpen}>
-              {t('bookings.list.open', { amount: format.eur(uncollected) })}
+              {t('bookings.list.open', { amount: format.eurExact(uncollected) })}
             </span>
           )}
         </div>

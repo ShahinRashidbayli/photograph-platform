@@ -5,9 +5,9 @@ import { revalidatePhotographerLegal } from '@/lib/revalidate-photographer-legal
 /**
  * Mirrors `TenantLegalResponse` on the API: what the studio's Impressum renders.
  *
- * <p>From `/api/tenant/legal` (Settings), `legalResponsible` and
- * `privacyContactEmail` are the stored values, null when left blank. From the
- * public endpoint they already carry the fallbacks (legal name, legal email).
+ * <p>`legalResponsible` and `privacyContactEmail` are the stored values, null
+ * when left blank; the public pages read the fallbacks through
+ * `PhotographerLegal` instead.
  */
 export interface TenantLegal {
   subdomain: string;

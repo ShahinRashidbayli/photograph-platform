@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AxiosRequestConfig } from 'axios';
 import api from '@/lib/api';
 import { fetchAllPages } from '@/lib/paging';
 import { attentionKey } from '@/hooks/useAttention';
@@ -149,12 +150,38 @@ export function useUpdateLeadNotes() {
   });
 }
 
+/**
+ * A request that outlives the page: sent with `fetch`'s `keepalive`, so the
+ * browser still delivers it after a reload or a closed tab. axios's default
+ * XHR is cancelled with the page. Only for the small bodies `keepalive`
+ * allows (64 KB in total). The base is the page's own origin spelled out —
+ * the same URL as `api`'s `/` — because a `fetch` `Request` outside a
+ * browser does not resolve a relative one. Same origin, so axios still sends
+ * the CSRF header.
+ */
+function keepaliveConfig(): AxiosRequestConfig {
+  return {
+    adapter: 'fetch',
+    fetchOptions: { keepalive: true },
+    baseURL: window.location.origin,
+  };
+}
+
+/** Set when the page is going away — see {@link keepaliveConfig}. */
+type Keepalive = { keepalive?: boolean };
+
 /** Marking replied, or rejecting. Converting has its own hook — it makes a booking. */
 export function useUpdateLeadStatus() {
   const applyLead = useApplyLead();
   return useMutation({
-    mutationFn: async (input: { id: string; status: 'REPLIED' | 'REJECTED' }) =>
-      (await api.patch<Lead>(`/api/leads/${input.id}/status`, { status: input.status })).data,
+    mutationFn: async (input: { id: string; status: 'REPLIED' | 'REJECTED' } & Keepalive) =>
+      (
+        await api.patch<Lead>(
+          `/api/leads/${input.id}/status`,
+          { status: input.status },
+          input.keepalive ? keepaliveConfig() : undefined
+        )
+      ).data,
     onSuccess: applyLead,
   });
 }
@@ -196,12 +223,13 @@ export interface UpdateInquiryStatusRequest {
 export function useTriageInquiry() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { id: string } & UpdateInquiryStatusRequest) =>
+    mutationFn: async (input: { id: string } & UpdateInquiryStatusRequest & Keepalive) =>
       (
-        await api.patch<Inquiry>(`/api/inquiries/${input.id}/status`, {
-          status: input.status,
-          note: input.note ?? null,
-        } satisfies UpdateInquiryStatusRequest)
+        await api.patch<Inquiry>(
+          `/api/inquiries/${input.id}/status`,
+          { status: input.status, note: input.note ?? null } satisfies UpdateInquiryStatusRequest,
+          input.keepalive ? keepaliveConfig() : undefined
+        )
       ).data,
     onSuccess: (updated, input) => {
       qc.setQueryData<Inquiry[]>(inquiriesKey(), (list) =>

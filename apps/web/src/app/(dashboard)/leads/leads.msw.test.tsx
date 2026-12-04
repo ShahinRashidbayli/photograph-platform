@@ -158,6 +158,43 @@ describe('LeadsPage', () => {
     expect(screen.getByRole('link', { name: 'Reply by email' })).toBeInTheDocument();
   });
 
+  /**
+   * A reload or a closed tab unmounts nothing, so a reply held for the undo
+   * window used to be dropped. It is sent at once on `pagehide`, with
+   * `keepalive` so the browser delivers it after the page is gone.
+   */
+  it('sends a held reply when the page is reloaded or closed', async () => {
+    jest.useFakeTimers();
+    fakeInbox();
+    const keepalive: boolean[] = [];
+    const sent: string[] = [];
+    server.use(
+      http.patch('/api/leads/l1/status', async ({ request }) => {
+        keepalive.push(request.keepalive);
+        const { status } = (await request.json()) as { status: Lead['status'] };
+        sent.push(status);
+        return HttpResponse.json({ ...LEAD, status });
+      })
+    );
+    const user = setupUser({ advanceTimers: jest.advanceTimersByTime });
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    await user.click(await screen.findByRole('link', { name: 'Reply by email' }));
+    expect(sent).toEqual([]);
+
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+
+    await waitFor(() => expect(sent).toEqual(['REPLIED']));
+    expect(keepalive).toEqual([true]);
+    // The window passing afterwards sends nothing a second time.
+    await act(async () => {
+      jest.advanceTimersByTime(UNDO_WINDOW_MS * 2);
+    });
+    expect(sent).toEqual(['REPLIED']);
+  });
+
   it('says why a reply failed in the photographer’s language', async () => {
     jest.useFakeTimers();
     fakeInbox();

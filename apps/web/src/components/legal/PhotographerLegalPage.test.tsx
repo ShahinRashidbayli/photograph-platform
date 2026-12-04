@@ -17,6 +17,15 @@ describe('Datenschutz covers the Stripe payment step', () => {
     expect(screen.getByText(/__stripe_mid und __stripe_sid/)).toBeInTheDocument();
   });
 
+  it('does not claim online payment for a studio that may not offer it', () => {
+    // Stripe is connected per photographer, and this page cannot tell whether
+    // this one has — so the notice must not promise card/SEPA unconditionally.
+    const legal = { subdomain: 'studio', complete: true } as PhotographerLegal;
+    render(<PhotographerLegalPage legal={legal} variant="datenschutz" />);
+
+    expect(screen.getByText(/^Sofern wir die Online-Zahlung anbieten/)).toBeInTheDocument();
+  });
+
   it("names Stripe's cookies in Fotolio's notice", () => {
     expect(JSON.stringify(DATENSCHUTZ)).toMatch(/Zahlung gestartet wird.*__stripe_mid/);
   });

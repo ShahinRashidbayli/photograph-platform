@@ -70,7 +70,7 @@ export const invoices = {
   'invoices.manage.recordOutstanding': '{amount} outstanding on this invoice.',
   'invoices.manage.recordPartial': 'A part payment: {amount} stays outstanding.',
   'invoices.manage.recordOver':
-    '{amount} more than outstanding. The invoice is paid and the rest is Credit on this booking.',
+    "{amount} more than outstanding. The invoice is paid; the rest first settles what this booking's other invoices still ask for, and anything left is Credit.",
   'invoices.manage.stornoTitle': 'Storno invoice {number}?',
   'invoices.manage.stornoBody':
     'This issues a separate correction invoice that cancels this one out. Neither document can be deleted afterwards — that is what GoBD requires — so both stay in your records and in the DATEV export.',

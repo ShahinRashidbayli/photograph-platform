@@ -62,7 +62,7 @@ export const invoices: Record<keyof EnInvoices, string> = {
   'invoices.manage.recordOutstanding': '{amount} sind auf dieser Rechnung offen.',
   'invoices.manage.recordPartial': 'Eine Teilzahlung: {amount} bleiben offen.',
   'invoices.manage.recordOver':
-    '{amount} mehr als offen. Die Rechnung ist bezahlt, der Rest ist Guthaben auf dieser Buchung.',
+    '{amount} mehr als offen. Die Rechnung ist bezahlt; der Rest begleicht zuerst, was die anderen Rechnungen dieser Buchung noch verlangen, und was übrig bleibt, ist Guthaben.',
   'invoices.manage.stornoTitle': 'Rechnung {number} stornieren?',
   'invoices.manage.stornoBody':
     'Damit wird eine eigene Korrekturrechnung ausgestellt, die diese Rechnung aufhebt. Keines der beiden Dokumente lässt sich danach löschen — so verlangt es die GoBD —, beide bleiben in Ihren Unterlagen und im DATEV-Export.',

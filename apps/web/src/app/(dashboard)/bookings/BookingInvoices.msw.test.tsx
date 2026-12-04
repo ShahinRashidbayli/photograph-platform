@@ -191,7 +191,7 @@ describe('BookingInvoices', () => {
     });
 
     /** Money that arrived is recorded as it arrived; the surplus is Credit (ADR-004). */
-    it('records an overpayment and says the surplus is Credit', async () => {
+    it('records more than is Outstanding and says the rest can be Credit', async () => {
       const { user, field, sent } = await openDialog();
 
       await record(user, field, '800');

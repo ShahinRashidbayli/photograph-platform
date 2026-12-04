@@ -242,8 +242,9 @@ function InvoiceRow({
  * shows it outside the dialog.
  *
  * <p>The amount starts at what is Outstanding and is recorded as it arrived:
- * less leaves the rest Outstanding, more settles the invoice and the surplus
- * is the booking's Credit (ADR-004). The line under the field says which, so a
+ * less leaves the rest Outstanding, more settles the invoice and the rest
+ * goes to the booking's other Live invoices first; only what they do not need
+ * is Credit (ADR-004 §2, Settlement's carry-over). The line under the field says which, so a
  * typo shows before it is booked rather than after.
  */
 export function RecordPaymentDialog({
@@ -278,9 +279,9 @@ function RecordPaymentForm({
   const [amount, setAmount] = useState((outstanding / 100).toFixed(2));
   const [invalid, setInvalid] = useState(false);
   const cents = eurosToCents(amount);
+  const busy = recordPayment.isPending;
   // Stable across keystrokes: Modal re-runs its focus effect whenever
   // `onClose` changes, which pulled focus out of the field on every key.
-  const busy = recordPayment.isPending;
   const close = useCallback(() => {
     if (!busy) onClose();
   }, [busy, onClose]);
@@ -318,7 +319,7 @@ function RecordPaymentForm({
       onSubmit={submit}
       maxWidth={440}
     >
-      <ModalHeader title={t('invoices.manage.recordTitle')} onClose={onClose} />
+      <ModalHeader title={t('invoices.manage.recordTitle')} onClose={close} />
       <p style={{ fontSize: '0.86rem', lineHeight: 1.55, margin: '4px 0 16px' }}>
         {t('invoices.manage.recordBody', { number: invoice.invoiceNumber })}
       </p>
@@ -343,10 +344,10 @@ function RecordPaymentForm({
         )}
       </Field>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
-        <Button variant="secondary" onClick={onClose} disabled={recordPayment.isPending}>
+        <Button variant="secondary" onClick={onClose} disabled={busy}>
           {t('common.cancel')}
         </Button>
-        <Button type="submit" variant="primary" busy={recordPayment.isPending}>
+        <Button type="submit" variant="primary" busy={busy}>
           {t('invoices.manage.recordConfirm')}
         </Button>
       </div>

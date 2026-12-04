@@ -15,6 +15,13 @@ _Avoid_: Tenant (outside multi-tenancy code), photographer (when the business is
 A person a studio photographs or may photograph, from their first enquiry onward.
 _Avoid_: Client, lead (that is the enquiry, not the person)
 
+**Enquiry source**:
+Where an enquiry came from, one of a closed set: the public request form
+(`FORM`), the same form reached through the studio's Instagram bio link
+(`INSTAGRAM_BIO`), or typed in by the studio itself (`MANUAL`). In code:
+`EnquirySource`, stored in `leads.source`.
+_Avoid_: Channel, referrer, the raw `ref` (it is mapped, never stored)
+
 **Customer message**:
 A message a studio sends to one of its Customers, in the studio's name and voice.
 In German UI copy: *Kundennachricht*.

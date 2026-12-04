@@ -1,8 +1,9 @@
 # 006 — What the first Automated reply to an Instagram DM says
 
 **Status:** Proposed (2026-12-04): a person decides on #193; this file records the draft.
-**Applies only if** #173's ticket 2 decides that Fotolio sends an Automated reply.
-**Related:** `GLOSSARY.md` (Automated reply, Instagram connection, Enquiry source),
+**Applies only if** #173's ticket on whether Fotolio answers DMs at all decides that
+Fotolio sends an Automated reply.
+**Related:** `GLOSSARY.md` (Automated reply, Enquiry source),
 #176 (legal requirements), #7 (legal pages and AVV)
 
 ## Context
@@ -28,7 +29,10 @@ German reply does too. It makes no promise about when the Studio will answer (se
 
 ## Decision (proposed)
 
-Placeholders: `{studioName}` is the Studio's display name. `{requestLink}` is the
+Placeholders: `{studioName}` is the Studio's display name. `{legalName}` is the
+Studio's legal name from its legal settings (`legalName`, as on its privacy notice):
+Art. 14(1)(a) asks for the controller's identity, which a display name may not give.
+`{requestLink}` is the
 Studio's request form, `/r/<subdomain>` with the DM's `ref`. `{privacyLink}` is the
 Studio's privacy notice, `/p/<subdomain>/datenschutz`.
 
@@ -36,11 +40,11 @@ Studio's privacy notice, `/p/<subdomain>/datenschutz`.
 
 ```
 Automatische Antwort von {studioName}
-Danke für Ihre Nachricht! Diese Antwort wurde automatisch gesendet, nicht von {studioName} persönlich geschrieben.
+Vielen Dank für Ihre Nachricht! Diese Antwort wurde automatisch gesendet und nicht von {studioName} persönlich geschrieben.
 
 Für eine Shooting-Anfrage nutzen Sie bitte dieses Formular: {requestLink}
 
-Datenschutz: {studioName} verarbeitet Ihren Namen, Ihren Instagram-Benutzernamen und Ihre Nachrichten, um Ihre Anfrage zu beantworten (Art. 6 Abs. 1 lit. b DSGVO). Mehr dazu und zu Ihren Rechten: {privacyLink}
+Datenschutz: {legalName} verarbeitet Ihren Namen, Ihren Instagram-Benutzernamen und Ihre Nachrichten aus Instagram, um Ihre Anfrage zu beantworten (Art. 6 Abs. 1 lit. b DSGVO). Mehr dazu und zu Ihren Rechten: {privacyLink}
 ```
 
 **en**
@@ -51,11 +55,12 @@ Thanks for your message! This reply was sent automatically, not written by {stud
 
 To ask about a shoot, please use this form: {requestLink}
 
-Privacy: {studioName} uses your name, Instagram username and messages to answer your enquiry (Art. 6(1)(b) GDPR). More, including your rights: {privacyLink}
+Privacy: {legalName} uses your name, Instagram username and messages from Instagram to answer your enquiry (Art. 6(1)(b) GDPR). More, including your rights: {privacyLink}
 ```
 
-Both stay well under Instagram's 1,000-character limit for a text message, even with
-a long Studio name and full URLs.
+With a 37-character Studio name, a legal name and full URLs, the `de` text is 662
+UTF-8 bytes and the `en` text 562. Both stay under 1,000 whether Instagram's text-message
+limit counts characters or bytes; check the limit in Meta's docs before building.
 
 ## Open for the decider
 
@@ -69,6 +74,12 @@ a long Studio name and full URLs.
    (`ROADMAP.md` §4.5.4), otherwise `de`.
 4. **The DM's `ref`.** `INSTAGRAM_BIO` is the bio link's source. A DM needs its own
    `ref` and Enquiry source, which this ADR does not choose.
+5. **The legal basis.** Art. 6(1)(b) (steps at the person's request before a contract)
+   fits booking and price triggers. For a DM that only matched a general-interest word
+   (`ROADMAP.md` §4.5.4: Fotograf, Fotos, Instagram), Art. 6(1)(f) may fit better.
+6. **No legal name.** `legalName` is optional. A Studio without one has no controller
+   to name in the privacy line; either it gets no Automated reply until it sets one, or
+   the reply falls back to `{studioName}`.
 
 ## Consequences
 

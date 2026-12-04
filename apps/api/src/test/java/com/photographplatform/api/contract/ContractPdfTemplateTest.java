@@ -58,6 +58,9 @@ class ContractPdfTemplateTest {
             PDPage page = doc.getPage(glyphs.pageIndex);
             float pageWidth = page.getMediaBox().getWidth();
             for (TextPosition glyph : glyphs.found) {
+                assertThat(glyph.getFont().getName())
+                    .as("glyph '%s' of the hash is set monospaced", glyph.getUnicode())
+                    .contains("DejaVuSansMono");
                 // Inside the page, and inside the 18mm right margin it was
                 // laid out against — a clipped glyph is still in the text layer.
                 assertThat(glyph.getXDirAdj() + glyph.getWidthDirAdj())

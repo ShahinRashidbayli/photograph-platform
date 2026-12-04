@@ -73,9 +73,10 @@ public final class ContractPdfTemplate {
         // The hash is printed so the document carries its own means of
         // verification: re-hash the text, compare, done — no access to our
         // database required by whoever is checking. It gets the block's full
-        // width in a smaller size rather than a table cell: next to its label
-        // 64 characters did not fit, openhtmltopdf ignores word-break, and the
-        // tail ran off the page — a hash missing ten characters verifies nothing.
+        // width in a smaller monospaced font rather than a table cell: next to
+        // its label 64 characters did not fit, openhtmltopdf ignores
+        // word-break, and the tail ran off the page — a hash missing ten
+        // characters verifies nothing.
         String hash = contract.getBodySha256();
         if (hash != null && !hash.isBlank()) {
             sig.append("<div class=\"hash-label\">Prüfsumme (SHA-256)</div>")
@@ -127,7 +128,13 @@ public final class ContractPdfTemplate {
             }
             .sig td { padding: 2pt 0; word-wrap: break-word; }
             .hash-label { color: #555; margin-top: 4pt; }
-            .hash { font-size: 9pt; letter-spacing: 0; word-wrap: break-word; margin-top: 1pt; }
+            .hash {
+                font-family: 'ContractMono', monospace;
+                font-size: 9pt;
+                letter-spacing: 0;
+                word-wrap: break-word;
+                margin-top: 1pt;
+            }
             .note { font-size: 8.5pt; color: #555; margin: 8pt 0 0; line-height: 1.4; }
             """;
     }

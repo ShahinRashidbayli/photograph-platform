@@ -1,12 +1,12 @@
 import { render, screen } from '@testing-library/react';
 import { PhotographerLegalPage } from './PhotographerLegalPage';
-import { DATENSCHUTZ } from '@/lib/legal-content';
 import type { PhotographerLegal } from '@/lib/photographer-legal';
 
 /**
  * Stripe.js sets its cookies only once a client starts a payment (see
  * StripePaymentModal.load.test.ts). Both privacy notices a client can reach —
- * the studio's and Fotolio's — have to say so, or the cookies are undisclosed.
+ * the studio's (here) and Fotolio's (legal-content.test.ts) — have to say so,
+ * or the cookies are undisclosed.
  */
 describe('Datenschutz covers the Stripe payment step', () => {
   it("names Stripe's cookies in the studio's notice", () => {
@@ -24,9 +24,5 @@ describe('Datenschutz covers the Stripe payment step', () => {
     render(<PhotographerLegalPage legal={legal} variant="datenschutz" />);
 
     expect(screen.getByText(/^Sofern wir die Online-Zahlung anbieten/)).toBeInTheDocument();
-  });
-
-  it("names Stripe's cookies in Fotolio's notice", () => {
-    expect(JSON.stringify(DATENSCHUTZ)).toMatch(/Zahlung gestartet wird.*__stripe_mid/);
   });
 });

@@ -2,6 +2,7 @@ package com.photographplatform.api.auth.service;
 
 import com.photographplatform.api.auth.domain.User;
 import com.photographplatform.api.auth.repository.UserRepository;
+import com.photographplatform.api.common.exception.ForbiddenException;
 import com.photographplatform.api.common.exception.UnauthorizedException;
 import com.photographplatform.api.common.security.SecurityUtils;
 import java.util.UUID;
@@ -57,8 +58,9 @@ public class OwnershipGuard {
      * Asserts ownership and returns the account, so callers that need the row
      * do not fetch it twice.
      *
-     * @throws UnauthorizedException if the caller is a member, or is not in the
-     *                               tenant they claim to be acting in
+     * @throws ForbiddenException    if the caller is a member of the studio
+     * @throws UnauthorizedException if the caller is not in the tenant they
+     *                               claim to be acting in
      */
     @Transactional(readOnly = true)
     public User requireOwner() {
@@ -78,7 +80,9 @@ public class OwnershipGuard {
             .filter(u -> u.getTenantId().equals(tenantId))
             .orElseThrow(() -> new UnauthorizedException("Not your studio"));
         if (!actor.isOwner()) {
-            throw new UnauthorizedException("Only the studio owner can do that");
+            // 403, not 401: the member is who they say they are. A 401 sends
+            // the web client into a token refresh and a replay on every click.
+            throw new ForbiddenException("Only the studio owner can do that");
         }
         return actor;
     }

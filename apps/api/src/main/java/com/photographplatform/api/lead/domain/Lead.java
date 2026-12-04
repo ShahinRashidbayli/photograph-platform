@@ -39,7 +39,8 @@ public class Lead {
     @Column(nullable = false, length = 200)
     private String name;
 
-    @Column(nullable = false, length = 320)
+    /** Null only on an {@link EnquirySource#INSTAGRAM_DM} Enquiry, until the studio adds one (V45). */
+    @Column(length = 320)
     private String email;
 
     @Column(length = 30)
@@ -79,7 +80,7 @@ public class Lead {
     @Column(length = 30, nullable = false)
     private String source = EnquirySource.FORM.name();
 
-    @Column(name = "ig_message_id", length = 100)
+    @Column(name = "ig_message_id", length = 255)
     private String igMessageId;
 
     @Column(name = "ig_username", length = 100)

@@ -44,6 +44,9 @@ public class LeadService {
     public static final UUID ANONYMOUS_ACTOR_ID =
         UUID.fromString("00000000-0000-0000-0000-000000000000");
 
+    /** Stands in for the IP address on the audit row of an Enquiry Meta delivered, as "stripe-webhook" does. */
+    static final String INSTAGRAM_WEBHOOK = "instagram-webhook";
+
     /**
      * Ordered by {@code createdAt}, then by id.
      *
@@ -347,6 +350,54 @@ public class LeadService {
         );
 
         return mapper.toResponse(saved);
+    }
+
+    /**
+     * Whether this Instagram user already has an Enquiry at the current
+     * studio that the studio has not closed (NEW or REPLIED). A later DM from
+     * them belongs to that conversation, not to a new Enquiry.
+     */
+    @Transactional(readOnly = true)
+    public boolean hasOpenInstagramEnquiry(String igUsername) {
+        return leadRepository.existsByIgUsernameAndSourceAndStatusIn(igUsername, EnquirySource.INSTAGRAM_DM.name(),
+            List.of(LeadStatus.NEW.name(), LeadStatus.REPLIED.name()));
+    }
+
+    /**
+     * Records a DM to the studio's connected Instagram account as an Enquiry.
+     * Whether the DM qualifies is {@code instagram}'s decision; this only
+     * stores it. The tenant must already be bound: the caller is a webhook,
+     * with no signed-in user.
+     *
+     * <p>No email address and no event details: a DM gives neither, so the
+     * score is what the scorer makes of nothing, and the studio fills the rest
+     * in from the inbox.
+     *
+     * @param name        the Customer's Instagram display name, or their username without one
+     * @param igUsername  their Instagram username
+     * @param igMessageId Meta's id for the DM
+     * @param text        the DM itself, which is the Enquiry's message
+     */
+    @Transactional
+    public UUID createFromInstagramDm(Tenant tenant, String name, String igUsername, String igMessageId,
+                                      String text) {
+        String score = leadScoringService.rollup(null, null, null);
+        Lead lead = new Lead(name, null, null, null, null, null, text, null);
+        lead.setTenantId(tenant.getId());
+        lead.setScore(score);
+        lead.setSource(EnquirySource.INSTAGRAM_DM);
+        lead.setIgUsername(igUsername);
+        lead.setIgMessageId(igMessageId);
+        Lead saved = leadRepository.save(lead);
+
+        auditService.log("LEAD_CREATED", "LEAD", saved.getId(), tenant.getId(),
+            ANONYMOUS_ACTOR_ID, INSTAGRAM_WEBHOOK);
+
+        eventPublisher.publishEvent(
+            LeadCreatedEvent.fromInstagramDm(this, saved.getId(), tenant.getId(), name, score, details(saved),
+                saved.getLanguage(), tenant.getOwnerEmail(), studioOwnerLanguage.of(tenant))
+        );
+        return saved.getId();
     }
 
     private static LeadCreatedEvent.Details details(Lead lead) {

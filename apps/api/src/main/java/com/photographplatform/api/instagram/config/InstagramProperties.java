@@ -28,6 +28,13 @@ public class InstagramProperties {
      */
     private String redirectUri;
 
+    /**
+     * The token Meta echoes back when the webhook is subscribed in the app
+     * dashboard ({@code hub.verify_token}). Not a credential for deliveries:
+     * those are signed with {@link #appSecret}. Blank refuses the handshake.
+     */
+    private String webhookVerifyToken;
+
     private String authorizeUrl = "https://www.instagram.com/oauth/authorize";
     private String tokenUrl = "https://api.instagram.com/oauth/access_token";
     private String graphUrl = "https://graph.instagram.com";
@@ -58,6 +65,14 @@ public class InstagramProperties {
 
     public void setRedirectUri(String redirectUri) {
         this.redirectUri = redirectUri;
+    }
+
+    public String getWebhookVerifyToken() {
+        return webhookVerifyToken;
+    }
+
+    public void setWebhookVerifyToken(String webhookVerifyToken) {
+        this.webhookVerifyToken = webhookVerifyToken;
     }
 
     public String getAuthorizeUrl() {

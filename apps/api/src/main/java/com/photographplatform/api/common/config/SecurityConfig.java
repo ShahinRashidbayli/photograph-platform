@@ -224,7 +224,7 @@ public class SecurityConfig {
      * carefully when anything is added.
      *
      * <p>{@code /api/public/**} is read by visitors with no session: portfolio,
-     * gallery by token, lead intake, Impressum, Stripe webhooks — and the
+     * gallery by token, lead intake, Impressum, Stripe and Instagram webhooks — and the
      * studio logo ({@code /api/public/studios/{subdomain}/logo}), which mail
      * clients load from Customer messages days after they were sent.
      */

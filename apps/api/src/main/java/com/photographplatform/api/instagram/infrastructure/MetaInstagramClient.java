@@ -91,6 +91,23 @@ public class MetaInstagramClient {
         accountIdFor(accessToken);
     }
 
+    /**
+     * The Instagram user who sent the studio a DM, by the sender id Meta's
+     * webhook names (scoped to the studio's account). Meta lets the studio's
+     * token read it only because that user wrote first.
+     */
+    public MetaProfile profileOf(String senderId, String accessToken) {
+        JsonNode profile = call("sender profile", () -> restClient.get()
+            .uri(UriComponentsBuilder.fromUriString(props.getGraphUrl() + "/{id}")
+                .queryParam("fields", "name,username")
+                .buildAndExpand(senderId).toUri())
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+            .retrieve()
+            .body(JsonNode.class));
+        String name = profile == null ? null : profile.path("name").asText(null);
+        return new MetaProfile(text(profile, "username"), name == null || name.isBlank() ? null : name);
+    }
+
     private String accountIdFor(String accessToken) {
         JsonNode me = call("account lookup", () -> restClient.get()
             .uri(props.getGraphUrl() + "/me?fields=user_id")

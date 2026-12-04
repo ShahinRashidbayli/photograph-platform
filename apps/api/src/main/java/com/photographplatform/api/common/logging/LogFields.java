@@ -28,6 +28,11 @@ public final class LogFields {
     /** A studio's Instagram connection (V44); never the account's token. */
     public static final String INSTAGRAM_CONNECTION_ID = "instagram_connection_id";
 
+    /** Meta's id for an incoming DM: an id only, never its text or sender. */
+    public static final String INSTAGRAM_MESSAGE_ID = "instagram_message_id";
+
+    public static final String LEAD_ID = "lead_id";
+
     // The access line's own fields.
     public static final String HTTP_METHOD = "method";
     public static final String ROUTE = "route";

@@ -16,10 +16,11 @@ import { Alert, Button, Field, Input } from '@/components/ui';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SettingsSection } from './SettingsSection';
+import { COMPANY } from '@/lib/legal-content';
 
 /**
- * Where each pre-split `#settings-*` fragment now lives. Account and the danger
- * zone stayed on this page, so they are deliberately absent — there is nowhere
+ * Where each pre-split `#settings-*` fragment now lives. Account and account
+ * closure stayed on this page, so they are deliberately absent — there is nowhere
  * to send them.
  */
 const SECTION_ROUTES: Record<string, string> = {
@@ -405,28 +406,24 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      {/* Danger zone */}
-      <SettingsSection
-        id="settings-danger"
-        tone="danger"
-        title={t('settings.danger.title')}
-        description={t('settings.danger.subtitle')}
-        colors={c}
-      >
-        <button
-          style={{
-            padding: '9px 20px',
-            background: c.dangerBg,
-            color: c.dangerText,
-            border: `1px solid ${c.dangerBorder}`,
-            borderRadius: '10px',
-            fontSize: '0.88rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
-        >
-          {t('settings.danger.deleteAccount')}
-        </button>
+      {/* Account closure. There is no closure endpoint yet, and closing a studio is
+          not a delete: invoices stay 10 years (GoBD), customers and galleries belong to
+          the studio. A button here that did nothing read like an accepted Art. 17
+          request, so this says how to ask instead of pretending to act. Not the danger
+          tone: nothing here destroys data. The id stays for old bookmarks. */}
+      <SettingsSection id="settings-danger" title={t('settings.closeAccount.title')} colors={c}>
+        <p style={{ fontSize: '0.88rem', color: c.textMuted, lineHeight: 1.6, margin: 0 }}>
+          {isPhotographer ? (
+            <>
+              {t('settings.closeAccount.photographer')}{' '}
+              <a href={`mailto:${COMPANY.email}`} style={{ color: c.text }}>
+                {COMPANY.email}
+              </a>
+            </>
+          ) : (
+            t('settings.closeAccount.client')
+          )}
+        </p>
       </SettingsSection>
     </>
   );

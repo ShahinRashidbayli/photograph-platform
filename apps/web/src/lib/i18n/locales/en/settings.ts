@@ -61,9 +61,11 @@ export const settings = {
   'settings.subscription.checkoutError': 'Could not open the checkout. Please try again.',
   'settings.subscription.portalError': 'Could not open the billing portal. Please try again.',
 
-  'settings.danger.title': 'Danger zone',
-  'settings.danger.subtitle': 'Irreversible actions. Please proceed with caution.',
-  'settings.danger.deleteAccount': 'Delete account',
+  'settings.closeAccount.title': 'Close account',
+  'settings.closeAccount.photographer':
+    "Closing a studio account is not available in the app yet. To close yours, write to us from your account's email address. Invoices are kept for the 10 years the law requires (GoBD); before anything is removed, we agree with you what happens to your customers and galleries:",
+  'settings.closeAccount.client':
+    'Your account belongs to the studio you work with. To have it and your data removed, ask the studio directly.',
 
   // ── Packages ──────────────────────────────────────────────────────────
   'settings.packages.title': 'Packages',

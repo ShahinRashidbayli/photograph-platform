@@ -165,6 +165,16 @@ export function factsOf(item: InboxItem): RequestFacts {
 }
 
 /**
+ * Where the Enquiry came from, as a key of `SOURCE_LABEL_KEY`. A client's
+ * request is always `PORTAL`: the portal is the only way one is made, and the
+ * column's `BIO_LINK` default on `inquiry_requests` predates the Enquiry
+ * source and says nothing.
+ */
+export function sourceOf(item: InboxItem): string | null {
+  return item.kind === 'lead' ? (item.lead.source ?? null) : 'PORTAL';
+}
+
+/**
  * The greeting name. A company ("Studio Weiß GmbH") is greeted whole; a
  * person by their first name.
  */

@@ -39,6 +39,19 @@ export const SCORE_LABEL_KEY: Record<LeadScore, TranslationKey> = {
 };
 
 /**
+ * The Enquiry source's label, by the code {@link sourceOf} returns.
+ * `INSTAGRAM_DM` has no Enquiry yet: it is named now so the inbox already
+ * speaks the glossary's four sources when the DM import starts sending it.
+ */
+export const SOURCE_LABEL_KEY: Record<string, TranslationKey> = {
+  INSTAGRAM_BIO: 'leads.source.INSTAGRAM_BIO',
+  INSTAGRAM_DM: 'leads.source.INSTAGRAM_DM',
+  PORTAL: 'leads.source.PORTAL',
+  MANUAL: 'leads.source.MANUAL',
+  FORM: 'leads.source.FORM',
+};
+
+/**
  * Resolve a mapped label key, falling back to the raw backend value when the
  * map has no entry — mirrors the previous `LABELS[x] ?? x` behaviour, so a new
  * enum value from the server renders as itself instead of a blank cell.

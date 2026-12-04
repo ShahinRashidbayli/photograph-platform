@@ -12,7 +12,7 @@ import type { Invoice, Payment } from '@/types/api';
  * carrying the client secret it was handed, which is exactly the fact each
  * assertion below is about.
  */
-jest.mock('@stripe/stripe-js', () => ({
+jest.mock('@stripe/stripe-js/pure', () => ({
   loadStripe: jest.fn(() => Promise.resolve({})),
 }));
 

@@ -58,6 +58,33 @@ class TenantBillingProfileTest {
         assertThat(tenant.hasBillingProfile()).isFalse();
     }
 
+    /**
+     * Found in QA: a profile saved before the formats were checked, with
+     * "ABCDE" as its PLZ, still reported complete and still issued invoices.
+     */
+    @Test
+    void aSavedPostalCodeThatCannotBeAPlzIsNotComplete() {
+        Tenant tenant = tenantWithAddress();
+        tenant.setTaxId("21/815/08150");
+        tenant.setPostalCode("ABCDE");
+        assertThat(tenant.hasBillingProfile()).isFalse();
+    }
+
+    @Test
+    void aSavedUstIdThatIsAWordIsNotComplete() {
+        Tenant tenant = tenantWithAddress();
+        tenant.setVatId("hello");
+        assertThat(tenant.hasBillingProfile()).isFalse();
+    }
+
+    /** Saved before normalisation existed: the spacing and case are not the error. */
+    @Test
+    void aSavedUstIdWithSpacesStillCounts() {
+        Tenant tenant = tenantWithAddress();
+        tenant.setVatId("de 123 456 789");
+        assertThat(tenant.hasBillingProfile()).isTrue();
+    }
+
     // ── Stripe Connect capability mirror ──────────────────────────────────
 
     @Test

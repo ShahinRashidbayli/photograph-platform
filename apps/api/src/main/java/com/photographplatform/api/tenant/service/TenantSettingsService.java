@@ -3,13 +3,13 @@ package com.photographplatform.api.tenant.service;
 import com.photographplatform.api.audit.service.AuditService;
 import com.photographplatform.api.common.security.SecurityUtils;
 import com.photographplatform.api.common.util.Normalize;
+import com.photographplatform.api.tenant.domain.BillingProfileFormat;
 import com.photographplatform.api.tenant.domain.Tenant;
 import com.photographplatform.api.tenant.dto.BillingProfileRequest;
 import com.photographplatform.api.tenant.dto.BillingProfileResponse;
 import com.photographplatform.api.tenant.dto.EnquiryAcknowledgementSetting;
 import com.photographplatform.api.tenant.repository.TenantRepository;
 import java.util.UUID;
-import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,15 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class TenantSettingsService {
-
-    private static final Pattern GERMAN_POSTAL_CODE = Pattern.compile("\\d{5}");
-    private static final Pattern POSTAL_CODE = Pattern.compile("[A-Za-z0-9][A-Za-z0-9 -]{1,9}");
-    private static final Pattern STEUERNUMMER = Pattern.compile("[0-9][0-9/ ]*[0-9]");
-    private static final Pattern GERMAN_VAT_ID = Pattern.compile("DE\\d{9}");
-    // Two letters, then 2–12 characters of which at least one is a digit:
-    // every EU format has digits, and a word ("HELLO") has none.
-    private static final Pattern FOREIGN_VAT_ID = Pattern.compile("[A-Z]{2}(?=[A-Z0-9+*]*\\d)[A-Z0-9+*]{2,12}");
-    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
     private final TenantRepository tenantRepository;
     private final AuditService auditService;
@@ -54,7 +45,7 @@ public class TenantSettingsService {
         Tenant tenant = tenantRepository.require(tenantId);
 
         String taxId = Normalize.trimToNull(req.taxId());
-        String vatId = normalizeVatId(req.vatId());
+        String vatId = BillingProfileFormat.normalizeVatId(req.vatId());
         String country = Normalize.upper(req.country().trim());
         String postalCode = req.postalCode().trim();
         // §14 Abs. 4 Nr. 2 UStG: an invoice must carry the issuer's
@@ -119,58 +110,15 @@ public class TenantSettingsService {
     /**
      * Rejects values that cannot be what the label says they are.
      *
-     * <p>Every field here is printed on the studio's invoices, and the profile
-     * reports itself complete as soon as each is non-blank — so "ABCDE" as a
-     * PLZ or "hello" as a USt-IdNr. used to be saved, called complete, and
-     * printed on a legal document. The rules are formats only: whether a
-     * number was actually issued is the tax office's question, not ours.
+     * <p>Every field here is printed on the studio's invoices — so "ABCDE" as
+     * a PLZ or "hello" as a USt-IdNr. used to be saved, called complete, and
+     * printed on a legal document. The rules live in {@link BillingProfileFormat}
+     * because {@link Tenant#hasBillingProfile()} applies them too.
      */
     private static void requireValidFormats(String country, String postalCode, String taxId, String vatId) {
-        if ("DE".equals(country) && !GERMAN_POSTAL_CODE.matcher(postalCode).matches()) {
-            throw new IllegalArgumentException("A German postal code (PLZ) has exactly five digits");
-        }
-        if (!POSTAL_CODE.matcher(postalCode).matches()) {
-            throw new IllegalArgumentException("Enter a postal code of letters, digits and spaces only");
-        }
-        if (taxId != null && !isSteuernummer(taxId)) {
-            throw new IllegalArgumentException(
-                "A Steuernummer has 10 to 13 digits, optionally separated by slashes, e.g. 21/815/08150");
-        }
-        if (vatId != null && !isVatId(vatId)) {
-            throw new IllegalArgumentException(
-                "A USt-IdNr. starts with the country code, e.g. DE123456789 (DE followed by nine digits)");
-        }
-    }
-
-    /**
-     * Digits with the separators the tax office prints ({@code 21/815/08150},
-     * {@code 2181508150}, the 13-digit ELSTER form). The length range covers
-     * every Land's format.
-     */
-    private static boolean isSteuernummer(String taxId) {
-        if (!STEUERNUMMER.matcher(taxId).matches()) {
-            return false;
-        }
-        long digits = taxId.chars().filter(Character::isDigit).count();
-        return digits >= 10 && digits <= 13;
-    }
-
-    /**
-     * A German USt-IdNr. is exactly {@code DE} and nine digits; for the other
-     * member states the formats differ, so only the shape every one of them
-     * shares is checked — a two-letter prefix, then a number.
-     */
-    private static boolean isVatId(String vatId) {
-        if (vatId.startsWith("DE")) {
-            return GERMAN_VAT_ID.matcher(vatId).matches();
-        }
-        return FOREIGN_VAT_ID.matcher(vatId).matches();
-    }
-
-    /** Upper-cased, without the spaces people type in to read it back. */
-    private static String normalizeVatId(String raw) {
-        String trimmed = Normalize.trimToNull(raw);
-        return trimmed == null ? null : Normalize.upper(WHITESPACE.matcher(trimmed).replaceAll(""));
+        BillingProfileFormat.problem(country, postalCode, taxId, vatId).ifPresent(message -> {
+            throw new IllegalArgumentException(message);
+        });
     }
 
     private BillingProfileResponse toResponse(Tenant tenant) {

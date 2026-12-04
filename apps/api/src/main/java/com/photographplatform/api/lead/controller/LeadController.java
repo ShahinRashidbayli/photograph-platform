@@ -206,8 +206,8 @@ public class LeadController {
      * Filename embeds the date so successive downloads don't overwrite each
      * other on the photographer's machine.
      *
-     * <p>{@code lang} is the language the web app is showing, so the labels in
-     * the file are the ones on screen; absent means German, anything but
+     * <p>{@code lang} is the language the web app is showing, so the file's
+     * labels are in the language on screen; absent means German, anything but
      * {@code de}/{@code en} is a 422 from {@link CustomerLanguage#fromCodeOrDefault}.
      */
     @GetMapping("/leads/export.csv")

@@ -27,8 +27,9 @@ import org.springframework.stereotype.Component;
  * Excel: it reads a CSV as Windows-1252 unless a UTF-8 byte order mark says
  * otherwise ("JÃ¼rgen"), and splits on {@code ;} under a German locale, so a
  * comma-separated file landed in one column. Hence the BOM and {@code ;} in
- * both languages. Occasion, budget, priority and status are the labels the
- * inbox shows, and times are Berlin wall-clock times, not UTC instants.
+ * both languages. Occasion, budget, priority and status are words in the
+ * photographer's language, not stored codes, and times are Berlin wall-clock
+ * times, not UTC instants.
  *
  * <p>Quoting per RFC 4180, with {@code ;} as the separator: a field holding
  * a quote, separator or line break is wrapped in double quotes, inner quotes
@@ -109,7 +110,12 @@ public class LeadCsvExporter {
         return "\"" + safe.replace("\"", "\"\"") + "\"";
     }
 
-    /** The labels match the web app's {@code leadEvent.*} / {@code leadBudget.*} strings. */
+    /**
+     * Occasions match the web app's {@code leadEvent.*}. Budgets spell out the
+     * range the request form offers ({@code addLead.budget.*}), not the inbox's
+     * short {@code leadBudget.*} ("€500+"), which a spreadsheet reader cannot
+     * tell from the band above; amounts and dates in each language's format.
+     */
     private enum Copy {
         DE(
             List.of("ID", "Name", "E-Mail", "Telefon", "Termin", "Anlass", "Budget", "Priorität", "Status",

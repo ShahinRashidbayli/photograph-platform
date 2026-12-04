@@ -2,11 +2,32 @@
 
 import React, { useEffect, useState } from 'react';
 import { Lead } from '@/types/api';
-import { useCreateLead } from '@/hooks/useLeads';
+import { useCreateLead, useUpdateLead } from '@/hooks/useLeads';
 import { extractApiError, todayIso } from '@/lib/helpers';
 import { useTranslation } from '@/lib/i18n';
 import { DateField } from '@/components/DateField';
-import type { ColorTokens } from './leadTypes';
+import { EVENT_LABEL_KEYS, type ColorTokens } from './leadTypes';
+
+/** The lead vocabulary — what `CreateLeadRequest` and `UpdateLeadRequest` accept. */
+const EVENT_TYPES: Lead['eventType'][] = [
+  'WEDDING',
+  'ENGAGEMENT',
+  'PORTRAIT',
+  'FAMILY',
+  'NEWBORN',
+  'CORPORATE',
+  'OTHER',
+];
+const BUDGET_RANGES: Lead['budgetRange'][] = ['UNDER_200', '200_500', '500_1000', 'OVER_1000'];
+
+/**
+ * A lead stored before the API held it to the vocabulary can carry any text.
+ * The select cannot show it, and the API would refuse it on save, so the
+ * form starts from the nearest it can say.
+ */
+function known<T extends string>(value: string, allowed: T[], fallback: T): T {
+  return (allowed as string[]).includes(value) ? (value as T) : fallback;
+}
 
 /**
  * Manual lead entry — for enquiries that arrived off-platform (phone,
@@ -19,26 +40,40 @@ import type { ColorTokens } from './leadTypes';
  * email, phone (optional), event date, event type, budget range, message.
  * No internalNotes field — that's a photographer-curated annotation on an
  * existing lead, not part of the enquiry payload itself.
+ *
+ * <p>Given a `lead`, the same form corrects it ({@code PATCH /api/leads/{id}}):
+ * a mistyped email or date used to mean deleting and re-entering the lead.
+ * Editing allows a day already gone — a lead is still corrected after it —
+ * and an empty message, which a form lead may have.
  */
 export function AddLeadModal({
   c,
+  lead,
   onClose,
   onCreated,
 }: Readonly<{
   c: ColorTokens;
+  /** When set, the form corrects this lead (PATCH) instead of adding one (POST), like `CreateBookingModal`. */
+  lead?: Lead;
   onClose: () => void;
   onCreated: (_lead: Lead) => void;
 }>) {
   const { t } = useTranslation();
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [eventDate, setEventDate] = useState('');
-  const [eventType, setEventType] = useState<Lead['eventType']>('WEDDING');
-  const [budgetRange, setBudgetRange] = useState<Lead['budgetRange']>('200_500');
-  const [message, setMessage] = useState('');
+  const editing = !!lead;
+  const [name, setName] = useState(lead?.name ?? '');
+  const [email, setEmail] = useState(lead?.email ?? '');
+  const [phone, setPhone] = useState(lead?.phone ?? '');
+  const [eventDate, setEventDate] = useState(lead?.eventDate?.slice(0, 10) ?? '');
+  const [eventType, setEventType] = useState<Lead['eventType']>(
+    lead ? known(lead.eventType, EVENT_TYPES, 'OTHER') : 'WEDDING'
+  );
+  const [budgetRange, setBudgetRange] = useState<Lead['budgetRange']>(
+    lead ? known(lead.budgetRange, BUDGET_RANGES, '200_500') : '200_500'
+  );
+  const [message, setMessage] = useState(lead?.message ?? '');
   const createLead = useCreateLead();
-  const submitting = createLead.isPending;
+  const updateLead = useUpdateLead();
+  const submitting = createLead.isPending || updateLead.isPending;
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<Record<string, string>>({});
 
@@ -65,25 +100,28 @@ export function AddLeadModal({
       errors.email = t('createBooking.errEmailInvalid');
     }
     if (!eventDate) errors.eventDate = t('createBooking.errDate');
-    if (!message.trim()) errors.message = t('addLead.errMessage');
+    if (!editing && !message.trim()) errors.message = t('addLead.errMessage');
     setFieldError(errors);
     if (Object.keys(errors).length > 0) return;
 
-    createLead.mutate(
-      {
-        name: name.trim(),
-        email: email.trim(),
-        phone: phone.trim() || null,
-        eventDate,
-        eventType,
-        budgetRange,
-        message: message.trim(),
-      },
-      {
-        onSuccess: onCreated,
-        onError: (err) => setSubmitError(extractApiError(err, t('addLead.errSubmit'))),
-      }
-    );
+    const values = {
+      name: name.trim(),
+      email: email.trim(),
+      phone: phone.trim() || null,
+      eventDate,
+      eventType,
+      budgetRange,
+      message: message.trim(),
+    };
+    const callbacks = {
+      onSuccess: onCreated,
+      onError: (err: unknown) =>
+        setSubmitError(
+          extractApiError(err, t(editing ? 'editLead.errSubmit' : 'addLead.errSubmit'))
+        ),
+    };
+    if (lead) updateLead.mutate({ id: lead.id, lead: values }, callbacks);
+    else createLead.mutate(values, callbacks);
   };
 
   // Shared inline styles ─────────────────────────────────────────────────────
@@ -188,14 +226,19 @@ export function AddLeadModal({
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div role="dialog" aria-modal="true" aria-label={t('addLead.aria')} style={card}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t(editing ? 'editLead.aria' : 'addLead.aria')}
+        style={card}
+      >
         <div style={header}>
           <div>
             <div style={{ fontSize: '1.05rem', fontWeight: 600, color: c.text }}>
-              {t('addLead.title')}
+              {t(editing ? 'editLead.title' : 'addLead.title')}
             </div>
             <div style={{ fontSize: '0.85rem', color: c.textMuted, marginTop: '4px' }}>
-              {t('addLead.subtitle')}
+              {t(editing ? 'editLead.subtitle' : 'addLead.subtitle')}
             </div>
           </div>
           <button
@@ -291,7 +334,7 @@ export function AddLeadModal({
                 id="al-date"
                 value={eventDate}
                 onChange={setEventDate}
-                min={todayIso()}
+                min={editing ? undefined : todayIso()}
                 invalid={!!fieldError.eventDate}
                 style={input(!!fieldError.eventDate)}
               />
@@ -311,12 +354,11 @@ export function AddLeadModal({
                 onChange={(e) => setEventType(e.target.value as Lead['eventType'])}
                 style={input(false)}
               >
-                <option value="WEDDING">{t('leadEvent.WEDDING')}</option>
-                <option value="ENGAGEMENT">{t('leadEvent.ENGAGEMENT')}</option>
-                <option value="PORTRAIT">{t('leadEvent.PORTRAIT')}</option>
-                <option value="FAMILY">{t('leadEvent.FAMILY')}</option>
-                <option value="NEWBORN">{t('leadEvent.NEWBORN')}</option>
-                <option value="CORPORATE">{t('leadEvent.CORPORATE')}</option>
+                {EVENT_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {t(EVENT_LABEL_KEYS[type])}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -331,16 +373,17 @@ export function AddLeadModal({
               onChange={(e) => setBudgetRange(e.target.value as Lead['budgetRange'])}
               style={input(false)}
             >
-              <option value="UNDER_200">{t('addLead.budget.UNDER_200')}</option>
-              <option value="200_500">{t('addLead.budget.200_500')}</option>
-              <option value="500_1000">{t('addLead.budget.500_1000')}</option>
-              <option value="OVER_1000">{t('addLead.budget.OVER_1000')}</option>
+              {BUDGET_RANGES.map((range) => (
+                <option key={range} value={range}>
+                  {t(`addLead.budget.${range}`)}
+                </option>
+              ))}
             </select>
           </div>
 
           <div style={fieldGroup}>
             <label style={label} htmlFor="al-msg">
-              {t('addLead.message')}
+              {t(editing ? 'editLead.message' : 'addLead.message')}
             </label>
             <textarea
               id="al-msg"
@@ -365,7 +408,7 @@ export function AddLeadModal({
             {t('common.cancel')}
           </button>
           <button type="button" style={primaryBtn} onClick={handleSubmit} disabled={submitting}>
-            {submitting ? t('common.saving') : t('addLead.submit')}
+            {submitting ? t('common.saving') : t(editing ? 'editLead.submit' : 'addLead.submit')}
           </button>
         </div>
       </div>

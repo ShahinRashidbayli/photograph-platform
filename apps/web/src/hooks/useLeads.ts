@@ -141,6 +141,19 @@ export function useCreateLead() {
   });
 }
 
+/**
+ * Corrects what came in wrong — a mistyped email, the wrong date. The server
+ * scores the lead again from the new values, so the answer replaces it.
+ */
+export function useUpdateLead() {
+  const applyLead = useApplyLead();
+  return useMutation({
+    mutationFn: async (input: { id: string; lead: NewLead }) =>
+      (await api.patch<Lead>(`/api/leads/${input.id}`, input.lead)).data,
+    onSuccess: applyLead,
+  });
+}
+
 export function useUpdateLeadNotes() {
   const applyLead = useApplyLead();
   return useMutation({

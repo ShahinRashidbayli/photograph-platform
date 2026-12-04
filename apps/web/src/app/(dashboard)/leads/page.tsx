@@ -256,6 +256,15 @@ function LeadsView() {
         />
       )}
 
+      {actions.editingLead && (
+        <AddLeadModal
+          c={c}
+          lead={actions.editingLead}
+          onClose={actions.closeEdit}
+          onCreated={actions.closeEdit}
+        />
+      )}
+
       {/* Header: one number, the one way to add, and a menu for the rest. */}
       <header style={s.pageHeader}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
@@ -381,6 +390,7 @@ function LeadsView() {
                     current.kind === 'inquiry' &&
                     actions.startDecision(current.inquiry, 'ACCEPTED'),
                   onConvert: () => current.kind === 'lead' && actions.startConvert(current.lead),
+                  onEdit: () => current.kind === 'lead' && actions.startEdit(current.lead),
                   onViewBookings: () => router.push('/bookings'),
                 }}
               />

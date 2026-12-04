@@ -267,6 +267,45 @@ describe('LeadsPage', () => {
     expect(screen.getAllByText('Klara Weber').length).toBeGreaterThan(0);
   });
 
+  /** `PATCH /api/leads/{id}` existed, but nothing on screen called it. */
+  it('corrects a mistyped email', async () => {
+    fakeInbox([{ ...LEAD, email: 'klara@exmaple.de' }]);
+    const sent: Record<string, unknown>[] = [];
+    server.use(
+      http.patch('/api/leads/l1', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        sent.push(body);
+        return HttpResponse.json({ ...LEAD, ...body });
+      })
+    );
+    const user = setupUser();
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit lead' });
+    const email = within(dialog).getByLabelText('Email *');
+    expect(email).toHaveValue('klara@exmaple.de');
+    await user.clear(email);
+    await user.type(email, 'klara@example.de');
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(sent).toEqual([
+      {
+        name: 'Klara Weber',
+        email: 'klara@example.de',
+        phone: null,
+        eventDate: '2027-06-12',
+        eventType: 'WEDDING',
+        budgetRange: 'OVER_1000',
+        message: 'Hochzeit im Juni',
+      },
+    ]);
+    expect(screen.getByRole('link', { name: 'Reply by email' }).getAttribute('href')).toMatch(
+      /^mailto:klara@example\.de\?/
+    );
+  });
+
   it('keeps the leads when only the inquiries fail', async () => {
     server.use(
       http.get('/api/leads', () => HttpResponse.json([LEAD])),

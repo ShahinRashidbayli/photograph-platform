@@ -65,7 +65,7 @@ function LeadsView() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { theme } = useThemeStore();
-  const { t, tPlural } = useTranslation();
+  const { t, tPlural, lang } = useTranslation();
   const themeKey: LeadsTheme = theme === 'dark' ? 'dark' : 'light';
   const s = useMemo(() => getLeadsStyles(themeKey), [themeKey]);
   const c = useMemo(() => getLeadsColors(themeKey), [themeKey]);
@@ -270,8 +270,9 @@ function LeadsView() {
                 key: 'export',
                 label: t('leads.exportCsv'),
                 // A plain navigation: the browser sends the session cookie and
-                // the API answers with Content-Disposition: attachment.
-                onSelect: () => window.location.assign('/api/leads/export.csv'),
+                // the API answers with Content-Disposition: attachment. The
+                // file's labels follow the language on screen.
+                onSelect: () => window.location.assign(`/api/leads/export.csv?lang=${lang}`),
               },
             ]}
           />

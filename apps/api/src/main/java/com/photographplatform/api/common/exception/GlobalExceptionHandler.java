@@ -1,6 +1,5 @@
 package com.photographplatform.api.common.exception;
 
-import com.fasterxml.jackson.databind.JsonMappingException;
 import com.photographplatform.api.common.logging.RequestRoute;
 import jakarta.servlet.http.HttpServletRequest;
 import java.sql.SQLException;
@@ -28,6 +27,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DatabindException;
 
 /**
  * Every error this API answers, in one shape.
@@ -186,7 +187,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleUnreadableBody(
         HttpMessageNotReadableException ex, HttpServletRequest request) {
-        String field = ex.getCause() instanceof JsonMappingException mapping
+        String field = ex.getCause() instanceof DatabindException mapping
             ? jsonPath(mapping)
             : null;
         return field == null
@@ -349,14 +350,14 @@ public class GlobalExceptionHandler {
     }
 
     /** In bean validation's property-path form ({@code items[0].price}), so a form treats both alike. */
-    private static String jsonPath(JsonMappingException ex) {
+    private static String jsonPath(DatabindException ex) {
         StringBuilder path = new StringBuilder();
-        for (JsonMappingException.Reference ref : ex.getPath()) {
-            if (ref.getFieldName() != null) {
+        for (JacksonException.Reference ref : ex.getPath()) {
+            if (ref.getPropertyName() != null) {
                 if (!path.isEmpty()) {
                     path.append('.');
                 }
-                path.append(ref.getFieldName());
+                path.append(ref.getPropertyName());
             } else if (ref.getIndex() >= 0) {
                 path.append('[').append(ref.getIndex()).append(']');
             }

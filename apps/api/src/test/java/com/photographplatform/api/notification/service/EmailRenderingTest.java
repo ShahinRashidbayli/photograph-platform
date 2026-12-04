@@ -1,8 +1,5 @@
 package com.photographplatform.api.notification.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.photographplatform.api.auth.service.EmailVerificationEmail;
 import com.photographplatform.api.auth.service.PasswordResetEmail;
 import com.photographplatform.api.auth.service.SignInCodeEmail;
@@ -37,6 +34,9 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.HttpServerErrorException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -56,7 +56,7 @@ class EmailRenderingTest {
     /** Configured like Spring Boot's: java.time as ISO strings. */
     private static final ObjectMapper JSON = JsonMapper.builder()
         .findAndAddModules()
-        .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+        .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
         .build();
 
     private static <T> T withBaseUrl(T renderer) {

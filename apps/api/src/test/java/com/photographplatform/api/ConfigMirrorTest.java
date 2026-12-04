@@ -72,6 +72,9 @@ class ConfigMirrorTest {
         "spring.jpa.properties.hibernate.order_updates",
         "spring.jpa.properties.hibernate.query.in_clause_parameter_padding",
 
+        // How a request body is read — which error a malformed one gets.
+        "spring.jackson.deserialization.fail-on-null-for-primitives",
+
         // Proxy handling — the one that already drifted. Without these the
         // RemoteIpValve is simply absent under test and ClientIp silently
         // falls back to the raw socket address.

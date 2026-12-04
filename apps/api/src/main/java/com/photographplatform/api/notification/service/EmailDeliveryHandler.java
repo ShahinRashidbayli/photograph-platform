@@ -1,7 +1,5 @@
 package com.photographplatform.api.notification.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.photographplatform.api.common.outbox.OutboxHandler;
 import com.photographplatform.api.common.outbox.OutboxJob;
 import com.photographplatform.api.notification.dto.EmailMessage;
@@ -9,6 +7,8 @@ import com.photographplatform.api.notification.email.EmailRenderer;
 import com.photographplatform.api.notification.email.RenderedEmail;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientResponseException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Sends a queued email: renders it from its stored inputs, then delivers.
@@ -37,7 +37,7 @@ public class EmailDeliveryHandler implements OutboxHandler {
     @Override
     public void handle(OutboxJob job) throws Exception {
         JsonNode payload = objectMapper.readTree(job.payloadJson());
-        EmailRenderer<?> renderer = renderers.get(payload.path(EmailService.TEMPLATE).asText());
+        EmailRenderer<?> renderer = renderers.get(payload.path(EmailService.TEMPLATE).asString());
         RenderedEmail rendered = render(renderer, payload.path(EmailService.PARAMS));
         emailService.deliver(new EmailMessage(
             job.recipientEmail(), rendered.subject(), rendered.htmlBody(), renderer.type(), job.tenantId(),
@@ -47,7 +47,7 @@ public class EmailDeliveryHandler implements OutboxHandler {
     /** Rows queued before the per-message sender existed have neither key. */
     private static String textOrNull(JsonNode payload, String key) {
         JsonNode value = payload.get(key);
-        return value != null && value.isTextual() ? value.asText() : null;
+        return value != null && value.isString() ? value.asString() : null;
     }
 
     private <P> RenderedEmail render(EmailRenderer<P> renderer, JsonNode params) throws Exception {

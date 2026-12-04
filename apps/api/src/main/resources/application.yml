@@ -111,6 +111,20 @@ spring:
       connect-timeout: 5s
       read-timeout: 10s
 
+  jackson:
+    deserialization:
+      # Jackson 3 refuses a null (or absent) JSON value for a primitive field;
+      # Jackson 2 read it as the type's default. Kept the Jackson 2 way so such
+      # a request still reaches bean validation and gets its field-specific 422
+      # — SignContractRequest.agreed is @AssertTrue on a boolean — instead of a
+      # generic 400 for an unreadable body.
+      #
+      # The other Jackson 3 defaults that differ from Boot 3's mapper are left
+      # alone: none changes how this API's records are written (dates stay
+      # ISO-8601, nulls stay included), and FAIL_ON_TRAILING_TOKENS only
+      # refuses a body with junk after the JSON.
+      fail-on-null-for-primitives: false
+
 # Actuator: health and nothing else. The default web exposure is already just
 # `health`, but stating it means adding the dependency for a metrics endpoint
 # later cannot quietly widen the unauthenticated surface — everything except

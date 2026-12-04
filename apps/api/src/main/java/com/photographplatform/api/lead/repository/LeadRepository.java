@@ -41,6 +41,12 @@ public interface LeadRepository extends JpaRepository<Lead, UUID> {
     @QueryHints(@QueryHint(name = org.hibernate.jpa.AvailableHints.HINT_FETCH_SIZE, value = "200"))
     Stream<Lead> streamAllByOrderByCreatedAtDesc();
 
+    /** Whether a lead from this Instagram user, of this source, is in one of these statuses. */
+    boolean existsByIgUsernameAndSourceAndStatusIn(String igUsername, String source, Collection<String> statuses);
+
+    /** Whether any lead from this Instagram user, of this source, has had an Automated reply queued. */
+    boolean existsByIgUsernameAndSourceAndIgAutomatedReplyAtIsNotNull(String igUsername, String source);
+
     /** Every lead from one address, for Art. 17 erasure. */
     List<Lead> findByEmailIgnoreCase(String email);
 

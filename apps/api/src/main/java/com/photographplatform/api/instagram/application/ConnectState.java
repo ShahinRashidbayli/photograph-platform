@@ -1,14 +1,10 @@
 package com.photographplatform.api.instagram.application;
 
 import java.nio.charset.StandardCharsets;
-import java.security.InvalidKeyException;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.UUID;
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 
 /**
  * The {@code state} carried through Meta's sign-in and back.
@@ -22,7 +18,6 @@ import javax.crypto.spec.SecretKeySpec;
  */
 final class ConnectState {
 
-    private static final String ALGORITHM = "HmacSHA256";
     private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();
     private static final Base64.Decoder DECODER = Base64.getUrlDecoder();
 
@@ -32,7 +27,7 @@ final class ConnectState {
     static String issue(UUID tenantId, UUID userId, Instant expiresAt, String secret) {
         String payload = tenantId + ":" + userId + ":" + expiresAt.getEpochSecond();
         return ENCODER.encodeToString(payload.getBytes(StandardCharsets.UTF_8))
-            + "." + ENCODER.encodeToString(sign(payload, secret));
+            + "." + ENCODER.encodeToString(HmacSha256.sign(payload, secret));
     }
 
     /** True only for a state this deployment issued, to this user of this studio, not yet expired. */
@@ -52,7 +47,7 @@ final class ConnectState {
         } catch (IllegalArgumentException notBase64) {
             return false;
         }
-        if (!MessageDigest.isEqual(sign(payload, secret), signature)) {
+        if (!MessageDigest.isEqual(HmacSha256.sign(payload, secret), signature)) {
             return false;
         }
         String[] parts = payload.split(":");
@@ -63,16 +58,6 @@ final class ConnectState {
             return now.isBefore(Instant.ofEpochSecond(Long.parseLong(parts[2])));
         } catch (NumberFormatException malformed) {
             return false;
-        }
-    }
-
-    private static byte[] sign(String payload, String secret) {
-        try {
-            Mac mac = Mac.getInstance(ALGORITHM);
-            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), ALGORITHM));
-            return mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));
-        } catch (NoSuchAlgorithmException | InvalidKeyException ex) {
-            throw new IllegalStateException("HmacSHA256 is always available", ex);
         }
     }
 }

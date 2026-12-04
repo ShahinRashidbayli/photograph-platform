@@ -1,12 +1,8 @@
 package com.photographplatform.api.instagram.application;
 
 import java.nio.charset.StandardCharsets;
-import java.security.InvalidKeyException;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 
 /**
  * Meta's proof that a webhook delivery is genuine: {@code X-Hub-Signature-256:
@@ -16,7 +12,6 @@ import javax.crypto.spec.SecretKeySpec;
  */
 final class WebhookSignature {
 
-    private static final String ALGORITHM = "HmacSHA256";
     private static final String PREFIX = "sha256=";
 
     private WebhookSignature() {
@@ -32,21 +27,11 @@ final class WebhookSignature {
         } catch (IllegalArgumentException notHex) {
             return false;
         }
-        return MessageDigest.isEqual(sign(payload, appSecret), given);
+        return MessageDigest.isEqual(HmacSha256.sign(payload, appSecret), given);
     }
 
     static boolean constantTimeEquals(String expected, String given) {
         return given != null && MessageDigest.isEqual(
             expected.getBytes(StandardCharsets.UTF_8), given.getBytes(StandardCharsets.UTF_8));
-    }
-
-    private static byte[] sign(String payload, String secret) {
-        try {
-            Mac mac = Mac.getInstance(ALGORITHM);
-            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), ALGORITHM));
-            return mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));
-        } catch (NoSuchAlgorithmException | InvalidKeyException ex) {
-            throw new IllegalStateException("HmacSHA256 is always available", ex);
-        }
     }
 }

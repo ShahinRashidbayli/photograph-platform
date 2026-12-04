@@ -1,5 +1,6 @@
 package com.photographplatform.api.inquiry.service;
 
+import com.photographplatform.api.common.domain.CustomerLanguage;
 import com.photographplatform.api.common.util.HtmlEscape;
 import com.photographplatform.api.notification.dto.EmailType;
 import com.photographplatform.api.notification.email.EmailRenderer;
@@ -7,7 +8,13 @@ import com.photographplatform.api.notification.email.EmailTemplate;
 import com.photographplatform.api.notification.email.RenderedEmail;
 import org.springframework.stereotype.Component;
 
-/** Tells the customer what the photographer decided, queued by {@link InquiryRequestService}. */
+/**
+ * The old English request decision. Nothing queues it any more: the Customer
+ * message {@code messaging.request-decision} replaced it.
+ *
+ * <p>Still registered for one release, so rows already in the outbox under
+ * {@link #TEMPLATE} still render instead of failing; remove it after that.
+ */
 @Component
 public class InquiryDecisionEmail implements EmailRenderer<InquiryDecisionEmail.Params> {
 
@@ -48,7 +55,9 @@ public class InquiryDecisionEmail implements EmailRenderer<InquiryDecisionEmail.
                 : "An update on your booking request.",
             EmailTemplate.heading(subject)
                 + EmailTemplate.paragraph("Hi " + HtmlEscape.escape(params.customerName()) + ",")
-                + EmailTemplate.paragraph(message));
+                + EmailTemplate.paragraph(message),
+            // Its copy is English; Request decision (messaging) replaces it.
+            CustomerLanguage.EN);
         return new RenderedEmail(subject, html);
     }
 }

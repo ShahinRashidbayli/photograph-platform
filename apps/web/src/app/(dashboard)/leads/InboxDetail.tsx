@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button } from '@/components/ui';
+import { Alert, Badge, Button } from '@/components/ui';
 import { useLeadActivity, useUpdateLeadNotes } from '@/hooks/useLeads';
 import { whatsappHref, extractApiError } from '@/lib/helpers';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
@@ -9,12 +9,13 @@ import type { getColors, Theme } from '@/lib/design-tokens';
 import type { Booking, Lead } from '@/types/api';
 import { BookingActionMenu, type MenuItem } from '../bookings/BookingActionMenu';
 import { getBookingsStyles } from '../bookings/bookings.styles';
-import { SCORE_LABEL_KEY } from './leadTypes';
+import { SCORE_LABEL_KEY, SOURCE_LABEL_KEY } from './leadTypes';
 import {
   availabilityOn,
   factsOf,
   mailtoHref,
   priorityFactors,
+  sourceOf,
   waitingDays,
   withWhatsappText,
   type Factor,
@@ -37,7 +38,7 @@ export type DetailActions = {
   onReplied: (_item: InboxItem, _viaDraft: boolean) => void;
   /** Lead or request declined — with a polite draft, or silently. */
   onDeclined: (_item: InboxItem, _viaDraft: boolean) => void;
-  /** Client request accepted: creates the booking on the server. */
+  /** Client request: opens the decision dialog (accepting creates the booking). */
   onAccept: () => void;
   onConvert: () => void;
   onViewBookings: () => void;
@@ -98,6 +99,11 @@ export function InboxDetail({
   ]
     .filter(Boolean)
     .join(' · ');
+
+  // An unknown code (a source newer than this screen) shows no badge rather
+  // than the raw enum.
+  const source = sourceOf(item);
+  const sourceKey = source ? SOURCE_LABEL_KEY[source] : undefined;
 
   // ── status ──
   const booked =
@@ -167,8 +173,10 @@ export function InboxDetail({
   const subject = t('leads.draft.subject', { date: dateFrag });
   const body = (key: TranslationKey) => t(key, { name: f.firstName, date: dateFrag });
   const draft = (key: TranslationKey) => (f.email ? mailtoHref(f.email, subject, body(key)) : null);
-  const replyHref = draft(isLead ? 'leads.draft.reply' : 'leads.draft.accept');
-  const declineHref = draft('leads.draft.decline');
+  // A client's request is answered by the studio's own Customer message, sent
+  // by the server with the decision — a draft beside it would be a second email.
+  const replyHref = isLead ? draft('leads.draft.reply') : null;
+  const declineHref = isLead ? draft('leads.draft.decline') : null;
   const followUpHref = draft('leads.draft.followUp');
   const wa = whatsappHref(f.phone);
   const waHref = wa ? withWhatsappText(wa, body('leads.draft.reply').trim()) : null;
@@ -182,7 +190,9 @@ export function InboxDetail({
       onSelect: () => actions.onReplied(item, false),
     });
   }
-  if (item.group !== 'closed') {
+  // "Without email" is a lead's alone: deciding a client's request always
+  // emails them, so the request is declined through the dialog below instead.
+  if (isLead && item.group !== 'closed') {
     menu.push({
       key: 'reject',
       label: t('leads.menu.reject'),
@@ -245,18 +255,12 @@ export function InboxDetail({
           </a>
         )}
       </>
-    ) : replyHref ? (
-      <a
-        href={replyHref}
-        className="ui-press ui-btn-primary"
-        style={{ ...linkButton(c, 'primary'), ...(isPhone ? { flex: 1 } : null) }}
-        onClick={actions.onAccept}
-      >
-        {mailIcon}
-        {t('leads.reply.accept')}
-      </a>
     ) : (
-      <Button variant="primary" onClick={actions.onAccept}>
+      <Button
+        variant="primary"
+        onClick={actions.onAccept}
+        style={isPhone ? { flex: 1 } : undefined}
+      >
         {t('leads.reply.accept')}
       </Button>
     );
@@ -278,6 +282,7 @@ export function InboxDetail({
             <div style={s.titleRow}>
               <h2 style={s.title}>{f.name}</h2>
               <span style={statusPill(fg, bg)}>{t(statusKey)}</span>
+              {sourceKey && <Badge>{t(sourceKey)}</Badge>}
               {f.score === 'HIGH' && item.group !== 'closed' && (
                 <span style={statusPill(c.onPrimary, c.primarySolid)}>
                   {t(SCORE_LABEL_KEY.HIGH)}

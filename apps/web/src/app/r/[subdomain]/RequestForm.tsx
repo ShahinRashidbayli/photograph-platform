@@ -29,10 +29,7 @@ const BUDGET_RANGES: { value: string; from?: number; to?: number }[] = [
 ];
 
 type SubmitState =
-  | { kind: 'idle' }
-  | { kind: 'submitting' }
-  | { kind: 'ok' }
-  | { kind: 'error'; message: string };
+  { kind: 'idle' } | { kind: 'submitting' } | { kind: 'ok' } | { kind: 'error'; message: string };
 
 export default function RequestForm({ subdomain, variant = 'light' }: Props) {
   const { t, format, lang } = useTranslation();
@@ -134,6 +131,12 @@ export default function RequestForm({ subdomain, variant = 'light' }: Props) {
       website: honeypot,
       // The Customer messages that follow are written in the language they read the form in.
       language: lang,
+      // The bio link's `?ref=ig`, passed on as given; the API maps it to the
+      // Enquiry source and treats anything it does not know as the plain form.
+      // Read at submit rather than with `useSearchParams`: this page is
+      // statically rendered, and that hook would opt it out without a Suspense
+      // boundary.
+      ref: new URLSearchParams(window.location.search).get('ref'),
     };
 
     setState({ kind: 'submitting' });

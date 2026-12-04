@@ -21,8 +21,17 @@ export interface Lead {
   timeScore?: number;
   status: 'NEW' | 'REPLIED' | 'BOOKED' | 'REJECTED';
   internalNotes?: string;
+  /** Where the Enquiry came from — `EnquirySource` on the API. */
+  source: LeadSource;
   createdAt: string;
 }
+
+/**
+ * Mirrors `EnquirySource` on the API: the public form with the bio link's
+ * `?ref=ig` is `INSTAGRAM_BIO`, without it `FORM`; one the studio typed in is
+ * `MANUAL`.
+ */
+export type LeadSource = 'FORM' | 'INSTAGRAM_BIO' | 'MANUAL';
 
 /**
  * Audit-log entry as exposed by GET /api/leads/{id}/activity. Mirrors the

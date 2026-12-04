@@ -1,5 +1,6 @@
 import type React from 'react';
 import type { TranslationKey } from '@/lib/i18n';
+import type { LeadSource } from '@/types/api';
 import { getLeadsColors } from './leads.styles';
 
 // Lead lifecycle + scoring vocabulary shared across the leads route. Kept in
@@ -36,6 +37,22 @@ export const SCORE_LABEL_KEY: Record<LeadScore, TranslationKey> = {
   HIGH: 'leadScoreLabel.HIGH',
   MED: 'leadScoreLabel.MED',
   LOW: 'leadScoreLabel.LOW',
+};
+
+/**
+ * What the inbox's source badge can name: a Lead's `LeadSource`, or `PORTAL`
+ * for a client's request (see {@link sourceOf}). `INSTAGRAM_DM` is not in
+ * `EnquirySource` yet: ticket #192 lists it beside the other three, so the
+ * badge is ready when the DM import starts sending it.
+ */
+export type InboxSource = LeadSource | 'INSTAGRAM_DM' | 'PORTAL';
+
+export const SOURCE_LABEL_KEY: Record<InboxSource, TranslationKey> = {
+  INSTAGRAM_BIO: 'leads.source.INSTAGRAM_BIO',
+  INSTAGRAM_DM: 'leads.source.INSTAGRAM_DM',
+  PORTAL: 'leads.source.PORTAL',
+  MANUAL: 'leads.source.MANUAL',
+  FORM: 'leads.source.FORM',
 };
 
 /**

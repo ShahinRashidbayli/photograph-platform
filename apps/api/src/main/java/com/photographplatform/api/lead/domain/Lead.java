@@ -75,8 +75,9 @@ public class Lead {
     @Column(name = "ip_address", length = 45)
     private String ipAddress;
 
-    @Column(length = 30)
-    private String source;
+    /** An {@link EnquirySource} name; a String like {@code status}, checked by {@code leads_source_check}. */
+    @Column(length = 30, nullable = false)
+    private String source = EnquirySource.FORM.name();
 
     @Column(name = "ig_message_id", length = 100)
     private String igMessageId;
@@ -212,12 +213,12 @@ public class Lead {
         return createdAt;
     }
 
-    public String getSource() {
-        return source;
+    public EnquirySource getSource() {
+        return EnquirySource.valueOf(source);
     }
 
-    public void setSource(String source) {
-        this.source = source;
+    public void setSource(EnquirySource source) {
+        this.source = source.name();
     }
 
     public String getIgMessageId() {

@@ -34,7 +34,7 @@ const ROWS = [
     accessToken: 'tok-aaaaaaaaaaaaaaaaaaaa-1',
     shareToken: 'tok-aaaaaaaaaaaaaaaaaaaa-1',
     eventType: 'WEDDING',
-    source: 'WEBSITE',
+    source: 'FORM',
   },
   {
     id: 'a2',
@@ -59,7 +59,7 @@ const ROWS = [
     accessToken: 'tok-bbbbbbbbbbbbbbbbbbbb-2',
     shareToken: 'tok-bbbbbbbbbbbbbbbbbbbb-2',
     eventType: 'PORTRAIT',
-    source: 'INSTAGRAM',
+    source: 'INSTAGRAM_BIO',
   },
 ];
 

@@ -138,7 +138,7 @@ export function LegalDetailsSection({ theme }: { readonly theme: Theme }) {
   const field = (
     key: keyof FormState,
     labelText: string,
-    opts: { type?: string; hint?: string } = {}
+    opts: { type?: string; hint?: string; placeholder?: string } = {}
   ) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
       <label style={label} htmlFor={`legal-${key}`}>
@@ -150,6 +150,7 @@ export function LegalDetailsSection({ theme }: { readonly theme: Theme }) {
         type={opts.type ?? 'text'}
         value={form[key] ?? ''}
         onChange={(e) => set(key, e.target.value)}
+        placeholder={opts.placeholder}
         style={input}
       />
       {opts.hint && <span style={{ fontSize: '0.76rem', color: c.textMuted }}>{opts.hint}</span>}
@@ -268,12 +269,17 @@ export function LegalDetailsSection({ theme }: { readonly theme: Theme }) {
             gap: '16px',
           }}
         >
+          {/* The fallback shows as a placeholder, never as a value: a value is
+              saved back, and a saved copy stops following the name or email it
+              came from — the Impressum then named the previous person (#114). */}
           {field('legalResponsible', t('settings.legal.fieldResponsible'), {
             hint: t('settings.legal.hintResponsible'),
+            placeholder: form.legalName ?? '',
           })}
           {field('privacyContactEmail', t('settings.legal.fieldPrivacyContact'), {
             type: 'email',
             hint: t('settings.legal.hintPrivacyContact'),
+            placeholder: form.legalEmail ?? '',
           })}
         </div>
 

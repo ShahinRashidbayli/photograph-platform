@@ -151,6 +151,7 @@ export const bookings: Record<keyof EnBookings, string> = {
   'bookings.progress.paidInFull': 'Vollständig bezahlt',
   'bookings.progress.depositPaid': 'Anzahlung bezahlt',
   'bookings.progress.deposit': 'Anzahlung',
+  'bookings.progress.partOfDeposit': '{paid} von {deposit} bezahlt',
   'bookings.progress.notInvoiced': 'nicht berechnet',
   'bookings.progress.shoot': 'Shooting',
   'bookings.progress.gallery': 'Galerie',

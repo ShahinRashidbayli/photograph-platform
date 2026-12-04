@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getInitials } from '@/lib/avatar';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
@@ -125,6 +125,7 @@ export function BookingDetail({
 
   const [showCreateInvoice, setShowCreateInvoice] = useState(false);
   const [recordOpen, setRecordOpen] = useState(false);
+  const closeRecord = useCallback(() => setRecordOpen(false), []);
   const [paymentError, setPaymentError] = useState<string | null>(null);
 
   const days = daysFromToday(booking.eventDate, ctx.today);
@@ -434,9 +435,8 @@ export function BookingDetail({
         <RecordPaymentDialog
           invoice={collectable}
           booking={booking}
-          theme={theme}
           open={recordOpen}
-          onClose={() => setRecordOpen(false)}
+          onClose={closeRecord}
           onError={setPaymentError}
         />
       )}

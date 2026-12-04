@@ -63,7 +63,7 @@ export const settings = {
 
   'settings.closeAccount.title': 'Close account',
   'settings.closeAccount.photographer':
-    "Closing a studio account is not available in the app yet. To close yours, write to us from your account's email address. Invoices are kept for the 10 years the law requires (GoBD); before anything is removed, we agree with you what happens to your customers and galleries:",
+    "Closing a studio is not available in the app yet. The studio's owner can ask us to close it by writing from their own account's email address. Invoices must be kept for the 10 years the law requires (GoBD); before anything is removed, we agree with the owner what happens to the studio's customers and galleries:",
   'settings.closeAccount.client':
     'Your account belongs to the studio you work with. To have it and your data removed, ask the studio directly.',
 

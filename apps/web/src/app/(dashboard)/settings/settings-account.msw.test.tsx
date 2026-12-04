@@ -45,10 +45,13 @@ describe('Settings: closing the account', () => {
     expect(screen.queryByRole('button', { name: /delete account/i })).not.toBeInTheDocument();
   });
 
-  it('tells a studio to write to support to close it', () => {
+  it('tells a studio its owner writes to support to close it', () => {
     const section = renderAs(PHOTOGRAPHER);
 
-    expect(within(section).getByText(/not available in the app yet/)).toBeInTheDocument();
+    // Staff who are not the owner see this too; closing is the owner's call.
+    expect(within(section).getByText(/not available in the app yet/)).toHaveTextContent(
+      "The studio's owner can ask us"
+    );
     expect(within(section).getByRole('link', { name: 'support@fotolio.de' })).toHaveAttribute(
       'href',
       'mailto:support@fotolio.de'

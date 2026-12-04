@@ -87,6 +87,11 @@ jobs:
       - name: Prettier (TypeScript / TSX)
         run: npm run format:check --workspace=apps/web
 
+      # tools/quality sits outside apps/web, so the step above never sees it.
+      # Same rules as the app.
+      - name: Prettier (quality report scripts)
+        run: npx --no-install prettier --config apps/web/.prettierrc.json --check "tools/quality/*.mjs"
+
   # ── 2. LINT ────────────────────────────────────────────────
   lint:
     name: Lint
@@ -224,6 +229,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      # The report's parsers, on hand-written tool output. Here and not in the
+      # report job, because that job measures and never fails; a parser that
+      # miscounts should stop the pull request that broke it.
+      - name: Quality report scripts (node --test)
+        run: node --test tools/quality/quality.test.mjs
+
   # ── 5. AUDIT — dependency vulnerabilities ──────────────────
   # Five jobs used to run here and none of them looked at what the
   # dependencies were. `npm audit` reported two HIGH advisories that had been
@@ -265,6 +276,13 @@ jobs:
       # lockfile bump under eslint and jest.
       - name: npm audit (high and above)
         run: ./scripts/audit-gate.sh
+
+      # The quality tools have a lockfile of their own (tools/quality), which
+      # the step above never reads. They run in CI with the workspace
+      # installed, so they get the same bar.
+      - name: npm audit, quality tools (high and above)
+        working-directory: tools/quality
+        run: ../../scripts/audit-gate.sh
 
   # ── 5b. DEPENDENCY REVIEW — what this pull request adds ────
   # The audit above judges the whole npm tree, so an advisory published

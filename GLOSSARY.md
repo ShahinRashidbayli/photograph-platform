@@ -12,8 +12,8 @@ owner and their staff. One studio is one account on Fotolio.
 _Avoid_: Tenant (outside multi-tenancy code), photographer (when the business is meant)
 
 **Customer**:
-A person a studio photographs or may photograph, from their first enquiry onward.
-_Avoid_: Client, lead (that is the enquiry, not the person)
+A person a studio photographs or may photograph, from their first Enquiry onward.
+_Avoid_: Client, lead (that names an Enquiry, not the person)
 
 **Customer message**:
 A message a studio sends to one of its Customers, in the studio's name and voice.
@@ -43,12 +43,12 @@ money arrived.
 _Avoid_: Revenue, received, paid (as a total)
 
 **Uncollected**:
-What a Billable booking's quote has still to bring in: its quoted value less what has been paid for it, never below zero. An enquiry or a booking that is Not happening has nothing Uncollected.
+What a Billable booking's quote has still to bring in: its quoted value less what has been paid for it, never below zero. An Enquiry or a booking that is Not happening has nothing Uncollected.
 _Avoid_: Open balance, remaining, Outstanding (that is an invoice's)
 
 **Billable**:
 A booking that will happen or has happened: confirmed, postponed or completed. An
-enquiry is never Billable.
+Enquiry is never Billable.
 _Avoid_: Active (when money is meant)
 
 **Not happening**:
@@ -127,7 +127,7 @@ bookings and plan.
 _Avoid_: Tenant (in UI copy), account, photographer (for the business)
 
 **Customer**:
-A person a Studio photographs or may photograph: whoever sent an enquiry, holds
+A person a Studio photographs or may photograph: whoever sent an Enquiry, holds
 a booking or logs in to the portal.
 _Avoid_: `client` in new code; the existing `client` names stay until #57
 
@@ -138,10 +138,32 @@ _Avoid_: Notification, mail, email (as the concept)
 
 **Notification**:
 A message from Fotolio to a Studio about something that happened in it, such as
-a new enquiry. Never sent to a Customer.
+a new Enquiry. Never sent to a Customer.
 _Avoid_: Customer message, alert
 
 **Personal note**:
 Optional plain text a photographer adds to one send action of a Customer
 message, at most 1000 characters. It is never stored after delivery.
 _Avoid_: Comment, custom message, note (unqualified)
+
+## Enquiries and first contact
+
+**Enquiry**:
+Any request to photograph a Customer before the Studio takes the work on, however
+it arrives. In code today it is a `Lead` (anonymous, from the bio-link form or
+entered by hand) or an `InquiryRequest` (signed in, from the portal).
+_Avoid_: Lead (as the concept), inquiry, request
+
+**Enquiry source**:
+Where an Enquiry came from: bio link, Instagram DM, portal, or entered by hand.
+_Avoid_: Channel, origin, lead source
+
+**Instagram connection**:
+A Studio's link to its own professional Instagram account, which lets Fotolio read
+and answer that account's DMs.
+_Avoid_: Instagram integration, Instagram account (for the link), Meta login
+
+**Automated reply**:
+A message software sends in the Studio's name without a person writing it. It is
+always labelled as automated.
+_Avoid_: Auto-responder, auto-reply, bot message

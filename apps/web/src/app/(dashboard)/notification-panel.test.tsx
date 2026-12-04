@@ -84,7 +84,7 @@ const INQUIRIES = [
   },
 ];
 
-const fetchAllPages = jest.fn((url: string) =>
+const fetchAllPages = jest.fn((url: string): Promise<unknown[]> =>
   Promise.resolve(url.includes('inquiries') ? INQUIRIES : LEADS)
 );
 jest.mock('@/lib/paging', () => ({

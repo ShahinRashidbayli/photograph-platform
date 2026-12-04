@@ -145,3 +145,25 @@ _Avoid_: Customer message, alert
 Optional plain text a photographer adds to one send action of a Customer
 message, at most 1000 characters. It is never stored after delivery.
 _Avoid_: Comment, custom message, note (unqualified)
+
+## Enquiries and first contact
+
+**Enquiry**:
+Any request to photograph a Customer before the Studio takes the work on, however
+it arrives. In code today it is a `Lead` (anonymous, from the bio-link form or
+entered by hand) or an `InquiryRequest` (signed in, from the portal).
+_Avoid_: Lead (as the concept), inquiry, request
+
+**Enquiry source**:
+Where an Enquiry came from: bio link, Instagram DM, portal, or entered by hand.
+_Avoid_: Channel, origin, lead source
+
+**Instagram connection**:
+A Studio's link to its own professional Instagram account, which lets Fotolio read
+and answer that account's DMs.
+_Avoid_: Instagram integration, Instagram account (for the link), Meta login
+
+**Automated reply**:
+A message software sends in the Studio's name without a person writing it. It is
+always labelled as automated.
+_Avoid_: Auto-responder, auto-reply, bot message

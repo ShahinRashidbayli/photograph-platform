@@ -17,7 +17,7 @@ working under `apps/api` / `apps/web`).
 | `packages/shared` | Small shared TS package (`@photograph-platform/shared`) |
 | `infra/docker-compose.yml` | Postgres (:5433, db `centralidp`), Redis, MinIO, Mailpit |
 | `scripts/` | `seed-demo.sql`, `e2e-stack.sh`, `audit-gate.sh` |
-| `.github/workflows/ci.yml` | What must pass: format, lint, typecheck, i18n, `mvn verify`, jest, audit, build |
+| `.github/workflows/ci.yml` | What must pass: format, lint, typecheck, i18n, `mvn verify`, jest, audit, dependency review (PRs), build |
 
 Backend module ↔ frontend surface (same name on both sides):
 `auth tenant booking client lead inquiry gallery portfolio invoice payment billing

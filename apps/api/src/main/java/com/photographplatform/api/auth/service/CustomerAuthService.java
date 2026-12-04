@@ -132,6 +132,7 @@ public class CustomerAuthService {
     private final AvatarUrlResolver avatarUrlResolver;
     private final BookingQueryService bookingQueryService;
     private final long refreshTokenExpiryMs;
+    private final boolean emailVerificationEnforced;
 
     /**
      * Studios one email request may send codes for. A real client has one or
@@ -151,8 +152,10 @@ public class CustomerAuthService {
         AuditService auditService,
         AvatarUrlResolver avatarUrlResolver,
         BookingQueryService bookingQueryService,
-        @Value("${app.jwt.refresh-token-expiry-ms}") long refreshTokenExpiryMs
+        @Value("${app.jwt.refresh-token-expiry-ms}") long refreshTokenExpiryMs,
+        @Value("${app.email.verification-enforced:true}") boolean emailVerificationEnforced
     ) {
+        this.emailVerificationEnforced = emailVerificationEnforced;
         this.tenantRepository = tenantRepository;
         this.userRepository = userRepository;
         this.tokenRepository = tokenRepository;
@@ -537,6 +540,7 @@ public class CustomerAuthService {
             user.getFullName(),
             user.getRole(),
             user.isEmailVerified(),
+            emailVerificationEnforced,
             new AuthResponse.TenantInfo(tenant.getSubdomain(), tenant.getPlan()),
             avatarUrlResolver.resolve(user.getAvatarUrl()),
             user.getLanguage().code()

@@ -7,6 +7,7 @@ import com.photographplatform.api.entitlement.service.EntitlementService;
 import com.photographplatform.api.tenant.repository.TenantRepository;
 import com.photographplatform.api.auth.repository.UserRepository;
 import com.photographplatform.api.common.config.ClockConfig;
+import com.photographplatform.api.common.exception.ForbiddenException;
 import com.photographplatform.api.common.cache.GateCache;
 import com.photographplatform.api.common.config.SecurityConfig;
 import com.photographplatform.api.common.security.JwtAuthFilter;
@@ -39,6 +40,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -173,6 +175,27 @@ class TenantSettingsSecurityRuleTest {
             .andExpect(status().isOk());
 
         verify(ownershipGuard).requireOwner();
+    }
+
+    /**
+     * A member is signed in; they just may not do this. 403, not 401 — the
+     * web client answers a 401 with a token refresh and a replay, which a
+     * member clicking an owner-only control used to trigger on every click.
+     */
+    @Test
+    void aMemberIsForbiddenFromOwnerOnlySettings() throws Exception {
+        when(ownershipGuard.requireOwner())
+            .thenThrow(new ForbiddenException("Only the studio owner can do that"));
+
+        mvc.perform(put("/api/settings/billing-profile")
+                .header("Authorization", "Bearer " + tokenFor("PHOTOGRAPHER"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validProfile())
+                .with(xsrf()))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        verify(settingsService, never()).updateBillingProfile(any(), nullable(String.class));
     }
 
     /** A body without the flag is refused, never read as "off". */

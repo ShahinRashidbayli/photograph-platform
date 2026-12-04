@@ -3,6 +3,7 @@ package com.photographplatform.api.tenant.service;
 import com.photographplatform.api.audit.service.AuditService;
 import com.photographplatform.api.common.security.SecurityUtils;
 import com.photographplatform.api.common.util.Normalize;
+import com.photographplatform.api.tenant.domain.BillingProfileFormat;
 import com.photographplatform.api.tenant.domain.Tenant;
 import com.photographplatform.api.tenant.dto.BillingProfileRequest;
 import com.photographplatform.api.tenant.dto.BillingProfileResponse;
@@ -44,7 +45,9 @@ public class TenantSettingsService {
         Tenant tenant = tenantRepository.require(tenantId);
 
         String taxId = Normalize.trimToNull(req.taxId());
-        String vatId = Normalize.trimToNull(req.vatId());
+        String vatId = BillingProfileFormat.normalizeVatId(req.vatId());
+        String country = Normalize.upper(req.country().trim());
+        String postalCode = req.postalCode().trim();
         // §14 Abs. 4 Nr. 2 UStG: an invoice must carry the issuer's
         // Steuernummer *or* their USt-IdNr. Neither field alone is mandatory,
         // so this can't be a @NotBlank — but saving a profile with both empty
@@ -54,13 +57,14 @@ public class TenantSettingsService {
             throw new IllegalArgumentException(
                 "Enter your Steuernummer or your USt-IdNr. — German invoices must carry one of them (§14 UStG)");
         }
+        requireValidFormats(country, postalCode, taxId, vatId);
 
         tenant.setBusinessName(req.businessName().trim());
         tenant.setAddressLine1(req.addressLine1().trim());
         tenant.setAddressLine2(Normalize.trimToNull(req.addressLine2()));
-        tenant.setPostalCode(req.postalCode().trim());
+        tenant.setPostalCode(postalCode);
         tenant.setCity(req.city().trim());
-        tenant.setCountry(Normalize.upper(req.country().trim()));
+        tenant.setCountry(country);
         tenant.setTaxId(taxId);
         tenant.setVatId(vatId);
         tenant.setTaxMode(req.taxMode());
@@ -101,6 +105,20 @@ public class TenantSettingsService {
                 actorId, ipAddress, String.valueOf(before), String.valueOf(after));
         }
         return new EnquiryAcknowledgementSetting(after);
+    }
+
+    /**
+     * Rejects values that cannot be what the label says they are.
+     *
+     * <p>Every field here is printed on the studio's invoices — so "ABCDE" as
+     * a PLZ or "hello" as a USt-IdNr. used to be saved, called complete, and
+     * printed on a legal document. The rules live in {@link BillingProfileFormat}
+     * because {@link Tenant#hasBillingProfile()} applies them too.
+     */
+    private static void requireValidFormats(String country, String postalCode, String taxId, String vatId) {
+        BillingProfileFormat.problem(country, postalCode, taxId, vatId).ifPresent(message -> {
+            throw new IllegalArgumentException(message);
+        });
     }
 
     private BillingProfileResponse toResponse(Tenant tenant) {

@@ -7,6 +7,8 @@ export interface AuthUser {
   fullName: string;
   role: string;
   emailVerified: boolean;
+  /** Whether an unverified address locks anything on this deployment. Absent → assume it does. */
+  emailVerificationEnforced?: boolean;
   tenant: { subdomain: string; plan: string };
   avatarUrl?: string | null;
   /** The UI language the emails Fotolio sends this user are written in. */

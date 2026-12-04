@@ -82,6 +82,12 @@ public class BookingController {
             assignedUserId, eventDate, excludeBookingId, resourceIds);
     }
 
+    /**
+     * Gated on a verified address like the two edits below: a booking puts the
+     * studio's name in front of a client just as much as changing one does,
+     * and a gate on the edits alone let an unverified account create freely.
+     */
+    @RequiresVerifiedEmail
     @PostMapping("/api/bookings")
     public ResponseEntity<BookingResponse> createBooking(
         @Valid @RequestBody CreateBookingRequest request,

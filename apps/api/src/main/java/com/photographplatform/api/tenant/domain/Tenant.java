@@ -441,13 +441,24 @@ public class Tenant {
      * {@code issueForBooking} permanently unissuable. {@code
      * TenantSettingsController} now collects the whole profile, so the
      * requirement is back where the statute puts it.
+     *
+     * <p>Present is not enough: the values must also have the right format
+     * ({@link BillingProfileFormat}). The settings write has refused bad
+     * formats since QA found "ABCDE" printed as a PLZ, but profiles saved
+     * before that would otherwise have stayed complete — and kept issuing.
      */
     public boolean hasBillingProfile() {
         return businessName != null && !businessName.isBlank()
             && addressLine1 != null && !addressLine1.isBlank()
             && postalCode != null && !postalCode.isBlank()
             && city != null && !city.isBlank()
-            && hasTaxIdentifier();
+            && hasTaxIdentifier()
+            && BillingProfileFormat.problem(
+                country,
+                postalCode.trim(),
+                taxId == null || taxId.isBlank() ? null : taxId.trim(),
+                BillingProfileFormat.normalizeVatId(vatId)
+            ).isEmpty();
     }
 
     /** §14 Abs. 4 Nr. 2 UStG — Steuernummer or USt-IdNr., at least one. */

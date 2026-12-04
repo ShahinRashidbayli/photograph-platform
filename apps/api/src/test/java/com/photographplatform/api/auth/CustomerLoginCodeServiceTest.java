@@ -82,7 +82,7 @@ class CustomerLoginCodeServiceTest {
         service = new CustomerAuthService(
             tenantRepository, userRepository, tokenRepository, refreshTokenRepository,
             jwtService, emailService, rateLimiter, Clock.systemUTC(), auditService,
-            avatarUrlResolver, bookingQueryService, 3_600_000L);
+            avatarUrlResolver, bookingQueryService, 3_600_000L, true);
 
         tenant = new Tenant(SUBDOMAIN, "anna@studio.de");
         setId(tenant, TENANT_ID);

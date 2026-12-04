@@ -87,7 +87,13 @@ export function EmailVerifyToast() {
   );
 }
 
-export function VerifyEmailBanner({ email }: { email: string }) {
+/**
+ * @param locked whether an unverified address actually locks anything on this
+ *   deployment (`emailVerificationEnforced` from `/api/auth/me`). Where the gate
+ *   is switched off, saying "some features stay locked" sent photographers
+ *   looking for a lock that was not there.
+ */
+export function VerifyEmailBanner({ email, locked = true }: { email: string; locked?: boolean }) {
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [message, setMessage] = useState('');
   const { t } = useTranslation();
@@ -128,7 +134,9 @@ export function VerifyEmailBanner({ email }: { email: string }) {
     >
       <span style={{ flex: 1, minWidth: 220 }}>
         <strong>{t('verify.bannerTitle')}</strong>{' '}
-        {state === 'sent' || state === 'error' ? message : t('verify.bannerBody', { email })}
+        {state === 'sent' || state === 'error'
+          ? message
+          : t(locked ? 'verify.bannerBody' : 'verify.bannerBodyUnlocked', { email })}
       </span>
       <button
         type="button"

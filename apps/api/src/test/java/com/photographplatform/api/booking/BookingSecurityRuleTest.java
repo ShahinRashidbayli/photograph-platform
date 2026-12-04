@@ -2,6 +2,7 @@ package com.photographplatform.api.booking;
 
 import com.photographplatform.api.entitlement.service.EntitlementService;
 import com.photographplatform.api.tenant.repository.TenantRepository;
+import com.photographplatform.api.auth.domain.User;
 import com.photographplatform.api.auth.repository.UserRepository;
 import com.photographplatform.api.booking.controller.BookingController;
 import com.photographplatform.api.booking.repository.BookingRepository;
@@ -30,11 +31,14 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static com.photographplatform.api.common.CsrfTestSupport.xsrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -146,6 +150,29 @@ class BookingSecurityRuleTest {
     void unauthenticatedIsDeniedFromPhotographerBookings() throws Exception {
         mvc.perform(get("/api/photographerBookings"))
             .andExpect(status().is4xxClientError());
+    }
+
+    /**
+     * Creating a booking is gated on a verified address, like editing one.
+     * It was not: {@code PATCH} carried the gate and {@code POST} did not.
+     */
+    @Test
+    void anUnverifiedPhotographerCannotCreateABooking() throws Exception {
+        UUID userId = UUID.randomUUID();
+        when(userRepository.findById(userId))
+            .thenReturn(java.util.Optional.of(new User(TENANT_ID, "anna@example.test", "hash", "Anna")));
+
+        mvc.perform(post("/api/bookings")
+                .header("Authorization", "Bearer "
+                    + jwtService.generateToken(userId, TENANT_ID, "PHOTOGRAPHER"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"clientName\":\"A\",\"clientEmail\":\"a@b.com\",\"eventDate\":\"%s\"}"
+                    .formatted(java.time.LocalDate.now().plusDays(30)))
+                .with(xsrf()))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+
+        verify(commandService, never()).createBooking(any(), any());
     }
 
     /**

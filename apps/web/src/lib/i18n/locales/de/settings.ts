@@ -18,6 +18,12 @@ export const settings: Record<keyof EnSettings, string> = {
   'settings.account.email': 'E-Mail-Adresse',
   'settings.account.subdomain': 'Studioname / Subdomain',
   'settings.account.publicAddress': 'Deine öffentliche Adresse:',
+  'settings.account.subdomainChangeWarning':
+    'Deine bisherige Adresse {address} funktioniert ab dem Speichern nicht mehr, und jedes andere Studio kann den Namen dann übernehmen.',
+  'settings.account.subdomainConfirmTitle': 'Öffentliche Adresse ändern?',
+  'settings.account.subdomainConfirmBody':
+    'Links auf {oldAddress} – auf deiner Website, in E-Mails, auf Instagram – funktionieren sofort nicht mehr. Sie leiten nicht auf {newAddress} weiter, und der alte Name ist für alle wieder frei.',
+  'settings.account.subdomainConfirm': 'Adresse ändern',
   'settings.account.changePhoto': 'Foto ändern',
   'settings.account.uploading': 'Wird hochgeladen…',
   'settings.account.avatarTooLarge': 'Die Datei muss kleiner als 5 MB sein.',
@@ -48,6 +54,8 @@ export const settings: Record<keyof EnSettings, string> = {
   'settings.subscription.locked': 'Nur-Lesen',
   'settings.subscription.lockedDetail':
     'Wähle einen Tarif, um wieder Buchungen, Galerien und Rechnungen anzulegen. Alles Bestehende bleibt verfügbar.',
+  'settings.subscription.ownerOnly':
+    'Nur die Inhaberin oder der Inhaber des Studios kann das Abo ändern oder verwalten.',
   'settings.subscription.manage': 'Abo verwalten',
   'settings.subscription.choose': '{plan} wählen',
   'settings.subscription.currentPlan': '{plan} (aktuell)',

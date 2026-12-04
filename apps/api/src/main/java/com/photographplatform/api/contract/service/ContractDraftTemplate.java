@@ -29,6 +29,13 @@ import java.util.Locale;
  */
 public final class ContractDraftTemplate {
 
+    /**
+     * Stands in for the photographer's legal name when the draft is made before
+     * Settings → Rechtliches is filled in. Public because sending refuses while
+     * the text still carries it: see {@code ContractService#send}.
+     */
+    public static final String ISSUER_PLACEHOLDER = "[Ihr Name — bitte in den Einstellungen hinterlegen]";
+
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
     private static final DecimalFormatSymbols MONEY_SYMBOLS =
@@ -49,8 +56,7 @@ public final class ContractDraftTemplate {
 
         b.append("Zwischen\n");
         b.append("  ")
-            .append(orPlaceholder(tenant.getLegalName(),
-                "[Ihr Name — bitte in den Einstellungen hinterlegen]"))
+            .append(orPlaceholder(tenant.getLegalName(), ISSUER_PLACEHOLDER))
             .append("\n");
         String address = issuerAddress(tenant);
         if (address != null) {

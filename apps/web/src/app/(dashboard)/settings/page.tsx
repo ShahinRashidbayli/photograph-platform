@@ -18,14 +18,14 @@ import { useRouter } from 'next/navigation';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { SettingsSection } from './SettingsSection';
 
+/** The studio's public address is `<subdomain>.fotolio.de` — the same domain registration shows. */
+const STUDIO_DOMAIN = 'fotolio.de';
+
 /**
  * Where each pre-split `#settings-*` fragment now lives. Account and the danger
  * zone stayed on this page, so they are deliberately absent — there is nowhere
  * to send them.
  */
-/** The studio's public address is `<subdomain>.fotolio.de` — the same domain registration shows. */
-const STUDIO_DOMAIN = 'fotolio.de';
-
 const SECTION_ROUTES: Record<string, string> = {
   'settings-branding': '/settings/studio',
   'settings-packages': '/settings/studio',

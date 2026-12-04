@@ -605,9 +605,10 @@ export function SubscriptionSection() {
   // so the visitor does not meet a different choice from the one they made.
   const [yearly, setYearly] = useState(searchParams.get('period') === 'yearly');
   // Held through success: each of these ends in a page navigation.
+  const busy = [checkout, portal, devPlan].some((m) => m.isPending || m.isSuccess);
   // A member sees the plan but cannot change it: the API answers 403.
   const memberOnly = useIsStudioOwner() === false;
-  const busy = memberOnly || [checkout, portal, devPlan].some((m) => m.isPending || m.isSuccess);
+  const locked = busy || memberOnly;
   const [actionError, setActionError] = useState<AsyncError | null>(null);
   const error =
     actionError ??
@@ -758,7 +759,7 @@ export function SubscriptionSection() {
               </div>
 
               {status.manageable && (
-                <Button variant="secondary" onClick={manage} disabled={busy}>
+                <Button variant="secondary" onClick={manage} disabled={locked}>
                   {t('settings.subscription.manage')}
                 </Button>
               )}
@@ -802,7 +803,7 @@ export function SubscriptionSection() {
                     <PlanActionButton
                       plan={plan}
                       currentPlan={status.plan}
-                      busy={busy}
+                      disabled={locked}
                       onSelect={subscribe}
                       label={t('settings.subscription.choose', { plan })}
                       currentLabel={t('settings.subscription.currentPlan', { plan })}
@@ -814,7 +815,7 @@ export function SubscriptionSection() {
                     <PlanActionButton
                       plan={plan}
                       currentPlan={status.plan}
-                      busy={busy}
+                      disabled={locked}
                       onSelect={devSetPlan}
                       label={t('settings.subscription.switchTo', { plan })}
                       currentLabel={t('settings.subscription.currentPlan', { plan })}

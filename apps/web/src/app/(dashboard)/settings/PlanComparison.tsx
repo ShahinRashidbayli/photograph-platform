@@ -145,14 +145,14 @@ export function PlanComparison({
 export function PlanActionButton({
   plan,
   currentPlan,
-  busy,
+  disabled,
   onSelect,
   label,
   currentLabel,
 }: {
   plan: Plan;
   currentPlan: Plan | string;
-  busy: boolean;
+  disabled: boolean;
   onSelect: (_plan: Plan) => void;
   label: string;
   currentLabel: string;
@@ -162,7 +162,7 @@ export function PlanActionButton({
     <Button
       size="sm"
       variant={current ? 'secondary' : 'primary'}
-      disabled={busy || current}
+      disabled={disabled || current}
       onClick={() => onSelect(plan)}
       style={{ width: '100%' }}
     >

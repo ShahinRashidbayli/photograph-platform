@@ -62,13 +62,21 @@ export function effectiveGroup(item: InboxItem, pending: Map<string, PendingStat
   return p.status === 'REPLIED' ? 'waiting' : 'closed';
 }
 
-function matches(item: InboxItem, q: string): boolean {
+/**
+ * The words an item is shown with — its occasion and budget in the
+ * photographer's language. Search runs over these as well as the raw fields:
+ * it used to match only the stored enum, so "hochzeit" did not find a
+ * WEDDING lead that the screen calls "Hochzeit".
+ */
+export type ShownAs = (_item: InboxItem) => string;
+
+function matches(item: InboxItem, q: string, shownAs: ShownAs): boolean {
   if (!q) return true;
   const hay =
     item.kind === 'lead'
       ? `${item.lead.name} ${item.lead.email ?? ''} ${item.lead.eventType ?? ''} ${item.lead.message ?? ''}`
       : `${item.inquiry.customerName ?? ''} ${item.inquiry.customerEmail ?? ''} ${item.inquiry.eventType ?? ''} ${item.inquiry.message ?? ''}`;
-  return hay.toLowerCase().includes(q);
+  return `${hay} ${shownAs(item)}`.toLowerCase().includes(q);
 }
 
 export type Inbox = Record<InboxGroup, InboxItem[]>;
@@ -82,7 +90,8 @@ export function buildInbox(
   leads: Lead[],
   inquiries: Inquiry[],
   search: string,
-  pending: PendingStatus[] = []
+  pending: PendingStatus[] = [],
+  shownAs: ShownAs = () => ''
 ): Inbox {
   const q = search.trim().toLowerCase();
   const map = pendingMap(pending);
@@ -102,7 +111,7 @@ export function buildInbox(
       inquiry,
     })),
   ]
-    .filter((item) => matches(item, q))
+    .filter((item) => matches(item, q, shownAs))
     .map((item) => ({ ...item, group: effectiveGroup(item, map) }));
 
   const by = (g: InboxGroup) => items.filter((i) => i.group === g);

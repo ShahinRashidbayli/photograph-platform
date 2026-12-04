@@ -214,6 +214,22 @@ describe('LeadsPage', () => {
     expect(await screen.findByText('Bio-Link')).toBeInTheDocument();
   });
 
+  it('finds a lead by the occasion the screen shows, in German', async () => {
+    // Neither message says "Hochzeit": only the occasion label can match.
+    fakeInbox([
+      { ...LEAD, message: 'Im Juni' },
+      { ...LEAD, id: 'l2', name: 'Jonas Berg', eventType: 'FAMILY', message: '' },
+    ]);
+    const user = setupUser();
+    renderWithProviders(<LeadsPage />, { lang: 'de' });
+
+    await screen.findAllByText('Jonas Berg');
+    await user.type(screen.getByRole('searchbox', { name: 'Leads suchen' }), 'hochzeit');
+
+    expect(screen.queryByText('Jonas Berg')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Klara Weber').length).toBeGreaterThan(0);
+  });
+
   it('keeps the leads when only the inquiries fail', async () => {
     server.use(
       http.get('/api/leads', () => HttpResponse.json([LEAD])),

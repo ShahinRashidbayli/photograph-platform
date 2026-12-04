@@ -11,7 +11,7 @@ export interface Lead {
    * urgency chip calling `.getTime()` on it.
    */
   eventDate: string | null;
-  eventType: 'WEDDING' | 'ENGAGEMENT' | 'PORTRAIT' | 'FAMILY' | 'NEWBORN' | 'CORPORATE';
+  eventType: 'WEDDING' | 'ENGAGEMENT' | 'PORTRAIT' | 'FAMILY' | 'NEWBORN' | 'CORPORATE' | 'OTHER';
   budgetRange: 'UNDER_200' | '200_500' | '500_1000' | 'OVER_1000';
   score: 'HIGH' | 'MED' | 'LOW';
   // Component scores 0-100 computed by the backend (see LeadService.scoreBreakdown).

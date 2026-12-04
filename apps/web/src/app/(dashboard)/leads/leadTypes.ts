@@ -24,6 +24,7 @@ export const EVENT_LABEL_KEYS: Record<string, TranslationKey> = {
   FAMILY: 'leadEvent.FAMILY',
   NEWBORN: 'leadEvent.NEWBORN',
   CORPORATE: 'leadEvent.CORPORATE',
+  OTHER: 'leadEvent.OTHER',
 };
 
 export const BUDGET_LABEL_KEYS: Record<string, TranslationKey> = {

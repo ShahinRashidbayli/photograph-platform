@@ -20,7 +20,7 @@ import { getInboxStyles } from './inbox.styles';
 import { LeadListSkeleton } from './LeadListSkeleton';
 import { AddLeadModal } from './AddLeadModal';
 import { ConvertLeadModal } from './ConvertLeadModal';
-import { InboxList } from './InboxList';
+import { InboxList, budgetOf, occasionOf } from './InboxList';
 import { InboxDetail } from './InboxDetail';
 import { useLeadActions } from './useLeadActions';
 import { useDeferredStatus } from './useDeferredStatus';
@@ -104,8 +104,15 @@ function LeadsView() {
   const [closedOpen, setClosedOpen] = useState(false);
   const now = useMemo(() => new Date(), []);
   const inbox = useMemo(
-    () => buildInbox(leads, inquiries, search, pending),
-    [leads, inquiries, search, pending]
+    () =>
+      buildInbox(
+        leads,
+        inquiries,
+        search,
+        pending,
+        (item) => `${occasionOf(item, t)} ${budgetOf(item, t)}`
+      ),
+    [leads, inquiries, search, pending, t]
   );
 
   // Below this width the list and the request are two screens with a back

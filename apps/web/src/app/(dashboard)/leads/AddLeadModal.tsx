@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Lead } from '@/types/api';
 import { useCreateLead } from '@/hooks/useLeads';
-import { extractApiError } from '@/lib/helpers';
+import { extractApiError, todayIso } from '@/lib/helpers';
 import { useTranslation } from '@/lib/i18n';
 import { DateField } from '@/components/DateField';
 import type { ColorTokens } from './leadTypes';
@@ -291,6 +291,7 @@ export function AddLeadModal({
                 id="al-date"
                 value={eventDate}
                 onChange={setEventDate}
+                min={todayIso()}
                 invalid={!!fieldError.eventDate}
                 style={input(!!fieldError.eventDate)}
               />

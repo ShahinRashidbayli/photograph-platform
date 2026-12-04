@@ -180,6 +180,11 @@ function keepaliveConfig(): AxiosRequestConfig {
   };
 }
 
+/** A PATCH, sent with {@link keepaliveConfig} when the page is going away. */
+function patch<T>(url: string, body: unknown, keepalive?: boolean) {
+  return keepalive ? api.patch<T>(url, body, keepaliveConfig()) : api.patch<T>(url, body);
+}
+
 /** Set when the page is going away — see {@link keepaliveConfig}. */
 type Keepalive = { keepalive?: boolean };
 
@@ -189,10 +194,10 @@ export function useUpdateLeadStatus() {
   return useMutation({
     mutationFn: async (input: { id: string; status: 'REPLIED' | 'REJECTED' } & Keepalive) =>
       (
-        await api.patch<Lead>(
+        await patch<Lead>(
           `/api/leads/${input.id}/status`,
           { status: input.status },
-          input.keepalive ? keepaliveConfig() : undefined
+          input.keepalive
         )
       ).data,
     onSuccess: applyLead,
@@ -238,10 +243,10 @@ export function useTriageInquiry() {
   return useMutation({
     mutationFn: async (input: { id: string } & UpdateInquiryStatusRequest & Keepalive) =>
       (
-        await api.patch<Inquiry>(
+        await patch<Inquiry>(
           `/api/inquiries/${input.id}/status`,
           { status: input.status, note: input.note ?? null } satisfies UpdateInquiryStatusRequest,
-          input.keepalive ? keepaliveConfig() : undefined
+          input.keepalive
         )
       ).data,
     onSuccess: (updated, input) => {

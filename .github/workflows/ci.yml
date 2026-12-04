@@ -19,6 +19,13 @@ on:
   # expired cache) without inventing an empty commit for it.
   workflow_dispatch:
 
+# The GITHUB_TOKEN's ceiling for every job below. Nothing here writes to the
+# repository: the checks only read the code, and caches and artifacts go
+# through the runner's own token. The repository default is read-only too, but
+# a default lives in settings, where nobody reviewing this file sees it change.
+permissions:
+  contents: read
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Job dependency graph:
 #
@@ -234,6 +241,34 @@ jobs:
       # lockfile bump under eslint and jest.
       - name: npm audit (high and above)
         run: ./scripts/audit-gate.sh
+
+  # ── 5b. DEPENDENCY REVIEW — what this pull request adds ────
+  # The audit above judges the whole npm tree, so an advisory published
+  # overnight fails every open pull request alike. This judges only the
+  # dependencies the pull request itself adds or changes, and answers the
+  # question review needs: does this change bring in something known to be
+  # vulnerable? It reads GitHub's advisory database, with no NVD key and no
+  # download, which is why it can gate where Dependency-Check cannot.
+  #
+  # npm is covered through the lockfile. Maven only as far as the dependency
+  # graph reads pom.xml statically, which is less than the resolved tree:
+  # versions inherited from the Spring Boot parent and transitive dependencies
+  # are not all visible to it. The weekly Dependency-Check run still owns the
+  # Java tree.
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Same bar as the audit gate: high and above, in every scope, since a
+      # compromised build tool runs with this job's access just as a runtime
+      # library runs with the app's.
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+          fail-on-scopes: runtime, development, unknown
 
   # ── 6. BUILD ───────────────────────────────────────────────
   build:

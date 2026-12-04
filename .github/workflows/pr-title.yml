@@ -2,8 +2,14 @@ name: PR Title Check
 
 on:
   pull_request:
-    branches: [develop]
+    # `main` is where every pull request goes. With only `develop` listed, the
+    # check never ran on one, and CLAUDE.md's "enforced by pr-title.yml" was
+    # true of nothing.
+    branches: [main, develop]
     types: [opened, edited, synchronize, reopened]
+
+# It reads the title from the event payload and nothing else.
+permissions: {}
 
 jobs:
   pr-title:

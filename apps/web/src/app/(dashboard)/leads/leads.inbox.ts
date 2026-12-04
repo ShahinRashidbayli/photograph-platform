@@ -2,6 +2,7 @@ import { isNotHappening } from '@/lib/booking-status';
 import type { Booking, Lead } from '@/types/api';
 import type { Inquiry } from './inquiryTypes';
 import { inquiryDisplayName } from './inquiryTypes';
+import type { InboxSource } from './leadTypes';
 
 /**
  * The leads page as an inbox: where a request stands, how long it has waited,
@@ -170,7 +171,7 @@ export function factsOf(item: InboxItem): RequestFacts {
  * column's `BIO_LINK` default on `inquiry_requests` predates the Enquiry
  * source and says nothing.
  */
-export function sourceOf(item: InboxItem): string | null {
+export function sourceOf(item: InboxItem): InboxSource | null {
   return item.kind === 'lead' ? (item.lead.source ?? null) : 'PORTAL';
 }
 

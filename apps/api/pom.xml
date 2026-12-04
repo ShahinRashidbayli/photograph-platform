@@ -16,7 +16,7 @@
     <artifactId>api</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>photograph-platform-api</name>
-    <description>Spring Boot 3 backend for photograph-platform</description>
+    <description>Spring Boot 4 backend for photograph-platform</description>
 
     <properties>
         <java.version>21</java.version>
@@ -32,12 +32,6 @@
         -->
         <maven.compiler.release>21</maven.compiler.release>
         <checkstyle.version>14.4.0</checkstyle.version>
-        <!-- Override the Testcontainers version pinned by the Spring Boot 3.4.x
-             BOM (1.20.6). That release ships an older docker-java that talks a
-             Docker API version Docker Engine 29+ no longer accepts (the daemon
-             answers /info with HTTP 400). 1.21.x bundles a docker-java that
-             negotiates the API version, restoring compatibility. -->
-        <testcontainers.version>1.21.4</testcontainers.version>
         <!--
           Coverage floor, measured rather than chosen as a target.
 
@@ -78,7 +72,7 @@
         <!-- Web -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
 
         <!-- Validation -->
@@ -100,10 +94,14 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- Flyway -->
+        <!-- Flyway. The starter, not bare flyway-core: since Boot 4 the
+             spring.flyway.* auto-configuration lives in its own module, and
+             without it the test suite (which migrates through that
+             auto-configuration) would start against an empty schema.
+             Production still has it switched off — see application.yml. -->
         <dependency>
-            <groupId>org.flywaydb</groupId>
-            <artifactId>flyway-core</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
         </dependency>
         <dependency>
             <groupId>org.flywaydb</groupId>
@@ -118,12 +116,12 @@
         </dependency>
         <dependency>
             <groupId>org.testcontainers</groupId>
-            <artifactId>junit-jupiter</artifactId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.testcontainers</groupId>
-            <artifactId>postgresql</artifactId>
+            <artifactId>testcontainers-postgresql</artifactId>
             <scope>test</scope>
         </dependency>
 
@@ -160,21 +158,37 @@
             <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
 
+        <!-- RestClient — the email transports' HTTP client (EmailHttpClientConfig).
+             Its auto-configuration (RestClient.Builder, the spring.http.clients.*
+             timeouts) is a module of its own since Boot 4. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-restclient</artifactId>
+        </dependency>
+
         <!-- Redis (rate limiting) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
 
-        <!-- Test -->
+        <!-- Test. One test starter per technology under test, each bringing
+             spring-boot-starter-test: @WebMvcTest and MockMvc, Spring
+             Security's MockMvc integration (what spring-security-test provided
+             before Boot 4), and TestRestTemplate for the *IT suites. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>org.springframework.security</groupId>
-            <artifactId>spring-security-test</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-resttestclient</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

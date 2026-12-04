@@ -570,7 +570,6 @@ See .java-version at the repository root.</message>
                     <includeTests>false</includeTests>
                     <linkXRef>false</linkXRef>
                     <format>xml</format>
-                    <printFailingErrors>false</printFailingErrors>
                 </configuration>
             </plugin>
 

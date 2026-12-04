@@ -80,7 +80,8 @@ if (knipRaw) {
   const deps = [];
   for (const issue of issues) {
     for (const f of issue.files) files.push(f.name);
-    for (const x of [...issue.exports, ...issue.types]) exports.push(`${issue.file}: ${x.name}`);
+    for (const x of [...(issue.exports ?? []), ...(issue.types ?? [])])
+      exports.push(`${issue.file}: ${x.name}`);
     for (const kind of ['dependencies', 'devDependencies', 'unlisted', 'binaries']) {
       for (const x of issue[kind] ?? []) deps.push(`${issue.file}: ${x.name} (${kind})`);
     }
@@ -124,17 +125,19 @@ if (jacocoRaw) {
   const [header, ...rows] = jacocoRaw.trim().split('\n');
   const col = Object.fromEntries(header.split(',').map((name, i) => [name, i]));
   const sum = (name) => rows.reduce((s, row) => s + Number(row.split(',')[col[name]]), 0);
-  const pct = (missed, covered) => round((100 * sum(covered)) / (sum(missed) + sum(covered)), 1);
-  metrics['coverage.apiLines'] = {
-    value: pct('LINE_MISSED', 'LINE_COVERED'),
-    unit: '%',
-    better: 'higher',
+  // A CSV with no rows (or no branches) has nothing to divide by; leave the
+  // metric out rather than report NaN, which JSON writes as null.
+  const pct = (missed, covered) => {
+    const total = sum(missed) + sum(covered);
+    return total > 0 ? round((100 * sum(covered)) / total, 1) : null;
   };
-  metrics['coverage.apiBranches'] = {
-    value: pct('BRANCH_MISSED', 'BRANCH_COVERED'),
-    unit: '%',
-    better: 'higher',
-  };
+  for (const [key, prefix] of [
+    ['coverage.apiLines', 'LINE'],
+    ['coverage.apiBranches', 'BRANCH'],
+  ]) {
+    const value = pct(`${prefix}_MISSED`, `${prefix}_COVERED`);
+    if (value !== null) metrics[key] = { value, unit: '%', better: 'higher' };
+  }
 }
 
 const jestRaw = read(args.jest);

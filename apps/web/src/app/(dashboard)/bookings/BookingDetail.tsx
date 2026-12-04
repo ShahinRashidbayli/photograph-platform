@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getInitials } from '@/lib/avatar';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
@@ -125,6 +125,7 @@ export function BookingDetail({
 
   const [showCreateInvoice, setShowCreateInvoice] = useState(false);
   const [recordOpen, setRecordOpen] = useState(false);
+  const closeRecord = useCallback(() => setRecordOpen(false), []);
   const [paymentError, setPaymentError] = useState<string | null>(null);
 
   const days = daysFromToday(booking.eventDate, ctx.today);
@@ -144,8 +145,9 @@ export function BookingDetail({
   const uncollected = uncollectedCents(booking);
   const percent = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
   const paymentVisual = toneToVisual(getPaymentStateMeta(booking.paymentState).tone, c);
-  // Money the studio holds for the client: a payment on an invoice that was
-  // Storniert after it was paid, beyond what the Live invoices ask for. The
+  // Money the studio holds for the client beyond what the Live invoices ask
+  // for: a payment on an invoice that was Storniert after it was paid, or a
+  // transfer recorded for more than was Outstanding. The
   // payment state alone cannot say so — a booking with no replacement invoice
   // reads "Not invoiced" while the money is still in the studio's account.
   const credit = booking.creditCents ?? 0;
@@ -434,9 +436,8 @@ export function BookingDetail({
         <RecordPaymentDialog
           invoice={collectable}
           booking={booking}
-          theme={theme}
           open={recordOpen}
-          onClose={() => setRecordOpen(false)}
+          onClose={closeRecord}
           onError={setPaymentError}
         />
       )}

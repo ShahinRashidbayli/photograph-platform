@@ -142,4 +142,73 @@ describe('BookingInvoices', () => {
       screen.queryByRole('menuitem', { name: 'Record bank transfer' })
     ).not.toBeInTheDocument();
   });
+
+  describe('recording a transfer', () => {
+    /** Opens the dialog on the 700 € final invoice and returns what the API was sent. */
+    async function openDialog() {
+      fakeInvoices([finalInvoice]);
+      const sent: unknown[] = [];
+      server.use(
+        http.post('/api/invoices/:id/payments/manual', async ({ request }) => {
+          sent.push(await request.json());
+          return HttpResponse.json({});
+        })
+      );
+      const user = setupUser();
+      renderWithProviders(<BookingInvoices booking={booking} theme="light" />, { lang: 'en' });
+      await user.click(
+        await screen.findByRole('button', { name: 'Actions for invoice 2026-0002' })
+      );
+      await user.click(screen.getByRole('menuitem', { name: 'Record bank transfer' }));
+      const field = screen.getByLabelText('Amount received (€)');
+      return { user, field, sent };
+    }
+
+    async function record(user: ReturnType<typeof setupUser>, field: HTMLElement, euros: string) {
+      await user.clear(field);
+      await user.type(field, euros);
+    }
+
+    it('records exactly what is Outstanding by default', async () => {
+      const { user, field, sent } = await openDialog();
+
+      expect(field).toHaveValue(700);
+      expect(screen.getByText(/€700\.00 outstanding on this invoice/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Mark as received' }));
+
+      await screen.findByText('2026-0002');
+      expect(sent).toEqual([{ amountCents: 70_000 }]);
+    });
+
+    it('records a part payment and says what stays Outstanding', async () => {
+      const { user, field, sent } = await openDialog();
+
+      await record(user, field, '50');
+      expect(screen.getByText(/€650\.00 stays outstanding/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Mark as received' }));
+
+      expect(sent).toEqual([{ amountCents: 5_000 }]);
+    });
+
+    /** Money that arrived is recorded as it arrived; the surplus is Credit (ADR-004). */
+    it('records more than is Outstanding and says the rest can be Credit', async () => {
+      const { user, field, sent } = await openDialog();
+
+      await record(user, field, '800');
+      expect(screen.getByText(/€100\.00 more than outstanding.*Credit/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Mark as received' }));
+
+      expect(sent).toEqual([{ amountCents: 80_000 }]);
+    });
+
+    it('records nothing for an amount of zero', async () => {
+      const { user, field, sent } = await openDialog();
+
+      await record(user, field, '0');
+      await user.click(screen.getByRole('button', { name: 'Mark as received' }));
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Enter an amount above zero.');
+      expect(sent).toEqual([]);
+    });
+  });
 });

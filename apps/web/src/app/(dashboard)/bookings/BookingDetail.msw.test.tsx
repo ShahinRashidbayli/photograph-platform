@@ -155,6 +155,15 @@ describe('BookingDetail', () => {
     expect(screen.getByRole('menuitem', { name: 'Mark completed' })).toBeInTheDocument();
   });
 
+  /** 50 € in on a 450 € deposit: the deposit step says how far it got, not "Deposit paid". */
+  it('shows a part of the deposit as a part, not as the deposit paid', async () => {
+    fakeInvoices([openInvoice]);
+    renderDetail(booking({ amountPaidCents: 5_000 }));
+
+    expect(await screen.findByText('€50 of €450 paid')).toBeInTheDocument();
+    expect(screen.queryByText('Deposit paid')).toBeNull();
+  });
+
   it('shows the agreed deposit and the rooms and equipment booked', async () => {
     fakeInvoices([]);
     renderDetail(booking({ resourceIds: ['r-studio', 'r-retired'] }));

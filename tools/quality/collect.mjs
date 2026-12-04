@@ -101,10 +101,11 @@ if (pmdRaw) {
     for (const [, attrs, text] of body.matchAll(violationRe)) {
       const rule = /rule="([^"]*)"/.exec(attrs)?.[1] ?? '';
       const message = unescapeXml(text).trim();
-      // The key leaves numbers out: a method whose complexity moves from 17
-      // to 18 is the same finding, not a resolved one and a new one.
+      // The key leaves standalone numbers out: a method whose complexity moves
+      // from 17 to 18 is the same finding, not a resolved one and a new one.
+      // Digits inside a name stay, or sha256() and sha512() would share a key.
       const item = {
-        key: `${file} ${rule} ${message.replace(/\d+/g, '#')}`,
+        key: `${file} ${rule} ${message.replace(/\b\d+\b/g, '#')}`,
         text: `${file}: ${message}`,
       };
       if (rule.startsWith('Unused')) groups.dead.push(item);

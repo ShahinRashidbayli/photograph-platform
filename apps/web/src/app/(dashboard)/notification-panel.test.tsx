@@ -32,7 +32,7 @@ const LEADS = [
     status: 'NEW',
     eventType: 'Wedding',
     eventDate: '2026-06-12',
-    source: 'WEBSITE',
+    source: 'FORM',
     createdAt: hoursAgo(72),
   },
   // Within the day: new.
@@ -43,7 +43,7 @@ const LEADS = [
     status: 'NEW',
     eventType: 'Wedding',
     eventDate: '2026-07-04',
-    source: 'WEBSITE',
+    source: 'FORM',
     createdAt: hoursAgo(6),
   },
   // Submitted without a name — the panel has to say something anyway.
@@ -54,7 +54,7 @@ const LEADS = [
     status: 'NEW',
     eventType: null,
     eventDate: null,
-    source: 'WEBSITE',
+    source: 'FORM',
     createdAt: hoursAgo(0.3),
   },
   {
@@ -229,6 +229,35 @@ describe('notification panel', () => {
     // Its address is what identifies it, so it moves into the subtitle.
     expect(screen.getByText(/anna@example\.test/)).toBeInTheDocument();
     expect(screen.getByText('No name')).toBeInTheDocument();
+  });
+
+  /**
+   * Every lead carries an Enquiry source since V43, so the label cannot key off
+   * "has a source": a lead the studio typed in has one too, and it never saw
+   * the contact form.
+   */
+  it('says a bare lead came through the contact form', async () => {
+    await openBell();
+    await screen.findByRole('menu', { name: /needs attention/i });
+
+    expect(screen.getByText(/^Contact form · /)).toBeInTheDocument();
+  });
+
+  it('does not say a lead the studio typed in came through the contact form', async () => {
+    const typedIn = LEADS.map((l) => (l.id === 'lead-3' ? { ...l, source: 'MANUAL' } : l));
+    fetchAllPages.mockImplementation((url: string) =>
+      Promise.resolve(url.includes('inquiries') ? INQUIRIES : typedIn)
+    );
+    try {
+      await openBell();
+      await screen.findByRole('menu', { name: /needs attention/i });
+
+      expect(screen.queryByText(/Contact form/)).not.toBeInTheDocument();
+    } finally {
+      fetchAllPages.mockImplementation((url: string) =>
+        Promise.resolve(url.includes('inquiries') ? INQUIRIES : LEADS)
+      );
+    }
   });
 
   it('clears every lead at once, and leaves the inquiry alone', async () => {

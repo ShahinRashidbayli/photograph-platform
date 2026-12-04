@@ -204,7 +204,9 @@ export function NotificationPanel({
       item.eventDate ? format.dayMonthYearLong(item.eventDate) : null,
       relativeTime(item.createdAt, lang),
     ].filter(Boolean) as string[];
-    if (parts.length === 1 && item.source) {
+    // Every lead has an Enquiry source now, so "has one" no longer means "came
+    // through the form": one the studio typed in (MANUAL) did not.
+    if (parts.length === 1 && item.source && item.source !== 'MANUAL') {
       parts.unshift(t('chrome.notifications.contactForm'));
     }
     return parts.join(' · ');

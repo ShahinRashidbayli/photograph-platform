@@ -186,7 +186,7 @@ class CarriedOverPaymentIT extends IntegrationTestBase {
      * arrived.
      */
     @Test
-    void anOverpaymentIsRecordedAndTheSurplusIsCredit() {
+    void aTransferAboveOutstandingIsRecordedAndTheRestIsCredit() {
         Studio studio = studio();
         InvoiceResponse a = issue(studio, 100_000);
 

@@ -192,7 +192,7 @@ class PaymentServiceIT extends IntegrationTestBase {
      * its booking (see {@code CarriedOverPaymentIT}).
      */
     @Test
-    void manualPaymentAboveTheOutstandingBalanceIsRecordedAsItArrived() {
+    void manualPaymentAboveOutstandingIsRecordedAsItArrived() {
         TestFixture fx = createTenantAndInvoice();
 
         PaymentResponse payment = asUser(fx, () -> paymentService.recordManualPayment(

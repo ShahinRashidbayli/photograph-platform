@@ -834,7 +834,7 @@ function EventPopover({
         }}
       >
         <span style={{ fontSize: fontSize.lg, fontWeight: 600, color: colors.text }}>
-          {format.eur(booking.totalAmountCents)}
+          {format.eurExact(booking.totalAmountCents)}
         </span>
         <span style={{ ...styles.badge, background: paymentVisual.bg, color: paymentVisual.color }}>
           <span style={{ ...styles.badgeDot, background: paymentVisual.dot }} />

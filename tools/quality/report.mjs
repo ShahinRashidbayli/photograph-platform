@@ -26,7 +26,7 @@ const ROWS = [
   ['Dead code', 'deadCode.tsExports', 'Unused exports and types, TypeScript'],
   ['Dead code', 'deadCode.npmDependencies', 'Unused or unlisted npm dependencies'],
   ['Static state', 'staticState.java', 'Static fields that are not final, Java'],
-  ['Complexity', 'complexity.java', 'Methods over cognitive complexity 15, Java'],
+  ['Complexity', 'complexity.java', 'Methods at cognitive complexity 15 or more, Java'],
   ['Coverage', 'coverage.apiLines', 'Line coverage, API'],
   ['Coverage', 'coverage.apiBranches', 'Branch coverage, API'],
   ['Coverage', 'coverage.webLines', 'Line coverage, web (components, lib)'],

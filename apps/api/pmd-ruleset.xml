@@ -50,6 +50,6 @@
         </properties>
     </rule>
 
-    <!-- Complexity: methods over PMD's default cognitive complexity of 15. -->
+    <!-- Complexity: methods at or above PMD's default reportLevel of 15. -->
     <rule ref="category/java/design.xml/CognitiveComplexity"/>
 </ruleset>

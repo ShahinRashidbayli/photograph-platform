@@ -77,7 +77,8 @@ class EnquirySourceIT extends IntegrationTestBase {
 
         assertThatThrownBy(() -> executeAcrossTenants(
                 "UPDATE leads SET source = NULL WHERE id = ?::uuid", resp.getBody().get("id")))
-            .hasStackTraceContaining("source");
+            .hasStackTraceContaining("column \"source\"")
+            .hasStackTraceContaining("not-null");
     }
 
     private ResponseEntity<Map<String, Object>> submitLead(String ref) {

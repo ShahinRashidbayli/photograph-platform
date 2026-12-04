@@ -1,5 +1,6 @@
 package com.photographplatform.api.contract.service;
 
+import com.photographplatform.api.common.util.BusinessZone;
 import com.photographplatform.api.common.util.HtmlEscape;
 import com.photographplatform.api.contract.domain.Contract;
 import com.photographplatform.api.contract.domain.ContractStatus;
@@ -13,7 +14,15 @@ import java.time.format.DateTimeFormatter;
  */
 public final class ContractPdfTemplate {
 
-    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
+    /**
+     * The signature time as a German reader expects it. {@code signedAt} comes
+     * back from Postgres in UTC, so it is converted before formatting — a
+     * zone-less pattern printed a 14:08 Berlin signature as "13:08 Uhr" — and
+     * the zone is printed, since a timestamp in an evidential record should not
+     * leave the reader to guess it.
+     */
+    private static final DateTimeFormatter STAMP =
+        DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm 'Uhr' '('VV')'").withZone(BusinessZone.ID);
 
     private ContractPdfTemplate() {
     }
@@ -58,13 +67,20 @@ public final class ContractPdfTemplate {
         sig.append(row("Unterzeichnet von", contract.getSignerName()));
         sig.append(row("E-Mail", contract.getRecipientEmail()));
         if (contract.getSignedAt() != null) {
-            sig.append(row("Zeitpunkt", contract.getSignedAt().format(STAMP) + " Uhr"));
+            sig.append(row("Zeitpunkt", STAMP.format(contract.getSignedAt())));
         }
+        sig.append("</table>");
         // The hash is printed so the document carries its own means of
         // verification: re-hash the text, compare, done — no access to our
-        // database required by whoever is checking.
-        sig.append(row("Prüfsumme (SHA-256)", contract.getBodySha256()));
-        sig.append("</table>");
+        // database required by whoever is checking. It gets the block's full
+        // width in a smaller size rather than a table cell: next to its label
+        // 64 characters did not fit, openhtmltopdf ignores word-break, and the
+        // tail ran off the page — a hash missing ten characters verifies nothing.
+        String hash = contract.getBodySha256();
+        if (hash != null && !hash.isBlank()) {
+            sig.append("<div class=\"hash-label\">Prüfsumme (SHA-256)</div>")
+                .append("<div class=\"hash\">").append(esc(hash)).append("</div>");
+        }
         sig.append("<p class=\"note\">Einfache elektronische Signatur im Sinne von "
             + "Art. 3 Nr. 10 eIDAS-Verordnung. Die Prüfsumme bezieht sich auf den "
             + "Vertragstext zum Zeitpunkt der Unterzeichnung.</p>");
@@ -109,7 +125,9 @@ public final class ContractPdfTemplate {
                 vertical-align: top;
                 white-space: nowrap;
             }
-            .sig td { padding: 2pt 0; word-break: break-all; }
+            .sig td { padding: 2pt 0; word-wrap: break-word; }
+            .hash-label { color: #555; margin-top: 4pt; }
+            .hash { font-size: 9pt; letter-spacing: 0; word-wrap: break-word; margin-top: 1pt; }
             .note { font-size: 8.5pt; color: #555; margin: 8pt 0 0; line-height: 1.4; }
             """;
     }

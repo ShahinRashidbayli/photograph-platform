@@ -21,6 +21,8 @@ import com.photographplatform.api.common.exception.ConflictException;
 import com.photographplatform.api.contract.domain.Contract;
 import com.photographplatform.api.contract.event.ContractSentEvent;
 import com.photographplatform.api.contract.repository.ContractRepository;
+import com.photographplatform.api.contract.domain.ContractStatus;
+import com.photographplatform.api.contract.service.ContractDraftTemplate;
 import com.photographplatform.api.contract.service.ContractPdfRenderer;
 import com.photographplatform.api.contract.service.ContractService;
 import com.photographplatform.api.entitlement.service.EntitlementService;
@@ -147,6 +149,37 @@ class ContractSendTest {
         assertThatThrownBy(() -> service.resend(contract.getId(), null, null))
             .isInstanceOf(ConflictException.class);
         verify(events, never()).publishEvent(any(ApplicationEvent.class));
+    }
+
+    /**
+     * The QA sequence: draft written before Settings → Rechtliches, legal name
+     * filled in afterwards, then sent. The tenant check alone let it through
+     * and the Customer signed a contract naming no party.
+     */
+    @Test
+    void aDraftStillCarryingTheNamePlaceholderIsNotSent() {
+        Contract drafted = new Contract(TENANT_ID, BOOKING_ID, "Vertrag",
+            "Zwischen\n  " + ContractDraftTemplate.ISSUER_PLACEHOLDER + "\n  — nachfolgend „Fotograf\" —",
+            "Emma Clarke", "emma@example.test");
+        when(contracts.findByIdAndTenantId(any(), eq(TENANT_ID))).thenReturn(Optional.of(drafted));
+
+        assertThatThrownBy(() -> service.send(drafted.getId(), null, null))
+            .isInstanceOf(ConflictException.class)
+            .hasMessageContaining(ContractDraftTemplate.ISSUER_PLACEHOLDER);
+        assertThat(drafted.getStatus()).isEqualTo(ContractStatus.DRAFT);
+        verify(events, never()).publishEvent(any(ApplicationEvent.class));
+    }
+
+    @Test
+    void onceThePlaceholderIsReplacedTheDraftIsSent() {
+        Contract drafted = new Contract(TENANT_ID, BOOKING_ID, "Vertrag",
+            "Zwischen\n  " + ContractDraftTemplate.ISSUER_PLACEHOLDER, "Emma Clarke", "emma@example.test");
+        when(contracts.findByIdAndTenantId(any(), eq(TENANT_ID))).thenReturn(Optional.of(drafted));
+        drafted.edit("Vertrag", "Zwischen\n  Anna Müller");
+
+        service.send(drafted.getId(), null, null);
+
+        assertThat(drafted.getStatus()).isEqualTo(ContractStatus.SENT);
     }
 
     private ContractSentEvent published() {

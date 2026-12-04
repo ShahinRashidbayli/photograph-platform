@@ -125,7 +125,7 @@ export function Hero() {
               <span className="lp-browser-dot" />
               <span className="lp-browser-dot" />
               <span className="lp-browser-dot" />
-              <span className="lp-browser-url">studio-berg.fotolio.app</span>
+              <span className="lp-browser-url">studio-berg.fotolio.de</span>
             </div>
             <div className="lp-site-cover">
               <Image

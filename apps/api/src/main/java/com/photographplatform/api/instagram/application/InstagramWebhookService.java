@@ -22,6 +22,8 @@ import com.photographplatform.api.instagram.infrastructure.ProcessedInstagramMes
 import com.photographplatform.api.lead.service.LeadService;
 import com.photographplatform.api.tenant.domain.Tenant;
 import com.photographplatform.api.tenant.service.PublicTenantResolver;
+import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -58,6 +60,7 @@ public class InstagramWebhookService {
     private final LeadService leadService;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate freshTransaction;
+    private final Clock clock;
 
     @SuppressWarnings("checkstyle:ParameterNumber")
     public InstagramWebhookService(
@@ -69,7 +72,8 @@ public class InstagramWebhookService {
         PublicTenantResolver tenants,
         LeadService leadService,
         ObjectMapper objectMapper,
-        PlatformTransactionManager transactionManager
+        PlatformTransactionManager transactionManager,
+        Clock clock
     ) {
         this.connections = connections;
         this.processedMessages = processedMessages;
@@ -80,6 +84,7 @@ public class InstagramWebhookService {
         this.leadService = leadService;
         this.objectMapper = objectMapper;
         this.freshTransaction = new TransactionTemplate(transactionManager);
+        this.clock = clock;
     }
 
     /**
@@ -143,9 +148,17 @@ public class InstagramWebhookService {
         try {
             sender = meta.profileOf(dm.senderId(), studio.accessToken());
         } catch (MetaCredentialRejectedException ex) {
-            // The studio's token no longer works; the connection's status check
-            // marks it NEEDS_RECONNECT. Without the sender there is no Enquiry
-            // to record, and a retry would get the same answer.
+            // The studio's token no longer works. Marked here, as the status
+            // check would: otherwise every later DM is dropped the same way
+            // until someone happens to open the settings page, and the studio
+            // never learns it must reconnect. Without the sender there is no
+            // Enquiry to record, and a retry would get the same answer.
+            freshTransaction.executeWithoutResult(status -> connections.findById(studio.connectionId())
+                .filter(c -> c.getStatus() == InstagramConnectionStatus.CONNECTED)
+                .ifPresent(c -> {
+                    c.markNeedsReconnect(OffsetDateTime.now(clock));
+                    connections.save(c);
+                }));
             LOG.atWarn().addKeyValue(LogFields.INSTAGRAM_CONNECTION_ID, studio.connectionId())
                 .log("Meta rejected the studio's Instagram credential; a DM could not be imported");
             return;

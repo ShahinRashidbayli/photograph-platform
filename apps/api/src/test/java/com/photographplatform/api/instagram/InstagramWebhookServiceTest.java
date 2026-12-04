@@ -9,6 +9,7 @@ import com.photographplatform.api.entitlement.service.EntitlementService;
 import com.photographplatform.api.instagram.application.InstagramWebhookService;
 import com.photographplatform.api.instagram.config.InstagramProperties;
 import com.photographplatform.api.instagram.domain.InstagramConnection;
+import com.photographplatform.api.instagram.domain.InstagramConnectionStatus;
 import com.photographplatform.api.instagram.infrastructure.InstagramConnectionRepository;
 import com.photographplatform.api.instagram.infrastructure.MetaCredentialRejectedException;
 import com.photographplatform.api.instagram.infrastructure.MetaInstagramClient;
@@ -97,6 +98,7 @@ class InstagramWebhookServiceTest {
             TENANT_ID, ACCOUNT_ID, TOKEN, OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC));
         when(connections.findTenantByInstagramAccountId(ACCOUNT_ID)).thenReturn(Optional.of(TENANT_ID));
         when(connections.findByTenantId(TENANT_ID)).thenReturn(Optional.of(connection));
+        when(connections.findById(connection.getId())).thenReturn(Optional.of(connection));
         when(processed.tryClaim(TENANT_ID, MID)).thenReturn(1);
         when(meta.profileOf(SENDER_ID, TOKEN)).thenReturn(new MetaProfile("maria.k", "Maria Kellner"));
 
@@ -105,7 +107,7 @@ class InstagramWebhookServiceTest {
             entitlementProperties(), new PaymentProperties(), tenantRepository, clock);
         service = new InstagramWebhookService(connections, processed, meta, props, entitlements,
             new PublicTenantResolver(tenantRepository, null), leadService, new ObjectMapper(),
-            mock(PlatformTransactionManager.class));
+            mock(PlatformTransactionManager.class), clock);
     }
 
     @AfterEach
@@ -211,6 +213,8 @@ class InstagramWebhookServiceTest {
         deliver(dm("Hallo!", false));
 
         verifyNoInteractions(leadService, processed);
+        assertThat(connection.getStatus()).isEqualTo(InstagramConnectionStatus.NEEDS_RECONNECT);
+        verify(connections).save(connection);
     }
 
     @Test

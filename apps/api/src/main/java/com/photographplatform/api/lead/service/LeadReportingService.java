@@ -3,6 +3,7 @@ package com.photographplatform.api.lead.service;
 import com.photographplatform.api.audit.domain.AuditLog;
 import com.photographplatform.api.audit.dto.AuditLogResponse;
 import com.photographplatform.api.audit.repository.AuditLogRepository;
+import com.photographplatform.api.common.domain.CustomerLanguage;
 import com.photographplatform.api.common.exception.NotFoundException;
 import com.photographplatform.api.common.security.SecurityUtils;
 import com.photographplatform.api.lead.domain.Lead;
@@ -61,9 +62,9 @@ public class LeadReportingService {
      * the cursor dies with the connection.
      */
     @Transactional(readOnly = true)
-    public void exportCsv(OutputStream out) throws IOException {
+    public void exportCsv(OutputStream out, CustomerLanguage language) throws IOException {
         try (Stream<Lead> leads = leadRepository.streamAllByOrderByCreatedAtDesc()) {
-            leadCsvExporter.write(out, leads);
+            leadCsvExporter.write(out, leads, language);
         }
     }
 

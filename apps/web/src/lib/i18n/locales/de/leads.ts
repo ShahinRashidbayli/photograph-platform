@@ -74,6 +74,13 @@ export const leads: Record<keyof EnLeads, string> = {
   'addLead.budget.200_500': '€200–500',
   'addLead.budget.500_1000': '€500–1.000',
   'addLead.budget.OVER_1000': 'Über €1.000',
+  'editLead.aria': 'Lead bearbeiten',
+  'editLead.title': 'Lead bearbeiten',
+  'editLead.subtitle': 'Korrigieren Sie, was mit der Anfrage falsch angekommen ist.',
+  'editLead.message': 'Nachricht',
+  'editLead.submit': 'Änderungen speichern',
+  'editLead.errSubmit':
+    'Die Änderungen konnten nicht gespeichert werden. Bitte versuchen Sie es erneut.',
 
   // ── Convert-lead modal ────────────────────────────────────────────────────
   'convertLead.aria': '{name} in eine Buchung umwandeln',
@@ -161,6 +168,7 @@ export const leads: Record<keyof EnLeads, string> = {
     '{name} erhält eine kurze, freundliche Absage im Namen Ihres Studios. Das lässt sich nicht rückgängig machen.',
   'leads.decision.decline': 'Absagen und senden',
   'leads.note.add': 'Notiz hinzufügen',
+  'leads.edit': 'Bearbeiten',
   'leads.note.show': 'Notiz',
   'leads.note.label': 'Interne Notiz · nur Sie und Ihr Team sehen das',
   'leads.note.placeholder': 'z. B. was Sie angeboten haben',

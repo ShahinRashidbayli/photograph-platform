@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import { renderWithProviders, setupUser } from '@/test-utils/render';
 import { http, HttpResponse, server } from '@/test-utils/msw';
 import type { Locale } from '@/lib/i18n';
+import { todayIso } from '@/lib/helpers';
 import RequestForm from './RequestForm';
 
 /**
@@ -27,6 +28,13 @@ describe('RequestForm', () => {
     expect(screen.getByLabelText('Your name *')).toBeInTheDocument();
     expect(screen.getByRole('option', { name: '€200 – €500' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Over €1,000' })).toBeInTheDocument();
+  });
+
+  /** The API refuses a day already gone, so the picker starts at today. */
+  it('offers no day already gone', () => {
+    renderWithProviders(<RequestForm subdomain="studio-berg" />, { lang: 'en' });
+
+    expect(screen.getByLabelText(/date/i)).toHaveAttribute('min', todayIso());
   });
 
   /**

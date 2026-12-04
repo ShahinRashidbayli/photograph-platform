@@ -75,6 +75,12 @@ export const leads = {
   'addLead.budget.200_500': '€200–500',
   'addLead.budget.500_1000': '€500–1,000',
   'addLead.budget.OVER_1000': 'Over €1,000',
+  'editLead.aria': 'Edit lead',
+  'editLead.title': 'Edit lead',
+  'editLead.subtitle': 'Correct what came in wrong with the enquiry.',
+  'editLead.message': 'Message',
+  'editLead.submit': 'Save changes',
+  'editLead.errSubmit': 'Could not save the changes. Please try again.',
 
   // ── Convert-lead modal ────────────────────────────────────────────────────
   'convertLead.aria': 'Convert {name} to a booking',
@@ -164,6 +170,7 @@ export const leads = {
     '{name} gets a short, polite email in your studio’s name. This cannot be undone.',
   'leads.decision.decline': 'Decline and send',
   'leads.note.add': 'Add note',
+  'leads.edit': 'Edit',
   'leads.note.show': 'Note',
   'leads.note.label': 'Private note · only you and your team see this',
   'leads.note.placeholder': 'e.g. what you quoted',

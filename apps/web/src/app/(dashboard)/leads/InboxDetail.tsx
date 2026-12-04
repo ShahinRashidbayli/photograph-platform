@@ -41,6 +41,8 @@ export type DetailActions = {
   /** Client request: opens the decision dialog (accepting creates the booking). */
   onAccept: () => void;
   onConvert: () => void;
+  /** Lead only: corrects what came in wrong — a mistyped email, the wrong date. */
+  onEdit: () => void;
   onViewBookings: () => void;
 };
 
@@ -419,6 +421,16 @@ export function InboxDetail({
                 onClick={() => setNoteOpen((o) => !o)}
               >
                 {item.lead.internalNotes ? t('leads.note.show') : t('leads.note.add')}
+              </button>
+            )}
+            {isLead && (
+              <button
+                type="button"
+                className="txt-link"
+                style={s.linkButton}
+                onClick={actions.onEdit}
+              >
+                {t('leads.edit')}
               </button>
             )}
           </div>

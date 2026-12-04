@@ -7,6 +7,7 @@ import {
   sourceOf,
   waitingDays,
   withWhatsappText,
+  type InboxItem,
 } from './leads.inbox';
 import type { Inquiry } from './inquiryTypes';
 import type { Booking, Lead } from '@/types/api';
@@ -91,6 +92,19 @@ describe('buildInbox', () => {
       ''
     );
     expect(inbox.reply.map((i) => i.id)).toEqual(['monday', 'friday', 'today']);
+  });
+
+  it('finds a request by the words it is shown with, not only its stored code', () => {
+    const shownAs = (item: InboxItem) =>
+      item.kind === 'lead' && item.lead.eventType === 'WEDDING' ? 'Hochzeit · €1.000+' : '';
+    const inbox = buildInbox(
+      [lead({ id: 'wedding', eventType: 'WEDDING' }), lead({ id: 'family', eventType: 'FAMILY' })],
+      [],
+      'hochzeit',
+      [],
+      shownAs
+    );
+    expect(inbox.reply.map((i) => i.id)).toEqual(['wedding']);
   });
 
   it('moves a request the moment it is answered, before the server hears of it', () => {

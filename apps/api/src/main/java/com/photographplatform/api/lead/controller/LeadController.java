@@ -2,6 +2,7 @@ package com.photographplatform.api.lead.controller;
 
 import com.photographplatform.api.audit.dto.AuditLogResponse;
 import com.photographplatform.api.booking.dto.BookingResponse;
+import com.photographplatform.api.common.domain.CustomerLanguage;
 import com.photographplatform.api.common.exception.ConflictException;
 import com.photographplatform.api.common.security.ClientIp;
 import com.photographplatform.api.common.security.RateLimiter;
@@ -204,16 +205,24 @@ public class LeadController {
      * response so memory use is bounded by network throughput, not heap.
      * Filename embeds the date so successive downloads don't overwrite each
      * other on the photographer's machine.
+     *
+     * <p>{@code lang} is the language the web app is showing, so the file's
+     * labels are in the language on screen; absent means German, anything but
+     * {@code de}/{@code en} is a 422 from {@link CustomerLanguage#fromCodeOrDefault}.
      */
     @GetMapping("/leads/export.csv")
-    public void exportCsv(HttpServletResponse response) throws IOException {
+    public void exportCsv(
+        @RequestParam(required = false) String lang,
+        HttpServletResponse response
+    ) throws IOException {
+        CustomerLanguage language = CustomerLanguage.fromCodeOrDefault(lang);
         response.setStatus(HttpStatus.OK.value());
         response.setContentType("text/csv; charset=UTF-8");
         response.setHeader(
             "Content-Disposition",
             "attachment; filename=\"leads-" + LocalDate.now() + ".csv\""
         );
-        leadReportingService.exportCsv(response.getOutputStream());
+        leadReportingService.exportCsv(response.getOutputStream(), language);
     }
 
     /**

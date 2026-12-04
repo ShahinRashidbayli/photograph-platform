@@ -20,7 +20,7 @@ import { getInboxStyles } from './inbox.styles';
 import { LeadListSkeleton } from './LeadListSkeleton';
 import { AddLeadModal } from './AddLeadModal';
 import { ConvertLeadModal } from './ConvertLeadModal';
-import { InboxList } from './InboxList';
+import { InboxList, budgetOf, occasionOf } from './InboxList';
 import { InboxDetail } from './InboxDetail';
 import { useLeadActions } from './useLeadActions';
 import { useDeferredStatus } from './useDeferredStatus';
@@ -65,7 +65,7 @@ function LeadsView() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { theme } = useThemeStore();
-  const { t, tPlural } = useTranslation();
+  const { t, tPlural, lang } = useTranslation();
   const themeKey: LeadsTheme = theme === 'dark' ? 'dark' : 'light';
   const s = useMemo(() => getLeadsStyles(themeKey), [themeKey]);
   const c = useMemo(() => getLeadsColors(themeKey), [themeKey]);
@@ -104,8 +104,15 @@ function LeadsView() {
   const [closedOpen, setClosedOpen] = useState(false);
   const now = useMemo(() => new Date(), []);
   const inbox = useMemo(
-    () => buildInbox(leads, inquiries, search, pending),
-    [leads, inquiries, search, pending]
+    () =>
+      buildInbox(
+        leads,
+        inquiries,
+        search,
+        pending,
+        (item) => `${occasionOf(item, t)} ${budgetOf(item, t)}`
+      ),
+    [leads, inquiries, search, pending, t]
   );
 
   // Below this width the list and the request are two screens with a back
@@ -249,6 +256,15 @@ function LeadsView() {
         />
       )}
 
+      {actions.editingLead && (
+        <AddLeadModal
+          c={c}
+          lead={actions.editingLead}
+          onClose={actions.closeEdit}
+          onCreated={actions.closeEdit}
+        />
+      )}
+
       {/* Header: one number, the one way to add, and a menu for the rest. */}
       <header style={s.pageHeader}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
@@ -270,8 +286,9 @@ function LeadsView() {
                 key: 'export',
                 label: t('leads.exportCsv'),
                 // A plain navigation: the browser sends the session cookie and
-                // the API answers with Content-Disposition: attachment.
-                onSelect: () => window.location.assign('/api/leads/export.csv'),
+                // the API answers with Content-Disposition: attachment. The
+                // file's labels follow the language on screen.
+                onSelect: () => window.location.assign(`/api/leads/export.csv?lang=${lang}`),
               },
             ]}
           />
@@ -373,6 +390,7 @@ function LeadsView() {
                     current.kind === 'inquiry' &&
                     actions.startDecision(current.inquiry, 'ACCEPTED'),
                   onConvert: () => current.kind === 'lead' && actions.startConvert(current.lead),
+                  onEdit: () => current.kind === 'lead' && actions.startEdit(current.lead),
                   onViewBookings: () => router.push('/bookings'),
                 }}
               />

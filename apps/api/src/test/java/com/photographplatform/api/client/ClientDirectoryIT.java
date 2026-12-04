@@ -109,8 +109,8 @@ class ClientDirectoryIT extends IntegrationTestBase {
             "email", "Jonas.Berg@Example.test",
             "phone", "+49 170 1234567",
             "eventDate", LocalDate.now().plusDays(60).toString(),
-            "eventType", "Hochzeit",
-            "budgetRange", "2000-3000"), headers(token, true)), Map.class);
+            "eventType", "WEDDING",
+            "budgetRange", "OVER_1000"), headers(token, true)), Map.class);
         assertThat(lead.getStatusCode().is2xxSuccessful()).as(String.valueOf(lead.getBody())).isTrue();
 
         ResponseEntity<String> converted = rest.exchange(

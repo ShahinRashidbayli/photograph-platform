@@ -158,6 +158,43 @@ describe('LeadsPage', () => {
     expect(screen.getByRole('link', { name: 'Reply by email' })).toBeInTheDocument();
   });
 
+  /**
+   * A reload or a closed tab unmounts nothing, so a reply held for the undo
+   * window used to be dropped. It is sent at once on `pagehide`, with
+   * `keepalive` so the browser delivers it after the page is gone.
+   */
+  it('sends a held reply when the page is reloaded or closed', async () => {
+    jest.useFakeTimers();
+    fakeInbox();
+    const keepalive: boolean[] = [];
+    const sent: string[] = [];
+    server.use(
+      http.patch('/api/leads/l1/status', async ({ request }) => {
+        keepalive.push(request.keepalive);
+        const { status } = (await request.json()) as { status: Lead['status'] };
+        sent.push(status);
+        return HttpResponse.json({ ...LEAD, status });
+      })
+    );
+    const user = setupUser({ advanceTimers: jest.advanceTimersByTime });
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    await user.click(await screen.findByRole('link', { name: 'Reply by email' }));
+    expect(sent).toEqual([]);
+
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+
+    await waitFor(() => expect(sent).toEqual(['REPLIED']));
+    expect(keepalive).toEqual([true]);
+    // The window passing afterwards sends nothing a second time.
+    await act(async () => {
+      jest.advanceTimersByTime(UNDO_WINDOW_MS * 2);
+    });
+    expect(sent).toEqual(['REPLIED']);
+  });
+
   it('says why a reply failed in the photographer’s language', async () => {
     jest.useFakeTimers();
     fakeInbox();
@@ -212,6 +249,61 @@ describe('LeadsPage', () => {
     renderWithProviders(<LeadsPage />, { lang: 'de' });
 
     expect(await screen.findByText('Bio-Link')).toBeInTheDocument();
+  });
+
+  it('finds a lead by the occasion the screen shows, in German', async () => {
+    // Neither message says "Hochzeit": only the occasion label can match.
+    fakeInbox([
+      { ...LEAD, message: 'Im Juni' },
+      { ...LEAD, id: 'l2', name: 'Jonas Berg', eventType: 'FAMILY', message: '' },
+    ]);
+    const user = setupUser();
+    renderWithProviders(<LeadsPage />, { lang: 'de' });
+
+    await screen.findAllByText('Jonas Berg');
+    await user.type(screen.getByRole('searchbox', { name: 'Leads suchen' }), 'hochzeit');
+
+    expect(screen.queryByText('Jonas Berg')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Klara Weber').length).toBeGreaterThan(0);
+  });
+
+  /** `PATCH /api/leads/{id}` existed, but nothing on screen called it. */
+  it('corrects a mistyped email', async () => {
+    fakeInbox([{ ...LEAD, email: 'klara@exmaple.de' }]);
+    const sent: Record<string, unknown>[] = [];
+    server.use(
+      http.patch('/api/leads/l1', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        sent.push(body);
+        return HttpResponse.json({ ...LEAD, ...body });
+      })
+    );
+    const user = setupUser();
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit lead' });
+    const email = within(dialog).getByLabelText('Email *');
+    expect(email).toHaveValue('klara@exmaple.de');
+    await user.clear(email);
+    await user.type(email, 'klara@example.de');
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(sent).toEqual([
+      {
+        name: 'Klara Weber',
+        email: 'klara@example.de',
+        phone: null,
+        eventDate: '2027-06-12',
+        eventType: 'WEDDING',
+        budgetRange: 'OVER_1000',
+        message: 'Hochzeit im Juni',
+      },
+    ]);
+    expect(screen.getByRole('link', { name: 'Reply by email' }).getAttribute('href')).toMatch(
+      /^mailto:klara@example\.de\?/
+    );
   });
 
   it('keeps the leads when only the inquiries fail', async () => {

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Lead } from '@/types/api';
 import { useCreateLead, useUpdateLead } from '@/hooks/useLeads';
 import { extractApiError, todayIso } from '@/lib/helpers';
-import { useTranslation } from '@/lib/i18n';
+import { useTranslation, type TranslationKey } from '@/lib/i18n';
 import { DateField } from '@/components/DateField';
 import { EVENT_LABEL_KEYS, type ColorTokens } from './leadTypes';
 
@@ -18,7 +18,13 @@ const EVENT_TYPES: Lead['eventType'][] = [
   'CORPORATE',
   'OTHER',
 ];
-const BUDGET_RANGES: Lead['budgetRange'][] = ['UNDER_200', '200_500', '500_1000', 'OVER_1000'];
+const BUDGET_LABEL_KEY: Record<Lead['budgetRange'], TranslationKey> = {
+  UNDER_200: 'addLead.budget.UNDER_200',
+  '200_500': 'addLead.budget.200_500',
+  '500_1000': 'addLead.budget.500_1000',
+  OVER_1000: 'addLead.budget.OVER_1000',
+};
+const BUDGET_RANGES = Object.keys(BUDGET_LABEL_KEY) as Lead['budgetRange'][];
 
 /**
  * A lead stored before the API held it to the vocabulary can carry any text.
@@ -375,7 +381,7 @@ export function AddLeadModal({
             >
               {BUDGET_RANGES.map((range) => (
                 <option key={range} value={range}>
-                  {t(`addLead.budget.${range}`)}
+                  {t(BUDGET_LABEL_KEY[range])}
                 </option>
               ))}
             </select>

@@ -214,6 +214,44 @@ describe('LeadsPage', () => {
     expect(await screen.findByText('Bio-Link')).toBeInTheDocument();
   });
 
+  // `EnquirySource` has no INSTAGRAM_DM yet; the DM import adds it.
+  const DM_LEAD: Lead = {
+    ...LEAD,
+    source: 'INSTAGRAM_DM' as unknown as Lead['source'],
+    igUsername: 'klara.weber',
+  };
+
+  it("names an Instagram DM's Customer by their handle and says it came as a DM", async () => {
+    fakeInbox([DM_LEAD]);
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    const handle = await screen.findByRole('link', { name: 'Open @klara.weber on Instagram' });
+    expect(handle).toHaveTextContent('@klara.weber');
+    expect(handle).toHaveAttribute('href', 'https://www.instagram.com/klara.weber/');
+    expect(screen.getByText('Instagram DM')).toBeInTheDocument();
+    expect(screen.getByText(/Instagram DM, received/)).toBeInTheDocument();
+  });
+
+  it('names the handle and the DM in German too', async () => {
+    fakeInbox([DM_LEAD]);
+    renderWithProviders(<LeadsPage />, { lang: 'de' });
+
+    expect(
+      await screen.findByRole('link', { name: '@klara.weber auf Instagram öffnen' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('Instagram-DM')).toBeInTheDocument();
+    expect(screen.getByText(/Instagram-DM, eingegangen/)).toBeInTheDocument();
+  });
+
+  it('shows no handle and no DM on a bio-link Enquiry', async () => {
+    fakeInbox([{ ...LEAD, source: 'INSTAGRAM_BIO', igUsername: 'klara.weber' }]);
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    expect(await screen.findByText('Bio link')).toBeInTheDocument();
+    expect(screen.queryByText(/@klara\.weber/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Instagram DM/)).not.toBeInTheDocument();
+  });
+
   it('keeps the leads when only the inquiries fail', async () => {
     server.use(
       http.get('/api/leads', () => HttpResponse.json([LEAD])),

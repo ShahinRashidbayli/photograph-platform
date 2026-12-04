@@ -152,6 +152,8 @@ export function getInboxStyles(c: Colors) {
       color: c.text,
     },
     meta: { margin: '6px 0 0', color: c.textSubtle, fontSize: fontSize.base },
+    // The Customer's Instagram handle: ink, not a link colour, like every link here.
+    handle: { color: c.text, fontWeight: 500, textDecoration: 'none' },
     message: {
       margin: 0,
       fontSize: '17px',

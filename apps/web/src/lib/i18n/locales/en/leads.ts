@@ -121,6 +121,8 @@ export const leads = {
   'leads.source.MANUAL': 'Entered by hand',
   'leads.source.FORM': 'Request form',
   'leads.meta.form': 'Received {when}',
+  'leads.meta.dm': 'Instagram DM, received {when}',
+  'leads.instagram.open': 'Open @{handle} on Instagram',
   'leads.meta.client': 'Requested {when} · from their client account',
   'leads.meta.replied': 'you replied {date}',
   'leads.when.today': 'today, {time}',

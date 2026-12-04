@@ -119,6 +119,8 @@ export const leads: Record<keyof EnLeads, string> = {
   'leads.source.MANUAL': 'Selbst erfasst',
   'leads.source.FORM': 'Anfrageformular',
   'leads.meta.form': 'Eingegangen {when}',
+  'leads.meta.dm': 'Instagram-DM, eingegangen {when}',
+  'leads.instagram.open': '@{handle} auf Instagram öffnen',
   'leads.meta.client': 'Angefragt {when} · über das Kundenkonto',
   'leads.meta.replied': 'beantwortet am {date}',
   'leads.when.today': 'heute, {time}',

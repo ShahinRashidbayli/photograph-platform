@@ -23,6 +23,11 @@ export interface Lead {
   internalNotes?: string;
   /** Where the Enquiry came from — `EnquirySource` on the API. */
   source: LeadSource;
+  /**
+   * The Customer's Instagram handle, set on an Enquiry imported from an
+   * Instagram DM; null for every other source. Mirrors `LeadResponse.igUsername`.
+   */
+  igUsername?: string | null;
   createdAt: string;
 }
 

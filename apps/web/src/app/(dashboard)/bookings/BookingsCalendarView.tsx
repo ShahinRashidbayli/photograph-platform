@@ -153,6 +153,19 @@ const PLUGINS: PluginInput[] = [
   classicThemePlugin,
 ];
 
+/**
+ * FullCalendar 7 dropped the dates from the week view's title and column
+ * headers ("Nov – Dec 2026", "Mon 30"). Pinned back to the v6 formats: on a
+ * week that spans two months, "Mon 30" alone does not say which month.
+ */
+const VIEW_OPTIONS = {
+  timeGridWeek: {
+    titleFormat: { year: 'numeric', month: 'short', day: 'numeric' },
+    dayHeaderFormat: { weekday: 'short', month: 'numeric', day: 'numeric', omitCommas: true },
+  },
+  timeGridDay: { dayHeaderFormat: { weekday: 'long' } },
+} as const;
+
 /*
  * Class hooks. FullCalendar 7 renders no `fc-*` class names of its own, so the
  * overrides in the component's <style> block hang off these `bk-cal-*` names
@@ -171,6 +184,8 @@ function dayClass(info: { dow: number; isToday: boolean }): string {
 function dayCellClass(info: DayCellInfo): string {
   return joinClassNames(
     dayClass(info),
+    !info.inPopover &&
+      (info.view.type === 'dayGridMonth' ? 'bk-cal-month-cell' : 'bk-cal-all-day-cell'),
     // Only a day that can take a new booking shows the "+" affordance.
     !info.isPast && !info.isOther && !info.inPopover && 'bk-cal-day-open',
     info.isPast && 'bk-cal-day-past'
@@ -185,7 +200,13 @@ function dayNumberClass(info: DayCellInfo): string {
   );
 }
 
+// The "+N more" popover's title is a day header too; it keeps the theme's look.
+function dayHeaderClass(info: DayHeaderInfo): string {
+  return info.inPopover ? '' : dayClass(info);
+}
+
 function dayHeaderInnerClass(info: DayHeaderInfo): string {
+  if (info.inPopover) return '';
   return joinClassNames('bk-cal-day-header', isWeekend(info) && 'bk-cal-day-header-weekend');
 }
 
@@ -444,6 +465,15 @@ export function BookingsCalendarView({
           padding: 1px 6px !important;
         }
 
+        /* Month rows are as tall as their bookings, with a floor for an empty
+           week, and the all-day row likewise — the FullCalendar 6 layout. v7
+           sizes month rows from aspectRatio instead (see the prop), which made
+           every row ~140px. !important: the cells carry a skeleton utility
+           that resets min-height with !important. */
+        .bk-cal-month-cell { min-height: 75px !important; }
+        .bk-cal-all-day-cell { min-height: 49px !important; }
+        .bk-cal-day-bottom { min-height: 1em; }
+
         /* Empty days are clickable (they open the create form pre-filled), but
            nothing said so. A faint + on hover is the affordance — and it is
            deliberately absent on past days, which cannot take a new booking. */
@@ -474,7 +504,7 @@ export function BookingsCalendarView({
         }
         .bk-cal-event-inner { font-size: inherit; line-height: inherit; padding: 0; }
         .bk-cal-event-title { font-weight: 600; }
-        .bk-cal-row-event { margin-top: 2px !important; }
+        .bk-cal-row-event { margin-top: 2px !important; margin-bottom: 0 !important; }
         .bk-cal-more-link {
           font-size: ${fontSize.xs};
           font-weight: 700;
@@ -524,6 +554,10 @@ export function BookingsCalendarView({
         // a truncated client name); both locales get "15:00".
         eventTimeFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
         slotHeaderFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
+        views={VIEW_OPTIONS}
+        // v6's 1.5em slot; v7 sizes slots to their label (~22px), which
+        // squeezed a working day of the week view into less height.
+        slotMinHeight={24}
         className="bk-cal-root"
         popoverClass="bk-cal-popover"
         toolbarClass="bk-cal-toolbar"
@@ -531,11 +565,12 @@ export function BookingsCalendarView({
         toolbarTitleClass="bk-cal-title"
         buttonClass={buttonClass}
         dayHeaderAlign="start"
-        dayHeaderClass={dayClass}
+        dayHeaderClass={dayHeaderClass}
         dayHeaderInnerClass={dayHeaderInnerClass}
         dayCellClass={dayCellClass}
         dayCellTopClass="bk-cal-day-top"
         dayCellTopInnerClass={dayNumberClass}
+        dayCellBottomClass="bk-cal-day-bottom"
         dayLaneClass={dayClass}
         eventClass={eventClass}
         eventInnerClass="bk-cal-event-inner"
@@ -581,6 +616,10 @@ export function BookingsCalendarView({
         // Paging or switching views leaves the anchor behind.
         datesSet={closePopover}
         height="auto"
+        // With height:auto, FullCalendar 7 gives every month row a floor of
+        // width / aspectRatio / 6. A ratio this wide makes that floor ~0, so
+        // rows size to their bookings (and .bk-cal-month-cell) as they did in v6.
+        aspectRatio={100}
         // Per-event color is set on the EventInput; FullCalendar's defaults
         // would otherwise paint the unified blue for everything.
         eventDisplay="block"
@@ -746,6 +785,9 @@ function EventContent({
         display: 'flex',
         alignItems: 'center',
         gap: 4,
+        // FullCalendar lays the event's inner box out as a flex row; without a
+        // full width this shrinks to its text and the € no longer sits at the end.
+        width: '100%',
         minWidth: 0,
         overflow: 'hidden',
       }}

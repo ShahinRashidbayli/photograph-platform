@@ -430,7 +430,7 @@ jobs:
   #   dead code     knip      TypeScript: unused files, exports, dependencies
   #                 PMD       Java: unused private members and locals
   #   static state  PMD       static fields that are not final
-  #   complexity    PMD       methods over cognitive complexity 15
+  #   complexity    PMD       methods at cognitive complexity 15 or more
   #   coverage      JaCoCo, Jest, from the test jobs above
   #
   # The baseline is the metrics.json the last green run on main uploaded. A
@@ -495,8 +495,14 @@ jobs:
 
       # Production code only: tests repeat their arrange blocks on purpose, and
       # the en/de dictionaries mirror each other by design.
+      #
+      # This step and the next measure, they do not gate: a tool that crashes
+      # (knip failing to load a changed Next config, say) costs its own rows,
+      # which show "—", not the whole report and main's baseline with it.
       - name: Duplication (jscpd)
+        continue-on-error: true
         run: |
+          mkdir -p "$RUNNER_TEMP/quality"
           tools/quality/node_modules/.bin/jscpd \
             apps/api/src/main/java apps/web/src packages/shared/src \
             --format "java,typescript,tsx" \
@@ -505,7 +511,9 @@ jobs:
 
       # knip exits 1 whenever it finds something, which is the normal case.
       - name: Dead code, TypeScript (knip)
+        continue-on-error: true
         run: |
+          mkdir -p "$RUNNER_TEMP/quality"
           tools/quality/node_modules/.bin/knip --config tools/quality/knip.jsonc \
             --no-progress --reporter json > $RUNNER_TEMP/quality/knip.json || [ -s $RUNNER_TEMP/quality/knip.json ]
 

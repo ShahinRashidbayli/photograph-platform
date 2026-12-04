@@ -38,6 +38,19 @@ function read(path) {
   }
 }
 
+// A tool that crashed half way can leave a truncated file behind, which is
+// the same as no file to the report.
+function readJson(path) {
+  const raw = read(path);
+  if (raw === null) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    console.warn(`collect: ${path} is not valid JSON, its metrics are left out`);
+    return null;
+  }
+}
+
 const metrics = {};
 
 // ── Duplication (jscpd) ─────────────────────────────────────
@@ -55,9 +68,8 @@ function effectiveLines(clone) {
   return lead >= lines.length ? 0 : Math.max(0, clone.lines - lead);
 }
 
-const jscpdRaw = read(args.jscpd);
-if (jscpdRaw) {
-  const report = JSON.parse(jscpdRaw);
+const report = readJson(args.jscpd);
+if (report) {
   const formats = report.statistics.formats;
   const groups = { 'duplication.java': ['java'], 'duplication.ts': ['typescript', 'tsx'] };
   for (const [key, names] of Object.entries(groups)) {
@@ -72,9 +84,9 @@ if (jscpdRaw) {
 }
 
 // ── Dead code, TypeScript (knip) ────────────────────────────
-const knipRaw = read(args.knip);
-if (knipRaw) {
-  const { issues } = JSON.parse(knipRaw);
+const knip = readJson(args.knip);
+if (knip) {
+  const issues = knip.issues ?? [];
   const files = [];
   const exports = [];
   const deps = [];
@@ -140,9 +152,9 @@ if (jacocoRaw) {
   }
 }
 
-const jestRaw = read(args.jest);
-if (jestRaw) {
-  const { total } = JSON.parse(jestRaw);
+const jest = readJson(args.jest);
+if (jest?.total) {
+  const { total } = jest;
   metrics['coverage.webLines'] = { value: round(total.lines.pct, 1), unit: '%', better: 'higher' };
   metrics['coverage.webBranches'] = {
     value: round(total.branches.pct, 1),

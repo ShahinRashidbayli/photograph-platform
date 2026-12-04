@@ -43,14 +43,11 @@ public record CreateLeadRequest(
     LocalDate eventDate,
 
     @NotBlank(message = "Event type is required")
-    @Pattern(
-        regexp = "WEDDING|ENGAGEMENT|PORTRAIT|FAMILY|NEWBORN|CORPORATE|OTHER",
-        message = "Unknown event type"
-    )
+    @Pattern(regexp = EVENT_TYPES, message = "Unknown event type")
     String eventType,
 
     @NotBlank(message = "Budget range is required")
-    @Pattern(regexp = "UNDER_200|200_500|500_1000|OVER_1000", message = "Unknown budget range")
+    @Pattern(regexp = BUDGET_RANGES, message = "Unknown budget range")
     String budgetRange,
 
     @Size(max = 4000, message = "Message must be at most 4000 characters")
@@ -75,6 +72,13 @@ public record CreateLeadRequest(
      */
     String ref
 ) {
+
+    /** The occasions a lead may carry; {@link UpdateLeadRequest} holds edits to the same set. */
+    public static final String EVENT_TYPES = "WEDDING|ENGAGEMENT|PORTRAIT|FAMILY|NEWBORN|CORPORATE|OTHER";
+
+    /** The budget bands a lead may carry; shared with {@link UpdateLeadRequest}. */
+    public static final String BUDGET_RANGES = "UNDER_200|200_500|500_1000|OVER_1000";
+
     public boolean isHoneypotTriggered() {
         return website != null && !website.isBlank();
     }

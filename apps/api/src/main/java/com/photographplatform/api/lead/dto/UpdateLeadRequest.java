@@ -42,14 +42,11 @@ public record UpdateLeadRequest(
     LocalDate eventDate,
 
     @NotBlank(message = "Event type is required")
-    @Pattern(
-        regexp = "WEDDING|ENGAGEMENT|PORTRAIT|FAMILY|NEWBORN|CORPORATE|OTHER",
-        message = "Unknown event type"
-    )
+    @Pattern(regexp = CreateLeadRequest.EVENT_TYPES, message = "Unknown event type")
     String eventType,
 
     @NotBlank(message = "Budget range is required")
-    @Pattern(regexp = "UNDER_200|200_500|500_1000|OVER_1000", message = "Unknown budget range")
+    @Pattern(regexp = CreateLeadRequest.BUDGET_RANGES, message = "Unknown budget range")
     String budgetRange,
 
     @Size(max = 4000, message = "Message must be at most 4000 characters")

@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { Lead } from '@/types/api';
 import { useCreateLead, useUpdateLead } from '@/hooks/useLeads';
-import { extractApiError, todayIso } from '@/lib/helpers';
+import { todayIso } from '@/lib/helpers';
+import { asyncError, asyncErrorText, type AsyncError } from '@/lib/async-error';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
 import { DateField } from '@/components/DateField';
 import { EVENT_LABEL_KEYS, type ColorTokens } from './leadTypes';
@@ -80,7 +81,7 @@ export function AddLeadModal({
   const createLead = useCreateLead();
   const updateLead = useUpdateLead();
   const submitting = createLead.isPending || updateLead.isPending;
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<AsyncError | null>(null);
   const [fieldError, setFieldError] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -122,9 +123,7 @@ export function AddLeadModal({
     const callbacks = {
       onSuccess: onCreated,
       onError: (err: unknown) =>
-        setSubmitError(
-          extractApiError(err, t(editing ? 'editLead.errSubmit' : 'addLead.errSubmit'))
-        ),
+        setSubmitError(asyncError(err, editing ? 'editLead.errSubmit' : 'addLead.errSubmit')),
     };
     if (lead) updateLead.mutate({ id: lead.id, lead: values }, callbacks);
     else createLead.mutate(values, callbacks);
@@ -277,7 +276,7 @@ export function AddLeadModal({
                 fontSize: '0.85rem',
               }}
             >
-              {submitError}
+              {asyncErrorText(submitError, t)}
             </div>
           )}
 

@@ -66,4 +66,19 @@ describe('RequestForm', () => {
   it('sends English as the language of an English visitor', async () => {
     expect(await submitIn('en')).toMatchObject({ eventType: 'PORTRAIT', language: 'en' });
   });
+
+  /** The studio's Instagram bio link is `/r/<subdomain>?ref=ig`; the inbox shows it as the source. */
+  describe('arriving from the bio link', () => {
+    afterEach(() => window.history.replaceState(null, '', '/'));
+
+    it('sends ref=ig with the Enquiry', async () => {
+      window.history.replaceState(null, '', '/r/studio-berg?ref=ig');
+      expect(await submitIn('de')).toMatchObject({ ref: 'ig' });
+    });
+
+    it('sends no ref when the link carries none', async () => {
+      window.history.replaceState(null, '', '/r/studio-berg');
+      expect(await submitIn('de')).toMatchObject({ ref: null });
+    });
+  });
 });

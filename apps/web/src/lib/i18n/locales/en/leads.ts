@@ -114,8 +114,12 @@ export const leads = {
   'leads.status.waiting': 'Waiting for client',
   'leads.status.booked': 'Booked',
   'leads.status.declined': 'Declined',
-  // No channel: a lead can come from the booking page or be added by hand,
-  // and the lead does not record which.
+  // The Enquiry source, as a badge beside the status.
+  'leads.source.INSTAGRAM_BIO': 'Bio link',
+  'leads.source.INSTAGRAM_DM': 'Instagram DM',
+  'leads.source.PORTAL': 'Portal',
+  'leads.source.MANUAL': 'Entered by hand',
+  'leads.source.FORM': 'Request form',
   'leads.meta.form': 'Received {when}',
   'leads.meta.client': 'Requested {when} · from their client account',
   'leads.meta.replied': 'you replied {date}',

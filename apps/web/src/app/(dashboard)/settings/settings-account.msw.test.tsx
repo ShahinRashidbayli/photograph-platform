@@ -32,7 +32,10 @@ function renderAs(user: AuthUser) {
   useAuthStore.setState({ user });
   server.use(http.get('/api/auth/me', () => HttpResponse.json(user)));
   renderWithProviders(<SettingsPage />, { lang: 'en' });
-  return screen.getByRole('region', { name: 'Close account' });
+  // The Glossary keeps "account" off the studio; a customer's login is an account.
+  return screen.getByRole('region', {
+    name: user.role === 'CUSTOMER' ? 'Close account' : 'Close studio',
+  });
 }
 
 afterEach(() => useAuthStore.setState({ user: null }));

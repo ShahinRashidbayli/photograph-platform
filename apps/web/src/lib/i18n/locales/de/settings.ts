@@ -63,7 +63,8 @@ export const settings: Record<keyof EnSettings, string> = {
   'settings.subscription.portalError':
     'Abo-Portal konnte nicht geöffnet werden. Bitte erneut versuchen.',
 
-  'settings.closeAccount.title': 'Konto schließen',
+  'settings.closeAccount.title.photographer': 'Studio schließen',
+  'settings.closeAccount.title.client': 'Konto schließen',
   'settings.closeAccount.photographer':
     'Ein Studio lässt sich noch nicht in der App schließen. Wer das Studio besitzt, kann uns darum bitten – von der E-Mail-Adresse des eigenen Kontos aus. Rechnungen müssen die gesetzlich vorgeschriebenen 10 Jahre aufbewahrt werden (GoBD); bevor etwas entfernt wird, klären wir gemeinsam, was mit den Kund:innen und Galerien des Studios geschieht:',
   'settings.closeAccount.client':

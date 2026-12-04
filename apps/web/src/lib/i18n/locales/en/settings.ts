@@ -61,7 +61,8 @@ export const settings = {
   'settings.subscription.checkoutError': 'Could not open the checkout. Please try again.',
   'settings.subscription.portalError': 'Could not open the billing portal. Please try again.',
 
-  'settings.closeAccount.title': 'Close account',
+  'settings.closeAccount.title.photographer': 'Close studio',
+  'settings.closeAccount.title.client': 'Close account',
   'settings.closeAccount.photographer':
     "Closing a studio is not available in the app yet. The studio's owner can ask us to close it by writing from their own account's email address. Invoices must be kept for the 10 years the law requires (GoBD); before anything is removed, we agree with the owner what happens to the studio's customers and galleries:",
   'settings.closeAccount.client':

@@ -411,7 +411,15 @@ export default function SettingsPage() {
           the studio. A button here that did nothing read like an accepted Art. 17
           request, so this says how to ask instead of pretending to act. Not the danger
           tone: nothing here destroys data. The id stays for old bookmarks. */}
-      <SettingsSection id="settings-danger" title={t('settings.closeAccount.title')} colors={c}>
+      <SettingsSection
+        id="settings-danger"
+        title={
+          isPhotographer
+            ? t('settings.closeAccount.title.photographer')
+            : t('settings.closeAccount.title.client')
+        }
+        colors={c}
+      >
         <p style={{ fontSize: '0.88rem', color: c.textMuted, lineHeight: 1.6, margin: 0 }}>
           {isPhotographer ? (
             <>

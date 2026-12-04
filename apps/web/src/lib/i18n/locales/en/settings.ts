@@ -19,6 +19,12 @@ export const settings = {
   'settings.account.email': 'Email address',
   'settings.account.subdomain': 'Studio name / subdomain',
   'settings.account.publicAddress': 'Your public address:',
+  'settings.account.subdomainChangeWarning':
+    'Your current address {address} stops working as soon as you save, and any other studio can then take that name.',
+  'settings.account.subdomainConfirmTitle': 'Change your public address?',
+  'settings.account.subdomainConfirmBody':
+    'Links to {oldAddress} — on your website, in emails, on Instagram — stop working immediately. They do not redirect to {newAddress}, and the old name becomes free for anyone to register.',
+  'settings.account.subdomainConfirm': 'Change address',
   'settings.account.changePhoto': 'Change photo',
   'settings.account.uploading': 'Uploading…',
   'settings.account.avatarTooLarge': 'File must be smaller than 5 MB.',

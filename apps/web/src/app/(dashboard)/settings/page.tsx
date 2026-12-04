@@ -15,6 +15,7 @@ import { useTranslation } from '@/lib/i18n';
 import { Alert, Button, Field, Input } from '@/components/ui';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { SettingsSection } from './SettingsSection';
 
 /**
@@ -22,6 +23,9 @@ import { SettingsSection } from './SettingsSection';
  * zone stayed on this page, so they are deliberately absent — there is nowhere
  * to send them.
  */
+/** The studio's public address is `<subdomain>.fotolio.de` — the same domain registration shows. */
+const STUDIO_DOMAIN = 'fotolio.de';
+
 const SECTION_ROUTES: Record<string, string> = {
   'settings-branding': '/settings/studio',
   'settings-packages': '/settings/studio',
@@ -139,8 +143,31 @@ export default function SettingsPage() {
     });
   };
 
+  const currentSubdomain = user?.tenant?.subdomain ?? '';
+  // Compared as the server stores it, so retyping the same name is no change.
+  const subdomainChanged =
+    isPhotographer &&
+    !!currentSubdomain &&
+    subdomainInput.trim().toLowerCase() !== currentSubdomain.toLowerCase();
+  const [confirmSubdomain, setConfirmSubdomain] = useState(false);
+
+  /**
+   * A new subdomain is not a rename with a redirect: the old address 404s
+   * the moment this saves, and the old name is free for any other studio to
+   * register. Found in QA, where it happened with no warning at all — so a
+   * change of address is confirmed before it is sent.
+   */
   const handleSave = () => {
     if (saving || !dirty) return;
+    if (subdomainChanged) {
+      setConfirmSubdomain(true);
+      return;
+    }
+    save();
+  };
+
+  const save = () => {
+    setConfirmSubdomain(false);
     setSaved(false);
     setError(null);
     // Clients can only change their own name — subdomain is a tenant-level
@@ -364,9 +391,16 @@ export default function SettingsPage() {
                 >
                   {t('settings.account.publicAddress')}{' '}
                   <strong style={{ color: c.primaryStrong }}>
-                    {(subdomainInput.trim() || 'your-studio').toLowerCase()}.fotolio.app
+                    {(subdomainInput.trim() || 'your-studio').toLowerCase()}.{STUDIO_DOMAIN}
                   </strong>
                 </div>
+                {subdomainChanged && (
+                  <Alert tone="warning" style={{ marginTop: '8px' }}>
+                    {t('settings.account.subdomainChangeWarning', {
+                      address: `${currentSubdomain}.${STUDIO_DOMAIN}`,
+                    })}
+                  </Alert>
+                )}
               </div>
             </div>
           </>
@@ -404,6 +438,21 @@ export default function SettingsPage() {
           {error && <Alert tone="danger">{error}</Alert>}
         </div>
       </section>
+
+      <ConfirmDialog
+        open={confirmSubdomain}
+        title={t('settings.account.subdomainConfirmTitle')}
+        message={t('settings.account.subdomainConfirmBody', {
+          oldAddress: `${currentSubdomain}.${STUDIO_DOMAIN}`,
+          newAddress: `${subdomainInput.trim().toLowerCase()}.${STUDIO_DOMAIN}`,
+        })}
+        confirmLabel={t('settings.account.subdomainConfirm')}
+        tone="danger"
+        theme={theme}
+        busy={saving}
+        onConfirm={save}
+        onCancel={() => setConfirmSubdomain(false)}
+      />
 
       {/* Danger zone */}
       <SettingsSection

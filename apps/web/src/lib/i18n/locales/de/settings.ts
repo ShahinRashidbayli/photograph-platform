@@ -18,6 +18,12 @@ export const settings: Record<keyof EnSettings, string> = {
   'settings.account.email': 'E-Mail-Adresse',
   'settings.account.subdomain': 'Studioname / Subdomain',
   'settings.account.publicAddress': 'Deine öffentliche Adresse:',
+  'settings.account.subdomainChangeWarning':
+    'Deine bisherige Adresse {address} funktioniert ab dem Speichern nicht mehr, und jedes andere Studio kann den Namen dann übernehmen.',
+  'settings.account.subdomainConfirmTitle': 'Öffentliche Adresse ändern?',
+  'settings.account.subdomainConfirmBody':
+    'Links auf {oldAddress} – auf deiner Website, in E-Mails, auf Instagram – funktionieren sofort nicht mehr. Sie leiten nicht auf {newAddress} weiter, und der alte Name ist für alle wieder frei.',
+  'settings.account.subdomainConfirm': 'Adresse ändern',
   'settings.account.changePhoto': 'Foto ändern',
   'settings.account.uploading': 'Wird hochgeladen…',
   'settings.account.avatarTooLarge': 'Die Datei muss kleiner als 5 MB sein.',

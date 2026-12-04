@@ -1,12 +1,17 @@
 package com.photographplatform.api.common.exception;
 
+import com.fasterxml.jackson.databind.JsonMappingException;
+import com.photographplatform.api.common.logging.RequestRoute;
 import jakarta.servlet.http.HttpServletRequest;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -14,10 +19,14 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
@@ -38,14 +47,18 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
  * <p>422 rather than 400 because that is the answer this API already gave, in
  * six tested places: the body parsed fine and was well-formed, it just asked
  * for something the rules do not allow. 400 stays what it should be — a request
- * the server could not parse at all, which Spring answers before reaching here.
- * The two validation sources are told apart by {@code VALIDATION_FAILED} vs
- * {@code INVALID_REQUEST}, which is what a client should branch on anyway.
+ * the server could not parse at all ({@code MALFORMED_REQUEST}, see
+ * {@link #handleUnreadableBody}). The two validation sources are told apart by
+ * {@code VALIDATION_FAILED} vs {@code INVALID_REQUEST}, which is what a client
+ * should branch on anyway.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     private static final Logger LOG = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /** The constraint's name in a Postgres violation message: the name only, never the Detail line. */
+    private static final Pattern CONSTRAINT_NAME = Pattern.compile("constraint \"([^\"]+)\"");
 
     private final Clock clock;
 
@@ -78,7 +91,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ErrorResponse> handleNoResource(
         NoResourceFoundException ex, HttpServletRequest request) {
-        LOG.debug("No handler for {} {}", request.getMethod(), request.getRequestURI());
         return respond(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND,
             "That endpoint does not exist.", request);
     }
@@ -159,6 +171,53 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * The body could not be read: not JSON at all, or a value Jackson cannot
+     * turn into its field's type (a date that is not a date, an unknown enum
+     * constant).
+     *
+     * <p>Spring answers this and the three below with a 4xx on its own, but
+     * only when no {@code @ExceptionHandler} claims them first, and the
+     * catch-all at the bottom of this class does. Until these handlers existed,
+     * every malformed request was a 500 and an ERROR line (QA pass #124, F-23).
+     *
+     * <p>The field is named, the value never: it is whatever the caller typed,
+     * and Jackson's own message quotes it.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleUnreadableBody(
+        HttpMessageNotReadableException ex, HttpServletRequest request) {
+        String field = ex.getCause() instanceof JsonMappingException mapping
+            ? jsonPath(mapping)
+            : null;
+        return field == null
+            ? malformed(null, "The request body could not be read.", request)
+            : malformed(field, field + ": not a valid value.", request);
+    }
+
+    /** A path or query parameter of the wrong type: a non-UUID id, a date that is not a date. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(
+        MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
+        return malformed(ex.getName(), ex.getName() + ": not a valid value.", request);
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ErrorResponse> handleMissingParameter(
+        MissingServletRequestParameterException ex, HttpServletRequest request) {
+        return malformed(ex.getParameterName(), ex.getParameterName() + ": is required.", request);
+    }
+
+    /** With {@code Accept} listing what the endpoint does read, as Spring's own 415 does. */
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleUnsupportedMediaType(
+        HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
+        return respond(
+            HttpStatus.UNSUPPORTED_MEDIA_TYPE, ErrorCode.MALFORMED_REQUEST,
+            "This endpoint does not accept that content type.", request, null,
+            headers -> headers.setAccept(ex.getSupportedMediaTypes()));
+    }
+
+    /**
      * Optimistic-lock failure (V30): the row moved under a check-then-act.
      *
      * <p>409 rather than 500 because nothing is broken and nothing about the
@@ -170,7 +229,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(OptimisticLockingFailureException.class)
     public ResponseEntity<ErrorResponse> handleOptimisticLock(
         OptimisticLockingFailureException ex, HttpServletRequest request) {
-        LOG.info("Concurrent modification on {}", request.getRequestURI());
+        LOG.info("Concurrent modification on {}", RequestRoute.of(request));
         return respond(
             HttpStatus.CONFLICT, ErrorCode.CONCURRENT_MODIFICATION,
             "Someone else changed this while you were editing it — reload and try again.",
@@ -180,11 +239,20 @@ public class GlobalExceptionHandler {
     /**
      * Likely a race on a unique constraint (subdomain / email). Answered as a
      * conflict without echoing the column or constraint name.
+     *
+     * <p>Logged without the exception. Postgres writes the offending value into
+     * the message ({@code Key (email)=(anna@…) already exists}), so the message,
+     * and every stack trace that carries it, would put a Customer's email in the
+     * log. The constraint and SQL state say which rule fired, which is all a
+     * diagnosis needs.
      */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleDataIntegrity(
         DataIntegrityViolationException ex, HttpServletRequest request) {
-        LOG.warn("Data integrity violation on {}", request.getRequestURI(), ex);
+        Throwable cause = ex.getMostSpecificCause();
+        LOG.warn("Data integrity violation on {} (constraint={}, sqlState={})",
+            RequestRoute.of(request), constraintName(cause),
+            cause instanceof SQLException sql ? sql.getSQLState() : null);
         return respond(
             HttpStatus.CONFLICT, ErrorCode.ALREADY_EXISTS, "Resource already exists", request);
     }
@@ -254,7 +322,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<ErrorResponse> handleIllegalState(
         IllegalStateException ex, HttpServletRequest request) {
-        LOG.error("Unexpected illegal state on {}", request.getRequestURI(), ex);
+        LOG.error("Unexpected illegal state on {}", RequestRoute.of(request), ex);
         return respond(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCode.INTERNAL_ERROR,
             "Something went wrong on our side. Please try again.", request);
     }
@@ -267,12 +335,43 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpected(
         Exception ex, HttpServletRequest request) {
-        LOG.error("Unhandled exception on {}", request.getRequestURI(), ex);
+        LOG.error("Unhandled exception on {}", RequestRoute.of(request), ex);
         return respond(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCode.INTERNAL_ERROR,
             "Something went wrong on our side. Please try again.", request);
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    private ResponseEntity<ErrorResponse> malformed(
+        String field, String message, HttpServletRequest request) {
+        return respond(HttpStatus.BAD_REQUEST, ErrorCode.MALFORMED_REQUEST, message, request,
+            field == null ? null : Map.of("field", field));
+    }
+
+    /** In bean validation's property-path form ({@code items[0].price}), so a form treats both alike. */
+    private static String jsonPath(JsonMappingException ex) {
+        StringBuilder path = new StringBuilder();
+        for (JsonMappingException.Reference ref : ex.getPath()) {
+            if (ref.getFieldName() != null) {
+                if (!path.isEmpty()) {
+                    path.append('.');
+                }
+                path.append(ref.getFieldName());
+            } else if (ref.getIndex() >= 0) {
+                path.append('[').append(ref.getIndex()).append(']');
+            }
+        }
+        return path.isEmpty() ? null : path.toString();
+    }
+
+    private static String constraintName(Throwable cause) {
+        String message = cause.getMessage();
+        if (message == null) {
+            return null;
+        }
+        Matcher matcher = CONSTRAINT_NAME.matcher(message);
+        return matcher.find() ? matcher.group(1) : null;
+    }
 
     private ResponseEntity<ErrorResponse> respond(
         HttpStatus status, String code, String message, HttpServletRequest request) {

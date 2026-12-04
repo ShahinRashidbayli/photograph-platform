@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from '@/lib/i18n';
 import RequestForm from '../../r/[subdomain]/RequestForm';
 import type { PublicPortfolioPayload } from './page';
 
@@ -717,6 +718,8 @@ function ContactSection({
   palette: Palette;
   variant: 'light' | 'dark';
 }) {
+  // In the visitor's language, like the request form beside it.
+  const { t } = useTranslation();
   return (
     <section
       id="contact"
@@ -738,7 +741,7 @@ function ContactSection({
           }}
         >
           <div>
-            <SectionLabel palette={palette}>Get in touch</SectionLabel>
+            <SectionLabel palette={palette}>{t('portfolio.public.contact.label')}</SectionLabel>
             <h2
               style={{
                 fontFamily: DISPLAY_FONT,
@@ -750,9 +753,7 @@ function ContactSection({
                 color: palette.text,
               }}
             >
-              Let&apos;s plan
-              <br />
-              your session.
+              {t('portfolio.public.contact.title')}
             </h2>
             <p
               style={{
@@ -763,31 +764,8 @@ function ContactSection({
                 maxWidth: 420,
               }}
             >
-              Tell {photographer.displayName} a few details about your event. You&apos;ll receive a
-              personal reply with availability, packages, and next steps — usually within a few
-              hours.
+              {t('portfolio.public.contact.lede', { name: photographer.displayName })}
             </p>
-
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 16 }}>
-              <ContactDetail
-                palette={palette}
-                icon="◷"
-                label="Response time"
-                value="Within a few hours"
-              />
-              <ContactDetail
-                palette={palette}
-                icon="✦"
-                label="Availability"
-                value="Booking 2026 — 2027"
-              />
-              <ContactDetail
-                palette={palette}
-                icon="◉"
-                label="Languages"
-                value="Deutsch · English"
-              />
-            </ul>
           </div>
 
           <div>
@@ -796,54 +774,6 @@ function ContactSection({
         </div>
       </div>
     </section>
-  );
-}
-
-function ContactDetail({
-  palette,
-  icon,
-  label,
-  value,
-}: {
-  palette: Palette;
-  icon: string;
-  label: string;
-  value: string;
-}) {
-  return (
-    <li style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-      <span
-        style={{
-          width: 36,
-          height: 36,
-          flexShrink: 0,
-          borderRadius: 8,
-          background: palette.bgElevated,
-          border: `1px solid ${palette.hairline}`,
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: palette.textMuted,
-          fontSize: 14,
-        }}
-      >
-        {icon}
-      </span>
-      <div>
-        <div
-          style={{
-            fontSize: 11,
-            letterSpacing: '0.12em',
-            textTransform: 'uppercase',
-            color: palette.textSubtle,
-            marginBottom: 2,
-          }}
-        >
-          {label}
-        </div>
-        <div style={{ fontSize: 14, color: palette.text }}>{value}</div>
-      </div>
-    </li>
   );
 }
 

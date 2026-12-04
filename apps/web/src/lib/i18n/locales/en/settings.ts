@@ -51,7 +51,7 @@ export const settings = {
   'settings.subscription.manage': 'Manage billing',
   'settings.subscription.choose': 'Choose {plan}',
   'settings.subscription.currentPlan': '{plan} (current)',
-  'settings.subscription.yearly': 'Pay yearly (2 months free)',
+  'settings.subscription.yearly': 'Pay yearly',
   'settings.subscription.switchTo': 'Switch to {plan}',
   'settings.subscription.devSwitchWarning':
     'This deployment has no Stripe billing configured, and is set to allow plan changes without payment. Nothing is charged and no subscription is created — this is a development setting.',
@@ -72,8 +72,7 @@ export const settings = {
   'settings.packages.loading': 'Loading packages…',
   'settings.packages.loadError': 'Could not load packages.',
   'settings.packages.empty': 'No packages yet',
-  'settings.packages.emptyBody':
-    'Add a pricing package to start using auto-pricing on bookings. Clients will see these on your public page.',
+  'settings.packages.emptyBody': 'Add a pricing package to start using auto-pricing on bookings.',
   'settings.packages.name': 'Package name *',
   'settings.packages.namePlaceholder': 'e.g. Standard Wedding',
   'settings.packages.price': 'Price (€) *',

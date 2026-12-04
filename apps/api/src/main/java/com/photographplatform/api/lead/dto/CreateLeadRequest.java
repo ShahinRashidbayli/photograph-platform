@@ -44,7 +44,15 @@ public record CreateLeadRequest(
      * {@code de}; see {@code CustomerLanguage#fromCodeOrDefault}.
      */
     @Pattern(regexp = "de|en", message = "Language must be de or en")
-    String language
+    String language,
+
+    /**
+     * The bio link's {@code ?ref=}, passed on by the public request form.
+     * Optional and never validated: {@code EnquirySource#fromRef} maps it, and
+     * anything it does not know is {@code FORM}. Ignored for a lead the
+     * photographer types in, which is always {@code MANUAL}.
+     */
+    String ref
 ) {
     public boolean isHoneypotTriggered() {
         return website != null && !website.isBlank();

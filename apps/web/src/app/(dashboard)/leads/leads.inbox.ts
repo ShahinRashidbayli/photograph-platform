@@ -2,6 +2,7 @@ import { isNotHappening } from '@/lib/booking-status';
 import type { Booking, Lead } from '@/types/api';
 import type { Inquiry } from './inquiryTypes';
 import { inquiryDisplayName } from './inquiryTypes';
+import type { InboxSource } from './leadTypes';
 
 /**
  * The leads page as an inbox: where a request stands, how long it has waited,
@@ -86,24 +87,20 @@ export function buildInbox(
   const q = search.trim().toLowerCase();
   const map = pendingMap(pending);
   const items: InboxItem[] = [
-    ...leads.map(
-      (lead): InboxItem => ({
-        kind: 'lead',
-        id: lead.id,
-        createdAt: lead.createdAt,
-        group: leadGroup(lead.status),
-        lead,
-      })
-    ),
-    ...inquiries.map(
-      (inquiry): InboxItem => ({
-        kind: 'inquiry',
-        id: inquiry.id,
-        createdAt: inquiry.createdAt,
-        group: inquiryGroup(inquiry.status),
-        inquiry,
-      })
-    ),
+    ...leads.map((lead): InboxItem => ({
+      kind: 'lead',
+      id: lead.id,
+      createdAt: lead.createdAt,
+      group: leadGroup(lead.status),
+      lead,
+    })),
+    ...inquiries.map((inquiry): InboxItem => ({
+      kind: 'inquiry',
+      id: inquiry.id,
+      createdAt: inquiry.createdAt,
+      group: inquiryGroup(inquiry.status),
+      inquiry,
+    })),
   ]
     .filter((item) => matches(item, q))
     .map((item) => ({ ...item, group: effectiveGroup(item, map) }));
@@ -169,6 +166,16 @@ export function factsOf(item: InboxItem): RequestFacts {
 }
 
 /**
+ * Where the Enquiry came from, as a key of `SOURCE_LABEL_KEY`. A client's
+ * request is always `PORTAL`: the portal is the only way one is made, and the
+ * column's `BIO_LINK` default on `inquiry_requests` predates the Enquiry
+ * source and says nothing.
+ */
+export function sourceOf(item: InboxItem): InboxSource | null {
+  return item.kind === 'lead' ? (item.lead.source ?? null) : 'PORTAL';
+}
+
+/**
  * The greeting name. A company ("Studio Weiß GmbH") is greeted whole; a
  * person by their first name.
  */
@@ -181,9 +188,7 @@ export function firstName(full: string): string {
 // ─── Am I free that day? ───────────────────────────────────────────────────
 
 export type Availability =
-  | { kind: 'none' }
-  | { kind: 'free' }
-  | { kind: 'busy'; bookings: Booking[] };
+  { kind: 'none' } | { kind: 'free' } | { kind: 'busy'; bookings: Booking[] };
 
 /**
  * Whether the studio already has a shoot on the requested day — the first

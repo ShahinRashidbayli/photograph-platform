@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button } from '@/components/ui';
+import { Alert, Badge, Button } from '@/components/ui';
 import { useLeadActivity, useUpdateLeadNotes } from '@/hooks/useLeads';
 import { whatsappHref, extractApiError } from '@/lib/helpers';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
@@ -9,12 +9,13 @@ import type { getColors, Theme } from '@/lib/design-tokens';
 import type { Booking, Lead } from '@/types/api';
 import { BookingActionMenu, type MenuItem } from '../bookings/BookingActionMenu';
 import { getBookingsStyles } from '../bookings/bookings.styles';
-import { SCORE_LABEL_KEY } from './leadTypes';
+import { SCORE_LABEL_KEY, SOURCE_LABEL_KEY } from './leadTypes';
 import {
   availabilityOn,
   factsOf,
   mailtoHref,
   priorityFactors,
+  sourceOf,
   waitingDays,
   withWhatsappText,
   type Factor,
@@ -98,6 +99,11 @@ export function InboxDetail({
   ]
     .filter(Boolean)
     .join(' · ');
+
+  // An unknown code (a source newer than this screen) shows no badge rather
+  // than the raw enum.
+  const source = sourceOf(item);
+  const sourceKey = source ? SOURCE_LABEL_KEY[source] : undefined;
 
   // ── status ──
   const booked =
@@ -276,6 +282,7 @@ export function InboxDetail({
             <div style={s.titleRow}>
               <h2 style={s.title}>{f.name}</h2>
               <span style={statusPill(fg, bg)}>{t(statusKey)}</span>
+              {sourceKey && <Badge>{t(sourceKey)}</Badge>}
               {f.score === 'HIGH' && item.group !== 'closed' && (
                 <span style={statusPill(c.onPrimary, c.primarySolid)}>
                   {t(SCORE_LABEL_KEY.HIGH)}

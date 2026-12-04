@@ -51,7 +51,7 @@ export const settings: Record<keyof EnSettings, string> = {
   'settings.subscription.manage': 'Abo verwalten',
   'settings.subscription.choose': '{plan} wählen',
   'settings.subscription.currentPlan': '{plan} (aktuell)',
-  'settings.subscription.yearly': 'Jährlich zahlen (2 Monate gratis)',
+  'settings.subscription.yearly': 'Jährlich zahlen',
   'settings.subscription.switchTo': 'Zu {plan} wechseln',
   'settings.subscription.devSwitchWarning':
     'Für diese Installation ist keine Stripe-Abrechnung eingerichtet, und Tarifwechsel ohne Zahlung sind erlaubt. Es wird nichts berechnet und kein Abonnement angelegt — eine Entwicklungseinstellung.',
@@ -75,7 +75,7 @@ export const settings: Record<keyof EnSettings, string> = {
   'settings.packages.loadError': 'Pakete konnten nicht geladen werden.',
   'settings.packages.empty': 'Noch keine Pakete',
   'settings.packages.emptyBody':
-    'Lege ein Preispaket an, um die automatische Preisübernahme bei Buchungen zu nutzen. Kunden sehen diese Pakete auf deiner öffentlichen Seite.',
+    'Lege ein Preispaket an, um die automatische Preisübernahme bei Buchungen zu nutzen.',
   'settings.packages.name': 'Paketname *',
   'settings.packages.namePlaceholder': 'z. B. Hochzeit Standard',
   'settings.packages.price': 'Preis (€) *',

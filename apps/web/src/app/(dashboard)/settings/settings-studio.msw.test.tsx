@@ -9,6 +9,13 @@ import { BrandingSettings } from './BrandingSettings';
 import { EnquiryAcknowledgementSettings } from './EnquiryAcknowledgementSettings';
 import { LegalDetailsSection } from './LegalDetailsSection';
 import { PersonalDataErasure } from './PersonalDataErasure';
+import { revalidatePhotographerLegal } from '@/lib/revalidate-photographer-legal';
+
+// A server action: in the browser it is a POST to the Next server, which these
+// tests do not run.
+jest.mock('@/lib/revalidate-photographer-legal', () => ({
+  revalidatePhotographerLegal: jest.fn().mockResolvedValue(undefined),
+}));
 
 /**
  * Branding, the Impressum details and erasure against a faked API.
@@ -93,6 +100,61 @@ describe('LegalDetailsSection', () => {
 
     expect(await screen.findByText('Saved ✓')).toBeInTheDocument();
     expect(name).toHaveValue('Anna F. Studio');
+  });
+
+  // #114: the editor used to load the fallbacks as values and save them back,
+  // so "Verantwortlich" stopped following a later change of legal name.
+  it('shows the fallbacks as placeholders and saves blank fields blank', async () => {
+    let body: Record<string, unknown> | null = null;
+    server.use(
+      http.get('/api/tenant/legal', () => HttpResponse.json(LEGAL)),
+      http.put('/api/tenant/legal', async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...LEGAL, ...body, legalResponsible: null });
+      })
+    );
+    const user = setupUser();
+    renderWithProviders(<LegalDetailsSection theme="light" />, { lang: 'en' });
+
+    const name = await screen.findByLabelText(/Provider \/ name/);
+    await waitFor(() => expect(name).toHaveValue('Anna Fischer Fotografie'));
+    const responsible = screen.getByLabelText(/Responsible party/);
+    const privacy = screen.getByLabelText(/Data protection contact/);
+    expect(responsible).toHaveValue('');
+    expect(responsible).toHaveAttribute('placeholder', 'Anna Fischer Fotografie');
+    expect(privacy).toHaveValue('');
+    expect(privacy).toHaveAttribute('placeholder', 'anna@example.de');
+
+    await user.clear(name);
+    await user.type(name, 'Anna Schmidt');
+    expect(responsible).toHaveAttribute('placeholder', 'Anna Schmidt');
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Saved ✓')).toBeInTheDocument();
+    expect(body).toMatchObject({
+      legalName: 'Anna Schmidt',
+      legalResponsible: '',
+      privacyContactEmail: '',
+    });
+  });
+
+  it("refreshes the studio's public legal pages after a save", async () => {
+    server.use(
+      http.get('/api/tenant/legal', () => HttpResponse.json(LEGAL)),
+      http.put('/api/tenant/legal', async ({ request }) =>
+        HttpResponse.json({ ...LEGAL, ...((await request.json()) as object) })
+      )
+    );
+    const user = setupUser();
+    renderWithProviders(<LegalDetailsSection theme="light" />, { lang: 'en' });
+
+    const name = await screen.findByLabelText(/Provider \/ name/);
+    await waitFor(() => expect(name).toHaveValue('Anna Fischer Fotografie'));
+    jest.mocked(revalidatePhotographerLegal).mockClear();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Saved ✓')).toBeInTheDocument();
+    expect(revalidatePhotographerLegal).toHaveBeenCalledWith('anna-foto');
   });
 });
 

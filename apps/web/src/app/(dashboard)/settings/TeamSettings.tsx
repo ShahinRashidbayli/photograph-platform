@@ -284,14 +284,27 @@ export function TeamSettings() {
                 the studio would be left with no account able to manage billing
                 and nothing in the product could put one back. */}
             {team.canManage && m.staffRole !== 'OWNER' && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setPendingRemoval(m)}
-                disabled={busy}
-              >
-                {t('settings.team.remove')}
-              </Button>
+              <>
+                {/* The handover's only way in. The dialog and the API both
+                    existed without it, so an owner could not leave a studio
+                    they wanted to pass on — leaving needs a new owner first. */}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setPendingHandover(m)}
+                  disabled={busy}
+                >
+                  {t('settings.team.makeOwner')}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setPendingRemoval(m)}
+                  disabled={busy}
+                >
+                  {t('settings.team.remove')}
+                </Button>
+              </>
             )}
           </li>
         ))}

@@ -178,6 +178,77 @@ describe('TeamSettings', () => {
   });
 });
 
+describe('TeamSettings handover', () => {
+  function teamWithColleague(canManage: boolean) {
+    server.use(
+      http.get('/api/entitlements', () =>
+        HttpResponse.json({
+          plan: 'STUDIO',
+          capabilities: [],
+          galleryRetentionDays: 730,
+          seats: 3,
+          commissionBps: 0,
+          writable: true,
+        })
+      ),
+      http.get('/api/team', () =>
+        HttpResponse.json({
+          members: [
+            {
+              id: 'u1',
+              email: 'anna@example.de',
+              fullName: 'Anna',
+              staffRole: 'OWNER',
+              avatarUrl: null,
+            },
+            {
+              id: 'u2',
+              email: 'ben@example.de',
+              fullName: 'Ben',
+              staffRole: 'MEMBER',
+              avatarUrl: null,
+            },
+          ],
+          invitations: [],
+          seatsUsed: 2,
+          seatsTotal: 3,
+          canManage,
+        })
+      )
+    );
+  }
+
+  // Found in QA: the confirmation dialog existed, but nothing opened it.
+  it('lets the owner hand the studio to a colleague', async () => {
+    teamWithColleague(true);
+    let handedTo: string | null = null;
+    server.use(
+      http.post('/api/team/transfer-ownership', async ({ request }) => {
+        handedTo = ((await request.json()) as { memberId: string }).memberId;
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+    const user = setupUser();
+    renderWithProviders(<TeamSettings />, { lang: 'en' });
+
+    await user.click(await screen.findByRole('button', { name: 'Make owner' }));
+    expect(await screen.findByText('Hand the studio over?')).toBeInTheDocument();
+    // The row's button and the dialog's confirm share the label; the dialog renders last.
+    const [, confirm] = screen.getAllByRole('button', { name: 'Make owner' });
+    await user.click(confirm);
+
+    await waitFor(() => expect(handedTo).toBe('u2'));
+  });
+
+  it('offers a member no handover', async () => {
+    teamWithColleague(false);
+    renderWithProviders(<TeamSettings />, { lang: 'en' });
+
+    expect(await screen.findByText('Ben')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Make owner' })).not.toBeInTheDocument();
+  });
+});
+
 describe('the booking form sees what Settings writes', () => {
   it('refetches the active-only package list after a save', async () => {
     let reads = 0;

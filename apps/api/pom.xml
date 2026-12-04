@@ -524,6 +524,20 @@ See .java-version at the repository root.</message>
                     <threshold>Medium</threshold>
                     <includeTests>false</includeTests>
                     <excludeFilterFile>spotbugs-exclude.xml</excludeFilterFile>
+                    <!--
+                      Find Security Bugs adds the detectors plain SpotBugs does
+                      not have: injection (SQL, path, header, LDAP), weak
+                      crypto and randomness, unvalidated redirects, Spring and
+                      JPA specifics. It runs inside this same analysis, so it
+                      costs seconds on top of a pass `verify` already makes.
+                    -->
+                    <plugins>
+                        <plugin>
+                            <groupId>com.h3xstream.findsecbugs</groupId>
+                            <artifactId>findsecbugs-plugin</artifactId>
+                            <version>1.14.0</version>
+                        </plugin>
+                    </plugins>
                 </configuration>
                 <executions>
                     <execution>

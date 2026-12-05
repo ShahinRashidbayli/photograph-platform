@@ -38,7 +38,7 @@ jobs:
           java-version: '21'
           distribution: temurin
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.m2/repository
           key: maven-${{ hashFiles('apps/api/pom.xml') }}
@@ -46,7 +46,7 @@ jobs:
 
       # The NVD database is large and changes slowly; re-downloading it every
       # week is most of this job's runtime.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.m2/repository/org/owasp/dependency-check-data
           key: nvd-${{ github.run_id }}

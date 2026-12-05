@@ -56,7 +56,7 @@ jobs:
           java-version-file: .java-version
           distribution: temurin
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.m2/repository
           key: maven-checkstyle-${{ hashFiles('apps/api/pom.xml') }}
@@ -74,7 +74,7 @@ jobs:
       # patches/ is in the key in every job: `npm ci` applies the patches
       # (postinstall), so a cache keyed on the lockfile alone would keep
       # restoring node_modules patched the old way after a patch changes.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: npm-cache
         with:
           path: node_modules
@@ -103,7 +103,7 @@ jobs:
         with:
           node-version: '20'
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: npm-cache
         with:
           path: node_modules
@@ -151,7 +151,7 @@ jobs:
       # run. One dropped download (spring-boot-buildpack-platform's pom, PR
       # #71) then failed a run whose 641 tests had all passed. `verify` needs
       # everything `package` does, so the build job reads this cache too.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.m2/repository
           key: maven-verify-${{ hashFiles('apps/api/pom.xml') }}
@@ -204,7 +204,7 @@ jobs:
         with:
           node-version: '20'
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: npm-cache
         with:
           path: node_modules
@@ -328,7 +328,7 @@ jobs:
           java-version-file: .java-version
           distribution: temurin
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.m2/repository
           key: maven-verify-${{ hashFiles('apps/api/pom.xml') }}
@@ -338,7 +338,7 @@ jobs:
         with:
           node-version: '20'
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: npm-cache
         with:
           path: node_modules
@@ -481,7 +481,7 @@ jobs:
 
       # knip loads the app's own config files (next, playwright), so it needs
       # the workspace installed, not only its own package.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: npm-cache
         with:
           path: node_modules

@@ -2,7 +2,7 @@ package com.photographplatform.api.notification.config;
 
 import org.apache.hc.client5.http.impl.classic.HttpClientBuilder;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
-import org.springframework.boot.http.client.ClientHttpRequestFactorySettings;
+import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.client.RestClient;
@@ -22,7 +22,7 @@ import org.springframework.web.client.RestClient;
  * {@code CallerRunsPolicy} — so a provider rate-limiting us parks async threads,
  * fills the queue, and then runs sends on the request threads behind it. A
  * provider's back-off schedule must not become this application's latency. Note
- * that {@code spring.http.client.read-timeout} does not bound it: the sleep is
+ * that {@code spring.http.clients.read-timeout} does not bound it: the sleep is
  * between attempts, not inside one.
  *
  * <p>Nothing is given up by switching retries off here. {@code
@@ -33,7 +33,7 @@ import org.springframework.web.client.RestClient;
  *
  * <p>Built through {@link ClientHttpRequestFactoryBuilder#httpComponents()} and
  * the settings bean rather than by hand, so the connect and read timeouts from
- * {@code spring.http.client.*} still apply — only the retry strategy changes.
+ * {@code spring.http.clients.*} still apply — only the retry strategy changes.
  *
  * <p>Retrying is the outbox's job (ADR-005): a failed send goes back to
  * {@code outbox_jobs} with its own backoff schedule, rather than holding a
@@ -47,7 +47,7 @@ public class EmailHttpClientConfig {
 
     @Bean(EMAIL_REST_CLIENT)
     public RestClient emailRestClient(
-        RestClient.Builder builder, ClientHttpRequestFactorySettings settings) {
+        RestClient.Builder builder, HttpClientSettings settings) {
         return builder
             .requestFactory(ClientHttpRequestFactoryBuilder.httpComponents()
                 .withHttpClientCustomizer(HttpClientBuilder::disableAutomaticRetries)

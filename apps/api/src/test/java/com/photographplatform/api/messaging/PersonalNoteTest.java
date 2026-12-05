@@ -1,8 +1,8 @@
 package com.photographplatform.api.messaging;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.photographplatform.api.messaging.domain.PersonalNote;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

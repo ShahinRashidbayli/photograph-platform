@@ -94,11 +94,11 @@ export function InboxDetail({
         ? t('leads.when.yesterday', { time: at })
         : format.dateTime(item.createdAt);
   // A DM is answered where it was written, so its Customer is named by their
-  // handle and the line says it came as a DM — not just "received".
+  // handle; the source badge already says it came as a DM.
   const igHandle = instagramHandleOf(item);
   const igHref = igHandle ? instagramProfileHref(igHandle) : null;
   const meta = [
-    t(igHandle ? 'leads.meta.dm' : isLead ? 'leads.meta.form' : 'leads.meta.client', { when }),
+    t(isLead ? 'leads.meta.form' : 'leads.meta.client', { when }),
     item.group === 'waiting' && repliedAt
       ? t('leads.meta.replied', { date: format.dayMonth(repliedAt) })
       : null,

@@ -221,7 +221,7 @@ describe('LeadsPage', () => {
     igUsername: 'klara.weber',
   };
 
-  it("names an Instagram DM's Customer by their handle and says it came as a DM", async () => {
+  it("names an Instagram DM's Customer by their handle and badges it as a DM", async () => {
     fakeInbox([DM_LEAD]);
     renderWithProviders(<LeadsPage />, { lang: 'en' });
 
@@ -229,7 +229,6 @@ describe('LeadsPage', () => {
     expect(handle).toHaveTextContent('@klara.weber');
     expect(handle).toHaveAttribute('href', 'https://www.instagram.com/klara.weber/');
     expect(screen.getByText('Instagram DM')).toBeInTheDocument();
-    expect(screen.getByText(/Instagram DM, received/)).toBeInTheDocument();
   });
 
   it('names the handle and the DM in German too', async () => {
@@ -240,7 +239,6 @@ describe('LeadsPage', () => {
       await screen.findByRole('link', { name: '@klara.weber auf Instagram öffnen' })
     ).toBeInTheDocument();
     expect(screen.getByText('Instagram-DM')).toBeInTheDocument();
-    expect(screen.getByText(/Instagram-DM, eingegangen/)).toBeInTheDocument();
   });
 
   it('shows no handle and no DM on a bio-link Enquiry', async () => {

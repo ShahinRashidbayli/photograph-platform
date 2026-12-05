@@ -15,6 +15,8 @@ node_modules/
 # Verification builds (NEXT_DIST_DIR) — kept out of `.next` so running one
 # does not corrupt a dev server that is already using it.
 .next-*/
+# `jest --coverage` output (CI uploads the summary for the quality report).
+coverage/
 
 # What the end-to-end stack leaves behind: pid files and the logs of the API
 # and web server it started (scripts/e2e-stack.sh), plus Playwright's own

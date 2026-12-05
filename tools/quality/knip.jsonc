@@ -1,0 +1,33 @@
+// Unused files, exports and dependencies in the TypeScript code, for the
+// code-quality report. Run from the repository root:
+//   tools/quality/node_modules/.bin/knip --config tools/quality/knip.jsonc
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // The software factory's scripts are tooling, not the product, and carry
+  // their own package.json outside the npm workspaces.
+  "ignore": [".sandcastle/**", ".agents/**", ".claude/**", "tools/**"],
+  // An export its own file still uses is not dead code, only an export too
+  // many. The report counts code nothing runs.
+  "ignoreExportsUsedInFile": true,
+  "workspaces": {
+    ".": {
+      // Used only by the ignored .sandcastle scripts.
+      "ignoreDependencies": ["@ai-hero/sandcastle", "tsx", "zod"]
+    },
+    "apps/web": {
+      // jest.config.js wraps next/jest, which refuses to load outside the app
+      // directory ("Couldn't find any `pages` or `app` directory"), so knip
+      // cannot read it. The entries it would have found are listed instead.
+      "jest": {
+        "config": [],
+        "entry": [
+          "jest.config.js",
+          "jest.setup.ts",
+          "jest.jsdom-env.js",
+          "src/**/*.test.{ts,tsx}"
+        ]
+      }
+    },
+    "packages/shared": {}
+  }
+}

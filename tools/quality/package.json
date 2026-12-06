@@ -1,0 +1,9 @@
+{
+  "name": "quality-tools",
+  "private": true,
+  "description": "Pinned tools for the code-quality report in CI. Kept out of the root workspace, so installing them never re-resolves the app's lockfile.",
+  "devDependencies": {
+    "jscpd": "5.4.3",
+    "knip": "6.47.0"
+  }
+}

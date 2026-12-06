@@ -176,6 +176,27 @@ export function sourceOf(item: InboxItem): InboxSource | null {
 }
 
 /**
+ * The Customer's Instagram handle, without the `@`, for an Enquiry that came
+ * in as an Instagram DM — the one place the studio can answer them. Null for
+ * every other source: a bio-link Enquiry was sent through the form, so a
+ * handle on it would say nothing about where the Customer wrote.
+ */
+export function instagramHandleOf(item: InboxItem): string | null {
+  if (item.kind !== 'lead' || sourceOf(item) !== 'INSTAGRAM_DM') return null;
+  const handle = item.lead.igUsername?.trim().replace(/^@/, '');
+  return handle || null;
+}
+
+/**
+ * The handle's profile on Instagram, or null when it is not a shape Instagram
+ * allows (letters, digits, `.` and `_`, at most 30) — it arrives from outside,
+ * so it is never pasted into a URL unchecked.
+ */
+export function instagramProfileHref(handle: string): string | null {
+  return /^[A-Za-z0-9._]{1,30}$/.test(handle) ? `https://www.instagram.com/${handle}/` : null;
+}
+
+/**
  * The greeting name. A company ("Studio Weiß GmbH") is greeted whole; a
  * person by their first name.
  */

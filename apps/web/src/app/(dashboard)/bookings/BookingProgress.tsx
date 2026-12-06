@@ -43,21 +43,27 @@ function describe(step: ProgressStep, { t, tPlural, format }: T): { label: strin
     case 'payment':
       switch (step.phase) {
         case 'paid':
-          return { label: t('bookings.progress.paidInFull'), sub: format.eur(step.amountCents) };
+          return {
+            label: t('bookings.progress.paidInFull'),
+            sub: format.eurExact(step.amountCents),
+          };
         case 'deposit':
-          return { label: t('bookings.progress.depositPaid'), sub: format.eur(step.amountCents) };
+          return {
+            label: t('bookings.progress.depositPaid'),
+            sub: format.eurExact(step.amountCents),
+          };
         case 'partial':
           return {
             label: t('bookings.progress.deposit'),
             sub: t('bookings.progress.partOfDeposit', {
-              paid: format.eur(step.amountCents),
-              deposit: format.eur(step.depositCents),
+              paid: format.eurExact(step.amountCents),
+              deposit: format.eurExact(step.depositCents),
             }),
           };
         case 'open':
           return {
             label: t('bookings.progress.deposit'),
-            sub: t('bookings.list.open', { amount: format.eur(step.amountCents) }),
+            sub: t('bookings.list.open', { amount: format.eurExact(step.amountCents) }),
           };
         default:
           return { label: t('bookings.progress.deposit'), sub: t('bookings.progress.notInvoiced') };

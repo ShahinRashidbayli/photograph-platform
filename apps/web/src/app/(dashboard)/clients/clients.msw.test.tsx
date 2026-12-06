@@ -237,6 +237,28 @@ describe('the client detail', () => {
     );
   });
 
+  // One invoice's total is the amount it was written for — rounded, €1,234.56
+  // read as €1,235 next to the invoice number it belongs to.
+  it('shows an invoice total to the cent', async () => {
+    server.use(
+      http.get('/api/clients', () => HttpResponse.json([CLIENT])),
+      http.get('/api/clients/c1', () =>
+        HttpResponse.json({
+          client: CLIENT,
+          bookings: [],
+          galleries: [],
+          invoices: [{ ...INVOICE, totalCents: 123_456 }],
+          contracts: [],
+        })
+      )
+    );
+    renderWithProviders(<ClientsPage />, { lang: 'en' });
+
+    expect(
+      await screen.findByRole('link', { name: /RE-2026-0001.*€1,234\.56/ })
+    ).toBeInTheDocument();
+  });
+
   it('calls a purged gallery deleted, not expired', async () => {
     server.use(
       http.get('/api/clients', () => HttpResponse.json([CLIENT])),

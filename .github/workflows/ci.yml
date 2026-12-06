@@ -33,6 +33,9 @@ permissions:
 #   lint   ──┤──► build
 #   test-api─┤
 #   test-web─┘
+#
+#   test-api ─┬──► quality ──► quality-comment   (PRs and main; report only)
+#   test-web ─┘
 # ─────────────────────────────────────────────────────────────────────────────
 
 jobs:
@@ -83,6 +86,11 @@ jobs:
 
       - name: Prettier (TypeScript / TSX)
         run: npm run format:check --workspace=apps/web
+
+      # tools/quality sits outside apps/web, so the step above never sees it.
+      # Same rules as the app.
+      - name: Prettier (quality report scripts)
+        run: npx --no-install prettier --config apps/web/.prettierrc.json --check "tools/quality/*.mjs"
 
   # ── 2. LINT ────────────────────────────────────────────────
   lint:
@@ -163,9 +171,17 @@ jobs:
         working-directory: apps/api
         run: mvn -B verify
 
+      # For the code-quality report (job 8): dead code, static state and
+      # complexity, read from the classes verify just compiled. It measures and
+      # never gates, so a PMD hiccup must not turn this required check red.
+      - name: PMD for the quality report
+        continue-on-error: true
+        working-directory: apps/api
+        run: mvn -B -q pmd:pmd
+
       # Uploaded whether or not the gates passed: a coverage failure is a
       # number, and the report is the only thing that says which lines moved.
-      - name: Upload coverage and SpotBugs reports
+      - name: Upload coverage, SpotBugs and PMD reports
         if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -173,6 +189,7 @@ jobs:
           path: |
             apps/api/target/site/jacoco/
             apps/api/target/spotbugsXml.xml
+            apps/api/target/pmd.xml
           if-no-files-found: ignore
           retention-days: 14
 
@@ -197,8 +214,26 @@ jobs:
         if: steps.npm-cache.outputs.cache-hit != 'true'
         run: npm ci
 
+      # --coverage feeds the code-quality report (job 8). Which files count is
+      # collectCoverageFrom in jest.config.js; the report reads only the
+      # summary.
       - name: Run Jest tests
-        run: npm run test --workspace=apps/web -- --passWithNoTests
+        run: npm run test --workspace=apps/web -- --passWithNoTests --coverage --coverageReporters=json-summary
+
+      - name: Upload coverage summary
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-coverage
+          path: apps/web/coverage/coverage-summary.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # The report's parsers, on hand-written tool output. Here and not in the
+      # report job, because that job measures and never fails; a parser that
+      # miscounts should stop the pull request that broke it.
+      - name: Quality report scripts (node --test)
+        run: node --test tools/quality/quality.test.mjs
 
   # ── 5. AUDIT — dependency vulnerabilities ──────────────────
   # Five jobs used to run here and none of them looked at what the
@@ -241,6 +276,13 @@ jobs:
       # lockfile bump under eslint and jest.
       - name: npm audit (high and above)
         run: ./scripts/audit-gate.sh
+
+      # The quality tools have a lockfile of their own (tools/quality), which
+      # the step above never reads. They run in CI with the workspace
+      # installed, so they get the same bar.
+      - name: npm audit, quality tools (high and above)
+        working-directory: tools/quality
+        run: ../../scripts/audit-gate.sh
 
   # ── 5b. DEPENDENCY REVIEW — what this pull request adds ────
   # The audit above judges the whole npm tree, so an advisory published
@@ -395,3 +437,175 @@ jobs:
             echo "migrate should have failed without FLYWAY_URL"; exit 1
           fi
           echo "migrate mode correctly refuses incomplete config"
+
+  # ── 8. CODE QUALITY REPORT ─────────────────────────────────
+  # Duplication, dead code, static state, complexity and coverage as numbers,
+  # compared with main and posted on the pull request. Report only: nothing in
+  # it fails a build until we have watched the numbers long enough to choose
+  # which ones should.
+  #
+  #   duplication   jscpd     Java and TypeScript, imports left out
+  #   dead code     knip      TypeScript: unused files, exports, dependencies
+  #                 PMD       Java: unused private members and locals
+  #   static state  PMD       static fields that are not final
+  #   complexity    PMD       methods at cognitive complexity 15 or more
+  #   coverage      JaCoCo, Jest, from the test jobs above
+  #
+  # The baseline is the metrics.json the last green run on main uploaded. A
+  # pull request runs on its merge commit with main, so "main" in the report
+  # is the code the pull request lands on.
+  #
+  # Tools and rules: tools/quality/ (pinned in its own lockfile, outside the
+  # npm workspaces, so installing them never touches the app's lockfile) and
+  # apps/api/pmd-ruleset.xml.
+  quality:
+    name: Code quality report
+    needs: [test-api, test-web]
+    # Not on feature-branch pushes: the pull request run covers those, and a
+    # second report per push would say the same thing twice. On main it
+    # records the baseline. `!cancelled()` so a failed test job still gets a
+    # report, with "—" where its numbers would be.
+    if: >-
+      !cancelled()
+      && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # main's baseline is an artifact of another run
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+
+      # knip loads the app's own config files (next, playwright), so it needs
+      # the workspace installed, not only its own package.
+      - uses: actions/cache@v4
+        id: npm-cache
+        with:
+          path: node_modules
+          key: node-modules-${{ hashFiles('package-lock.json', 'patches/**') }}
+
+      - name: Install all workspace deps
+        if: steps.npm-cache.outputs.cache-hit != 'true'
+        run: npm ci
+
+      - name: Install the quality tools
+        run: npm ci --prefix tools/quality --ignore-scripts --no-audit --no-fund
+
+      # Every report goes under runner.temp, outside the checkout. knip scans
+      # the checkout, and inside it the JaCoCo HTML report's own scripts were
+      # counted as unused TypeScript files.
+      - name: Fetch the API reports
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: api-analysis-reports
+          path: ${{ runner.temp }}/quality/api
+
+      - name: Fetch the web coverage
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: web-coverage
+          path: ${{ runner.temp }}/quality/web
+
+      # Production code only: tests repeat their arrange blocks on purpose, and
+      # the en/de dictionaries mirror each other by design.
+      #
+      # This step and the next measure, they do not gate: a tool that crashes
+      # (knip failing to load a changed Next config, say) costs its own rows,
+      # which show "—", not the whole report and main's baseline with it.
+      - name: Duplication (jscpd)
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/quality"
+          tools/quality/node_modules/.bin/jscpd \
+            apps/api/src/main/java apps/web/src packages/shared/src \
+            --format "java,typescript,tsx" \
+            --ignore "**/*.test.ts,**/*.test.tsx,**/test-utils/**,**/locales/**" \
+            --min-tokens 50 --reporters json --output "$RUNNER_TEMP/quality" --silent
+
+      # knip exits 1 whenever it finds something, which is the normal case.
+      - name: Dead code, TypeScript (knip)
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/quality"
+          tools/quality/node_modules/.bin/knip --config tools/quality/knip.jsonc \
+            --no-progress --reporter json > $RUNNER_TEMP/quality/knip.json || [ -s $RUNNER_TEMP/quality/knip.json ]
+
+      - name: Collect the metrics
+        run: |
+          node tools/quality/collect.mjs --out $RUNNER_TEMP/quality/metrics.json --commit "$GITHUB_SHA" \
+            --jscpd $RUNNER_TEMP/quality/jscpd-report.json --knip $RUNNER_TEMP/quality/knip.json \
+            --pmd $RUNNER_TEMP/quality/api/pmd.xml --jacoco $RUNNER_TEMP/quality/api/site/jacoco/jacoco.csv \
+            --jest $RUNNER_TEMP/quality/web/coverage-summary.json
+
+      - name: Fetch main's baseline
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main \
+            --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          if [ -n "$run_id" ]; then
+            gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name quality-metrics --dir $RUNNER_TEMP/quality/base
+          fi
+
+      - name: Write the report
+        run: |
+          node tools/quality/report.mjs --head $RUNNER_TEMP/quality/metrics.json \
+            --base $RUNNER_TEMP/quality/base/metrics.json --out $RUNNER_TEMP/quality/report.md
+          cat $RUNNER_TEMP/quality/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      # metrics.json is the baseline the next pull request compares with;
+      # report.md is what quality-comment posts.
+      - name: Upload the metrics and the report
+        uses: actions/upload-artifact@v7
+        with:
+          name: quality-metrics
+          path: |
+            ${{ runner.temp }}/quality/metrics.json
+            ${{ runner.temp }}/quality/report.md
+          retention-days: 90
+
+  # Posting is its own job so that the token that can write to the pull
+  # request never shares a runner with code from the pull request: this job
+  # checks nothing out and runs no project code, it only posts a file.
+  # Dependabot and fork pull requests get a read-only token, so they keep the
+  # job summary and skip the comment.
+  quality-comment:
+    name: Post code quality report
+    needs: quality
+    if: >-
+      !cancelled()
+      && needs.quality.result == 'success'
+      && github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: quality-metrics
+          path: report
+
+      # One comment per pull request, edited on every push, found by the
+      # marker report.mjs puts on its first line.
+      - name: Post or update the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]")
+                      | select(.body | startswith("<!-- code-quality-report -->")) | .id' | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@report/report.md > /dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@report/report.md > /dev/null
+          fi

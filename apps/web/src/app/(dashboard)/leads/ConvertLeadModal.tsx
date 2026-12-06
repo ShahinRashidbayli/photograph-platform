@@ -353,7 +353,7 @@ export function ConvertLeadModal({
                 <option value="">{t('createBooking.noPackage')}</option>
                 {packages.map((pkg) => (
                   <option key={pkg.id} value={pkg.id}>
-                    {pkg.name} — €{(pkg.priceCents / 100).toFixed(0)}
+                    {pkg.name} — {format.eurExact(pkg.priceCents)}
                   </option>
                 ))}
               </select>

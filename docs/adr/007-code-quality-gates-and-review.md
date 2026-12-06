@@ -1,7 +1,6 @@
 # 007 — Gate what a pull request introduces; report everything else
 
-**Status:** Accepted (2026-12-06) · **Phase 1** (security) implemented in the
-pull request that added this ADR.
+**Status:** Accepted (2026-12-06) · **Phase 1** (security) implemented by #225.
 **Related:** `.github/workflows/ci.yml` (jobs `osv`, `quality`), `tools/quality/`,
 `.claude/CLAUDE.md` › Security findings (public repo)
 

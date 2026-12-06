@@ -2,11 +2,11 @@
  * @jest-environment node
  */
 import { NextRequest } from 'next/server';
-import { middleware } from './middleware';
+import { proxy } from './proxy';
 
 /** A signed-out request: no access or refresh cookie. */
 function signedOut(path: string) {
-  return middleware(new NextRequest(new URL(path, 'http://localhost:3000')));
+  return proxy(new NextRequest(new URL(path, 'http://localhost:3000')));
 }
 
 function redirectedTo(path: string): string | null {
@@ -16,7 +16,7 @@ function redirectedTo(path: string): string | null {
   return url.pathname + url.search;
 }
 
-describe('middleware auth gate', () => {
+describe('proxy auth gate', () => {
   it('sends a signed-out photographer to the photographer sign-in', () => {
     expect(redirectedTo('/bookings?status=NEW')).toBe('/login?next=%2Fbookings%3Fstatus%3DNEW');
   });

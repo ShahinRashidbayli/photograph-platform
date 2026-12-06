@@ -48,10 +48,14 @@ export function eurosToCents(value: string): number {
  * and "no bookings in the past" would reject today's date until 04:00.
  */
 export function todayIso(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
+  return localIsoDate(new Date());
+}
+
+/** A date as `YYYY-MM-DD` in the **local** timezone; see {@link todayIso} for why. */
+export function localIsoDate(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 export function insertSortedByDate<T extends { eventDate: string }>(list: T[], item: T): T[] {

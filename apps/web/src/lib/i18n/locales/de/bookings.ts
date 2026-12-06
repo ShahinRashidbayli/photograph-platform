@@ -274,6 +274,7 @@ export const bookings: Record<keyof EnBookings, string> = {
   // ── Bookings calendar ─────────────────────────────────────────────────────
   'calendar.aria': 'Buchungskalender',
   'calendar.today': 'Heute',
+  'calendar.year': 'Jahr',
   'calendar.month': 'Monat',
   'calendar.week': 'Woche',
   'calendar.day': 'Tag',

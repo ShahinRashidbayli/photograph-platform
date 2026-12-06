@@ -22,7 +22,8 @@ import javax.imageio.stream.ImageOutputStream;
  * {@code scripts/seed-demo-media.sh}. Not part of the application.
  *
  * <p>Usage: {@code java SeedDemoMedia.java <srcDir> <outDir> <label>}. For each
- * {@code <srcDir>/<name>.jpg} it writes {@code <outDir>/<name>/} with
+ * {@code <srcDir>/<name>.jpg} (or {@code .png}, which is re-encoded as the
+ * original: Linux's {@code dwebp} cannot write JPEG) it writes {@code <outDir>/<name>/} with
  * {@code orig.jpg}, {@code thumb.jpg}, {@code wm.jpg} and {@code wmthumb.jpg}.
  *
  * <p>The API makes these derivatives itself when a photo is uploaded through
@@ -40,6 +41,7 @@ public class SeedDemoMedia {
     private static final float THUMB_QUALITY = 0.85f;
     private static final int WATERMARK_MAX_EDGE = 2400;
     private static final float WATERMARK_QUALITY = 0.88f;
+    private static final float ORIGINAL_QUALITY = 0.90f;
 
     private static final double ANGLE_DEGREES = -30.0;
     private static final double FONT_SCALE = 0.045;
@@ -58,18 +60,25 @@ public class SeedDemoMedia {
         Path out = Path.of(args[1]);
         String label = args[2];
 
-        File[] sources = src.toFile().listFiles((dir, name) -> name.endsWith(".jpg"));
+        File[] sources = src.toFile().listFiles((dir, name) -> name.endsWith(".jpg") || name.endsWith(".png"));
         if (sources == null || sources.length == 0) {
-            throw new IOException("No .jpg files in " + src);
+            throw new IOException("No .jpg or .png files in " + src);
         }
         for (File file : sources) {
-            String name = file.getName().substring(0, file.getName().length() - ".jpg".length());
+            String fileName = file.getName();
+            String name = fileName.substring(0, fileName.lastIndexOf('.'));
             BufferedImage image = ImageIO.read(file);
             if (image == null) {
                 throw new IOException("Could not decode " + file);
             }
             Path dir = Files.createDirectories(out.resolve(name));
-            Files.copy(file.toPath(), dir.resolve("orig.jpg"), StandardCopyOption.REPLACE_EXISTING);
+            if (fileName.endsWith(".jpg")) {
+                Files.copy(file.toPath(), dir.resolve("orig.jpg"), StandardCopyOption.REPLACE_EXISTING);
+            } else {
+                // Through scaleToFit (a no-op at this size) for its RGB canvas:
+                // a PNG with alpha cannot be written as JPEG.
+                writeJpeg(scaleToFit(image, Integer.MAX_VALUE), dir.resolve("orig.jpg"), ORIGINAL_QUALITY);
+            }
             writeJpeg(thumbnail(image), dir.resolve("thumb.jpg"), THUMB_QUALITY);
             BufferedImage marked = watermark(image, label);
             writeJpeg(marked, dir.resolve("wm.jpg"), WATERMARK_QUALITY);

@@ -47,7 +47,8 @@ migrate:
 # galleries with photos, portfolio, contracts, invoices and payments, a team
 # and studio resources — so every screen can be checked against something
 # other than an empty table. Then put the photos those rows point at into
-# MinIO (scripts/seed-demo-media.sh; needs a JDK and macOS `sips`).
+# MinIO (scripts/seed-demo-media.sh; needs a JDK and a WebP decoder —
+# `sips` on macOS, `dwebp` or ImageMagick on Linux).
 #
 # Targets the `shahinrashidbayli` tenant by default:
 #     make seed

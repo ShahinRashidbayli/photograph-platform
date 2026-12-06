@@ -6,6 +6,8 @@
 //
 // Report only. Nothing here exits non-zero on a worse number: the plan is to
 // watch the numbers for a while before deciding which of them should gate.
+// The one gate on these numbers is osv-gate.mjs, its own CI check: a high or
+// critical dependency advisory the pull request adds (ADR 007).
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -19,6 +21,9 @@ const { values: args } = parseArgs({
 const MARKER = '<!-- code-quality-report -->';
 
 const ROWS = [
+  ['Security', 'security.codeql', 'Open code scanning alerts (CodeQL)'],
+  ['Security', 'security.depsHigh', 'Dependency advisories, high or critical'],
+  ['Security', 'security.depsOther', 'Dependency advisories, medium, low or unrated'],
   ['Duplication', 'duplication.java', 'Duplicated lines, Java'],
   ['Duplication', 'duplication.ts', 'Duplicated lines, TypeScript'],
   ['Dead code', 'deadCode.java', 'Unused private members and locals, Java'],
@@ -34,13 +39,18 @@ const ROWS = [
 ];
 
 const head = JSON.parse(readFileSync(args.head, 'utf8'));
-const base =
+const stored =
   args.base && existsSync(args.base) ? JSON.parse(readFileSync(args.base, 'utf8')) : null;
+// main as this same run read it (collect.mjs: security rows only) wins over the
+// stored baseline, which can be days old.
+const sameRun = head.sameRunBase ?? null;
+const baseFor = (key) => sameRun?.metrics[key] ?? stored?.metrics[key];
+const base = stored || sameRun;
 
 const out = [MARKER, '### Code quality', ''];
 out.push(
-  base
-    ? `Compared with \`main\` at ${shortSha(base.commit)}. Report only: nothing here fails the build.`
+  stored
+    ? `Compared with \`main\` at ${shortSha(stored.commit)}. Report only: nothing here fails the build.`
     : 'No baseline from `main` yet, so there is nothing to compare with; the first run on `main` after this report lands records one. Report only: nothing here fails the build.'
 );
 out.push('');
@@ -50,7 +60,7 @@ out.push(base ? '|---|---|---:|---:|---:|' : '|---|---|---:|');
 let lastGroup = '';
 for (const [group, key, label] of ROWS) {
   const h = head.metrics[key];
-  const b = base?.metrics[key];
+  const b = baseFor(key);
   const groupCell = group === lastGroup ? '' : `**${group}**`;
   lastGroup = group;
   if (base) {
@@ -67,7 +77,7 @@ if (base) {
   let resolved = 0;
   for (const [, key, label] of ROWS) {
     const h = head.metrics[key];
-    const b = base.metrics[key];
+    const b = baseFor(key);
     if (!h?.items || !b?.items) continue;
     const before = new Set(b.items.map((i) => i.key));
     const after = new Set(h.items.map((i) => i.key));
@@ -92,9 +102,20 @@ if (base) {
   if (resolved) out.push('', `Resolved in this pull request: ${resolved}.`);
 }
 
+if (sameRun) {
+  out.push(
+    '',
+    `Security rows compare with \`main\` at ${shortSha(sameRun.commit)} as this run read it, ` +
+      'so an advisory published since the last run on `main` counts on both sides.'
+  );
+}
+
 out.push(
   '',
-  '<sub>Duplication: jscpd, imports left out. Dead code: knip (TypeScript), PMD (Java). ' +
+  '<sub>Security: CodeQL analyses only the code a pull request changes, so its column is the alerts open on `main` plus the ones it adds; a fix counts once it is on `main`. ' +
+    'Alerts already on `main` are counted and never described, because the repository is public. ' +
+    'Dependency advisories: OSV-Scanner; a high or critical one this pull request adds fails the Dependency scan check. ' +
+    'Duplication: jscpd, imports left out. Dead code: knip (TypeScript), PMD (Java). ' +
     'Coverage: JaCoCo, Jest. Rules: `tools/quality/`, `apps/api/pmd-ruleset.xml`.</sub>'
 );
 

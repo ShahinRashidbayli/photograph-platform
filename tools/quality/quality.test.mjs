@@ -1,4 +1,4 @@
-// Tests for collect.mjs and report.mjs, run through their real command lines
+// Tests for collect.mjs, report.mjs and osv-gate.mjs, run through their real command lines
 // on small hand-written reports. Two bugs the review of #218 found (finding
 // keys that merged sha256() and sha512(), backticks breaking the comment)
 // would have failed here first.
@@ -6,7 +6,7 @@
 //   node --test tools/quality/quality.test.mjs
 
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const COLLECT = join(HERE, 'collect.mjs');
 const REPORT = join(HERE, 'report.mjs');
+const GATE = join(HERE, 'osv-gate.mjs');
 
 // ── fixtures ────────────────────────────────────────────────
 
@@ -76,6 +77,63 @@ api,com.x,B,0,0,0,0,20,40,0,0,0,0
 
 const JEST = { total: { lines: { pct: 85.88 }, branches: { pct: 75.22 } } };
 
+// OSV-Scanner's JSON, cut down to the fields osv.mjs reads.
+function osvPackage(name, version, groups, vulnerabilities = []) {
+  return { package: { name, version, ecosystem: 'Maven' }, groups, vulnerabilities };
+}
+const group = (id, maxSeverity) => ({ ids: [id], aliases: [id], max_severity: maxSeverity });
+
+function osv(tomcatVersion, extra = []) {
+  return {
+    results: [
+      {
+        source: { path: '/w/apps/api/pom.xml' },
+        packages: [
+          osvPackage('org.apache.tomcat:tomcat-core', tomcatVersion, [
+            group('GHSA-crit-0000-0001', '9.8'),
+            group('GHSA-medi-0000-0002', '5.3'),
+          ]),
+          // No CVSS vector: GitHub's own rating decides.
+          osvPackage(
+            'io.netty:netty-codec',
+            '4.1.0',
+            [group('GHSA-nosc-0000-0003', '')],
+            [{ id: 'GHSA-nosc-0000-0003', database_specific: { severity: 'HIGH' } }]
+          ),
+          ...extra,
+        ],
+      },
+      // The same advisory on the same package in a second lockfile is one finding.
+      {
+        source: { path: '/w/tools/pom.xml' },
+        packages: [
+          osvPackage('org.apache.tomcat:tomcat-core', tomcatVersion, [
+            group('GHSA-crit-0000-0001', '9.8'),
+          ]),
+        ],
+      },
+    ],
+  };
+}
+
+const alert = (number, ruleId, cwe, path, state = 'open') => ({
+  number,
+  state,
+  rule: { id: ruleId, security_severity_level: 'high', tags: ['security', `external/cwe/${cwe}`] },
+  most_recent_instance: { location: { path, start_line: 42 } },
+});
+// main.json holds every alert main has had (one page per array); #9 is fixed
+// there, but a branch cut before the fix still carries it.
+const MAIN_ALERTS = [
+  [alert(10, 'java/old-finding', 'cwe-352', 'secret/Place.java')],
+  [alert(9, 'java/fixed-finding', 'cwe-089', 'secret/Fixed.java', 'fixed')],
+];
+const PR_ALERTS = [
+  [alert(10, 'java/old-finding', 'cwe-352', 'secret/Place.java')],
+  [alert(9, 'java/fixed-finding', 'cwe-089', 'secret/Fixed.java')],
+  [alert(11, 'js/xss', 'cwe-079', 'apps/web/src/New.tsx')],
+];
+
 // ── helpers ─────────────────────────────────────────────────
 
 function workdir() {
@@ -96,8 +154,26 @@ function collect(dir, inputs) {
   return JSON.parse(readFileSync(out, 'utf8')).metrics;
 }
 
-function report(dir, headMetrics, baseMetrics) {
-  const head = file(dir, 'head.json', { commit: 'head123', metrics: headMetrics });
+function collectAll(dir, inputs) {
+  const out = join(dir, `metrics-${Math.random().toString(36).slice(2)}.json`);
+  const args = [COLLECT, '--out', out, '--commit', 'abc1234def', '--base-commit', 'main999888'];
+  for (const [name, path] of Object.entries(inputs)) args.push(`--${name}`, path);
+  execFileSync(process.execPath, args, { stdio: 'pipe' });
+  return JSON.parse(readFileSync(out, 'utf8'));
+}
+
+function gate(dir, head, base) {
+  const args = [GATE, '--head', head, '--base', base];
+  const run = spawnSync(process.execPath, args, { encoding: 'utf8' });
+  return { code: run.status, out: run.stdout };
+}
+
+function report(dir, headMetrics, baseMetrics, sameRunBase) {
+  const head = file(dir, 'head.json', {
+    commit: 'head123',
+    metrics: headMetrics,
+    ...(sameRunBase && { sameRunBase: { commit: 'same777666', metrics: sameRunBase } }),
+  });
   const out = join(dir, 'report.md');
   const args = [REPORT, '--head', head, '--out', out];
   if (baseMetrics) {
@@ -221,4 +297,157 @@ test('findings the pull request adds are named, and the ones it removes are coun
 test('a backtick in a finding cannot end its code span', () => {
   const md = report(workdir(), { 'deadCode.java': items('a`b') }, { 'deadCode.java': items() });
   assert.match(md, /- `` a`b ``/);
+});
+
+// ── security ────────────────────────────────────────────────
+
+test('one dependency finding per advisory and package, with no version in its key', () => {
+  const dir = workdir();
+  const m = collect(dir, { osv: file(dir, 'osv.json', osv('10.1.42')) });
+  assert.deepEqual(
+    m['security.depsHigh'].items.map((i) => i.text),
+    [
+      'GHSA-crit-0000-0001 (critical 9.8) org.apache.tomcat:tomcat-core@10.1.42',
+      'GHSA-nosc-0000-0003 (high) io.netty:netty-codec@4.1.0',
+    ]
+  );
+  assert.equal(
+    m['security.depsHigh'].items[0].key,
+    'GHSA-crit-0000-0001 Maven:org.apache.tomcat:tomcat-core'
+  );
+  assert.equal(m['security.depsOther'].value, 1);
+});
+
+test('main scanned in the same run is written as sameRunBase, with its commit', () => {
+  const dir = workdir();
+  const out = collectAll(dir, {
+    osv: file(dir, 'head.json', osv('10.1.44')),
+    'osv-base': file(dir, 'base.json', osv('10.1.42')),
+  });
+  assert.equal(out.sameRunBase.commit, 'main999888');
+  assert.equal(out.sameRunBase.metrics['security.depsHigh'].value, 2);
+  assert.equal(out.metrics['security.depsHigh'].value, 2);
+});
+
+test("a PR counts main's open alerts plus its own; only its own are described", () => {
+  const dir = workdir();
+  const out = collectAll(dir, {
+    'codeql-pr': file(dir, 'pr.json', PR_ALERTS),
+    'codeql-main': file(dir, 'main.json', MAIN_ALERTS),
+  });
+  // #9 is fixed on main: not counted, and not described either.
+  assert.deepEqual(
+    out.metrics['security.codeql'].items.map((i) => i.text),
+    [
+      '#10, in code this pull request changes',
+      '#11 js/xss (high, A05:2025 Injection) apps/web/src/New.tsx:42',
+    ]
+  );
+  assert.deepEqual(
+    out.sameRunBase.metrics['security.codeql'].items.map((i) => i.key),
+    ['codeql#10']
+  );
+  assert.doesNotMatch(JSON.stringify(out), /secret\/|old-finding|fixed-finding|cwe-/);
+});
+
+test('CodeQL sees only the changed code on a PR, so an alert it did not report is not fixed', () => {
+  const dir = workdir();
+  const md = report(
+    dir,
+    collectAll(dir, {
+      'codeql-pr': file(dir, 'pr.json', []),
+      'codeql-main': file(dir, 'main.json', MAIN_ALERTS),
+    }).metrics,
+    undefined,
+    { 'security.codeql': items('codeql#10') }
+  );
+  assert.match(md, /Open code scanning alerts \(CodeQL\) \| 1 \| 1 \| = \|/);
+  assert.doesNotMatch(md, /Resolved in this pull request/);
+});
+
+test('on main, the row is its open alerts, as numbers', () => {
+  const dir = workdir();
+  const m = collect(dir, { 'codeql-main': file(dir, 'main.json', MAIN_ALERTS) });
+  assert.deepEqual(
+    m['security.codeql'].items.map((i) => i.text),
+    ['#10']
+  );
+});
+
+test("a PR whose CodeQL run has not finished gets main's column and no count of its own", () => {
+  const dir = workdir();
+  const out = collectAll(dir, {
+    'codeql-pr': join(dir, 'not-written.json'),
+    'codeql-main': file(dir, 'main.json', MAIN_ALERTS),
+  });
+  assert.equal(out.metrics['security.codeql'], undefined);
+  assert.equal(out.sameRunBase.metrics['security.codeql'].value, 1);
+});
+
+test('CWE-918 is Broken Access Control in the 2025 list, where SSRF moved', () => {
+  const dir = workdir();
+  const ssrf = [[alert(12, 'java/ssrf', 'cwe-918', 'A.java')]];
+  const out = collectAll(dir, {
+    'codeql-pr': file(dir, 'pr.json', ssrf),
+    'codeql-main': file(dir, 'main.json', []),
+  });
+  assert.match(out.metrics['security.codeql'].items[0].text, /A01:2025 Broken Access Control/);
+});
+
+test('the same-run main wins over the stored baseline for the security rows', () => {
+  const advisory = items('GHSA-new-overnight pkg');
+  const md = report(
+    workdir(),
+    { 'security.depsHigh': advisory, 'deadCode.java': items('a') },
+    { 'security.depsHigh': items(), 'deadCode.java': items('a') },
+    { 'security.depsHigh': advisory }
+  );
+  assert.match(md, /Dependency advisories, high or critical \| 1 \| 1 \| = \|/);
+  assert.match(md, /No new findings in this pull request\./);
+  assert.match(md, /Security rows compare with `main` at `same777`/);
+});
+
+test('with only the same-run main there is a main column for the security rows', () => {
+  const md = report(
+    workdir(),
+    { 'security.depsHigh': items('x'), 'deadCode.java': items('a') },
+    undefined,
+    { 'security.depsHigh': items() }
+  );
+  assert.match(md, /\| \| Metric \| main \| this PR \| Δ \|/);
+  assert.match(md, /Dependency advisories, high or critical \| 0 \| 1 \| \+1 ⚠️ \|/);
+  assert.match(md, /Unused private members and locals, Java \| — \| 1 \|  \|/);
+  assert.match(md, /- `x`/);
+});
+
+test('the gate fails on a high advisory the pull request adds, and names it', () => {
+  const dir = workdir();
+  const added = osvPackage('com.new:lib', '1.0', [group('GHSA-adds-0000-0004', '8.1')]);
+  const run = gate(
+    dir,
+    file(dir, 'h.json', osv('10.1.42', [added])),
+    file(dir, 'b.json', osv('10.1.42'))
+  );
+  assert.equal(run.code, 1);
+  assert.match(run.out, /adds 1 high or critical/);
+  assert.match(run.out, /GHSA-adds-0000-0004 \(high 8\.1\) com\.new:lib@1\.0/);
+  assert.doesNotMatch(run.out, /tomcat/);
+});
+
+test('the gate passes a bump that leaves an advisory in place, and a new medium one', () => {
+  const dir = workdir();
+  const medium = osvPackage('com.new:lib', '1.0', [group('GHSA-medi-0000-0005', '5.0')]);
+  const run = gate(
+    dir,
+    file(dir, 'h.json', osv('10.1.44', [medium])),
+    file(dir, 'b.json', osv('10.1.42'))
+  );
+  assert.equal(run.code, 0, run.out);
+});
+
+test('the gate fails when a scan left no readable report', () => {
+  const dir = workdir();
+  const run = gate(dir, file(dir, 'h.json', osv('10.1.42')), join(dir, 'missing.json'));
+  assert.equal(run.code, 2);
+  assert.match(run.out, /no readable report for main/);
 });

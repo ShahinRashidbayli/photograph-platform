@@ -34,8 +34,9 @@ permissions:
 #   test-api─┤
 #   test-web─┘
 #
-#   test-api ─┬──► quality ──► quality-comment   (PRs and main; report only)
-#   test-web ─┘
+#   test-api ─┐
+#   test-web ─┼──► quality ──► quality-comment   (PRs and main; report only)
+#   osv      ─┘
 # ─────────────────────────────────────────────────────────────────────────────
 
 jobs:
@@ -245,11 +246,8 @@ jobs:
   # 600-package dev tree gets bypassed within a week, and a gate people bypass
   # is worse than no gate — it also teaches them to ignore the real ones.
   #
-  # Java has no equivalent step on purpose: OWASP Dependency-Check needs an NVD
-  # API key and several minutes of NVD downloads, which makes it flaky as a
-  # required check. It runs on its own schedule instead — see
-  # .github/workflows/security-audit.yml — with Dependabot covering advisories
-  # published between runs.
+  # Java is covered by the dependency scan (job 5c), which judges what a pull
+  # request adds rather than the whole tree.
   audit:
     name: Dependency audit
     runs-on: ubuntu-latest
@@ -295,8 +293,7 @@ jobs:
   # npm is covered through the lockfile. Maven only as far as the dependency
   # graph reads pom.xml statically, which is less than the resolved tree:
   # versions inherited from the Spring Boot parent and transitive dependencies
-  # are not all visible to it. The weekly Dependency-Check run still owns the
-  # Java tree.
+  # are not all visible to it. The dependency scan (job 5c) resolves that tree.
   dependency-review:
     name: Dependency review
     if: github.event_name == 'pull_request'
@@ -311,6 +308,83 @@ jobs:
         with:
           fail-on-severity: high
           fail-on-scopes: runtime, development, unknown
+
+  # ── 5c. DEPENDENCY SCAN — the resolved tree, Java included ─
+  # OSV-Scanner reads the npm lockfiles and resolves pom.xml the way Maven
+  # does, Spring Boot parent and transitive dependencies included: checked
+  # against `mvn dependency:list` when this was added, all 198 artifacts at the
+  # same versions. That is what OWASP Dependency-Check was for, without its NVD
+  # key and download, which made it too slow and flaky for a pull request; it
+  # ran weekly in security-audit.yml, which this replaced.
+  #
+  # On a pull request it scans the merge commit and the main it lands on, in
+  # this one job against one advisory database, and fails only on a high or
+  # critical advisory the pull request adds (tools/quality/osv-gate.mjs). The
+  # advisories already on main are counted and named in the code-quality
+  # report, and one published overnight lands on both sides, so this check is
+  # never red for something the pull request did not bring in. On main it
+  # scans once, for the report's baseline.
+  #
+  # Resolving pom.xml fetches parent POMs from the repositories the POM names,
+  # so a pull request's POM decides where this job connects. It holds a
+  # read-only token and no secrets, and runs nothing it downloads.
+  osv:
+    name: Dependency scan
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      OSV_VERSION: v2.7.1
+      # osv-scanner_linux_amd64 in the release's osv-scanner_SHA256SUMS.
+      OSV_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The merge commit and its first parent: the main it lands on.
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+
+      # A pinned release binary checked against its published checksum.
+      # Dependabot does not see this pin; bump OSV_VERSION and OSV_SHA256
+      # together.
+      - name: Install OSV-Scanner
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/osv-scanner" \
+            "https://github.com/google/osv-scanner/releases/download/$OSV_VERSION/osv-scanner_linux_amd64"
+          echo "$OSV_SHA256  $RUNNER_TEMP/osv-scanner" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+
+      # Exit 1 means advisories were found, the normal case for this tree. Any
+      # other non-zero code is a scan that failed, and fails the job.
+      - name: Scan this commit
+        run: |
+          mkdir -p "$RUNNER_TEMP/osv"
+          "$RUNNER_TEMP/osv-scanner" scan source -r . --format json \
+            --output-file "$RUNNER_TEMP/osv/head.json" || [ $? -eq 1 ]
+
+      - name: Scan main
+        if: github.event_name == 'pull_request'
+        run: |
+          git rev-parse HEAD^1 > "$RUNNER_TEMP/osv/base-commit"
+          git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
+          "$RUNNER_TEMP/osv-scanner" scan source -r "$RUNNER_TEMP/base" --format json \
+            --output-file "$RUNNER_TEMP/osv/base.json" || [ $? -eq 1 ]
+
+      # Before the gate, so the report gets the scans when the gate fails.
+      - name: Upload the scans
+        uses: actions/upload-artifact@v7
+        with:
+          name: osv-scans
+          path: ${{ runner.temp }}/osv/
+          retention-days: 14
+
+      - name: Fail on advisories this pull request adds
+        if: github.event_name == 'pull_request'
+        run: |
+          node tools/quality/osv-gate.mjs --head "$RUNNER_TEMP/osv/head.json" \
+            --base "$RUNNER_TEMP/osv/base.json" --summary "$GITHUB_STEP_SUMMARY"
 
   # ── 6. BUILD ───────────────────────────────────────────────
   build:
@@ -439,11 +513,18 @@ jobs:
           echo "migrate mode correctly refuses incomplete config"
 
   # ── 8. CODE QUALITY REPORT ─────────────────────────────────
-  # Duplication, dead code, static state, complexity and coverage as numbers,
-  # compared with main and posted on the pull request. Report only: nothing in
-  # it fails a build until we have watched the numbers long enough to choose
-  # which ones should.
+  # Security, duplication, dead code, static state, complexity and coverage as
+  # numbers, compared with main and posted on the pull request. Report only:
+  # nothing in it fails a build until we have watched the numbers long enough
+  # to choose which ones should. The one security gate is its own check, the
+  # dependency scan (job 5c); ADR 007 has the policy.
   #
+  #   security      CodeQL    open code scanning alerts (default setup, run by
+  #                           GitHub, not this workflow). Alerts already on
+  #                           main are counted, never described: the
+  #                           repository, its artifacts and the comment are
+  #                           public. Only an alert the PR adds is named.
+  #                 OSV       dependency advisories, from job 5c, named
   #   duplication   jscpd     Java and TypeScript, imports left out
   #   dead code     knip      TypeScript: unused files, exports, dependencies
   #                 PMD       Java: unused private members and locals
@@ -453,14 +534,16 @@ jobs:
   #
   # The baseline is the metrics.json the last green run on main uploaded. A
   # pull request runs on its merge commit with main, so "main" in the report
-  # is the code the pull request lands on.
+  # is the code the pull request lands on. The security rows compare with main
+  # as read in this same run instead: the stored baseline can be days old, and
+  # an advisory or alert from since then is not the pull request's.
   #
   # Tools and rules: tools/quality/ (pinned in its own lockfile, outside the
   # npm workspaces, so installing them never touches the app's lockfile) and
   # apps/api/pmd-ruleset.xml.
   quality:
     name: Code quality report
-    needs: [test-api, test-web]
+    needs: [test-api, test-web, osv]
     # Not on feature-branch pushes: the pull request run covers those, and a
     # second report per push would say the same thing twice. On main it
     # records the baseline. `!cancelled()` so a failed test job still gets a
@@ -472,6 +555,7 @@ jobs:
     permissions:
       contents: read
       actions: read # main's baseline is an artifact of another run
+      security-events: read # code scanning alerts, for the security rows
     steps:
       - uses: actions/checkout@v7
 
@@ -511,6 +595,51 @@ jobs:
           name: web-coverage
           path: ${{ runner.temp }}/quality/web
 
+      - name: Fetch the dependency scans
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: osv-scans
+          path: ${{ runner.temp }}/quality/osv
+
+      # CodeQL runs outside this workflow (default setup). On a pull request it
+      # analyses the head commit, under refs/pull/N/head, not the merge commit
+      # this run checked out, and it may still be at it: wait up to five
+      # minutes for every language main was analysed in. Alerts from an older
+      # push would be the wrong answer; past the wait the row shows "—" and the
+      # CodeQL check on the pull request has it.
+      #
+      # That analysis covers only the code the pull request changes, so
+      # collect.mjs counts main's open alerts plus the ones the pull request
+      # adds. main.json holds every alert main has had, fixed ones too: a
+      # branch cut before a fix still carries the alert, and it is main's, not
+      # something to describe.
+      - name: Code scanning alerts (CodeQL)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          dir="$RUNNER_TEMP/quality/codeql"
+          mkdir -p "$dir"
+          api="repos/$GITHUB_REPOSITORY/code-scanning"
+          alerts() { gh api --paginate --slurp "$api/alerts?per_page=100&$1"; }
+          alerts "ref=refs/heads/main" > "$dir/main.json"
+          [ -n "$PR" ] || exit 0
+          want=$(gh api "$api/analyses?ref=refs/heads/main&per_page=30" \
+            --jq '.[0].commit_sha as $sha | [.[] | select(.commit_sha == $sha) | .category] | unique | length')
+          for _ in $(seq 1 20); do
+            have=$(gh api "$api/analyses?ref=refs/pull/$PR/head&per_page=30" \
+              --jq "[.[] | select(.commit_sha == \"$HEAD_SHA\") | .category] | unique | length") || have=0
+            if [ "$have" -ge "$want" ]; then
+              alerts "ref=refs/pull/$PR/head&state=open" > "$dir/pr.json"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "CodeQL has not finished on $HEAD_SHA ($have of $want languages); its row is left out."
+
       # Production code only: tests repeat their arrange blocks on purpose, and
       # the en/de dictionaries mirror each other by design.
       #
@@ -536,11 +665,17 @@ jobs:
             --no-progress --reporter json > $RUNNER_TEMP/quality/knip.json || [ -s $RUNNER_TEMP/quality/knip.json ]
 
       - name: Collect the metrics
+        env:
+          PR: ${{ github.event.pull_request.number }}
         run: |
           node tools/quality/collect.mjs --out $RUNNER_TEMP/quality/metrics.json --commit "$GITHUB_SHA" \
             --jscpd $RUNNER_TEMP/quality/jscpd-report.json --knip $RUNNER_TEMP/quality/knip.json \
             --pmd $RUNNER_TEMP/quality/api/pmd.xml --jacoco $RUNNER_TEMP/quality/api/site/jacoco/jacoco.csv \
-            --jest $RUNNER_TEMP/quality/web/coverage-summary.json
+            --jest $RUNNER_TEMP/quality/web/coverage-summary.json \
+            --osv $RUNNER_TEMP/quality/osv/head.json --osv-base $RUNNER_TEMP/quality/osv/base.json \
+            --base-commit "$(cat $RUNNER_TEMP/quality/osv/base-commit 2>/dev/null || true)" \
+            --codeql-main $RUNNER_TEMP/quality/codeql/main.json \
+            ${PR:+--codeql-pr $RUNNER_TEMP/quality/codeql/pr.json}
 
       - name: Fetch main's baseline
         if: github.event_name == 'pull_request'

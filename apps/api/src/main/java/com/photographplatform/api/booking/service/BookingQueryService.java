@@ -4,6 +4,7 @@ import com.photographplatform.api.auth.domain.User;
 import com.photographplatform.api.auth.repository.UserRepository;
 import com.photographplatform.api.booking.domain.Booking;
 import com.photographplatform.api.booking.domain.BookingStatus;
+import com.photographplatform.api.booking.dto.BillableBookings;
 import com.photographplatform.api.booking.dto.BookingConflictResponse;
 import com.photographplatform.api.booking.dto.BookingCustomer;
 import com.photographplatform.api.booking.dto.BookingResponse;
@@ -148,8 +149,20 @@ public class BookingQueryService {
      */
     public long bookedCents(UUID tenantId, int year) {
         Year y = Year.of(year);
-        return bookingRepository.sumTotalAmountCents(
-            tenantId, BookingStatus.BILLABLE, y.atDay(1), y.atMonth(Month.DECEMBER).atEndOfMonth());
+        return billableBetween(tenantId, y.atDay(1), y.atMonth(Month.DECEMBER).atEndOfMonth()).bookedCents();
+    }
+
+    /**
+     * The tenant's Billable bookings with a shoot between {@code from} and
+     * {@code to}, both inclusive: how many, and what they are Booked at. The
+     * report's window and its "still to shoot" are both this, so they count
+     * by the same rule as the dashboard's {@link #bookedCents}.
+     */
+    public BillableBookings billableBetween(UUID tenantId, LocalDate from, LocalDate to) {
+        return new BillableBookings(
+            (int) bookingRepository.countByTenantIdAndStatusInAndEventDateBetween(
+                tenantId, BookingStatus.BILLABLE, from, to),
+            bookingRepository.sumTotalAmountCents(tenantId, BookingStatus.BILLABLE, from, to));
     }
 
     /**

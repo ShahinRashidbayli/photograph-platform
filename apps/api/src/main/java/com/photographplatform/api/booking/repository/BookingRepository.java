@@ -113,6 +113,10 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
         @Param("from") LocalDate from,
         @Param("to") LocalDate to);
 
+    /** How many bookings {@link #sumTotalAmountCents} adds up, with the same filter. */
+    long countByTenantIdAndStatusInAndEventDateBetween(
+        UUID tenantId, Collection<BookingStatus> statuses, LocalDate from, LocalDate to);
+
     /*
      * ── What a signed-in customer owns ──────────────────────────────────────
      *

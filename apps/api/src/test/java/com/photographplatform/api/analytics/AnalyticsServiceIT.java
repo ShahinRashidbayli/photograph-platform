@@ -2,9 +2,16 @@ package com.photographplatform.api.analytics;
 
 import com.photographplatform.api.IntegrationTestBase;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse;
+import com.photographplatform.api.analytics.dto.AnalyticsResponse.BookedCount;
+import com.photographplatform.api.analytics.dto.AnalyticsResponse.BookedShare;
+import com.photographplatform.api.analytics.dto.AnalyticsResponse.EnquirySourceFigures;
+import com.photographplatform.api.analytics.dto.AnalyticsResponse.Figures;
+import com.photographplatform.api.analytics.dto.AnalyticsResponse.Money;
+import com.photographplatform.api.analytics.dto.AnalyticsResponse.MonthFigures;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.PackageCount;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.PhotographerCount;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.RevenueSummary;
+import com.photographplatform.api.analytics.dto.AnalyticsResponse.Window;
 import com.photographplatform.api.analytics.dto.YearSummaryResponse;
 import com.photographplatform.api.analytics.service.AnalyticsService;
 import com.photographplatform.api.analytics.service.YearSummaryService;
@@ -13,6 +20,7 @@ import com.photographplatform.api.auth.repository.UserRepository;
 import com.photographplatform.api.booking.service.BookingQueryService;
 import com.photographplatform.api.common.config.TenantContext;
 import com.photographplatform.api.common.exception.PlanUpgradeRequiredException;
+import com.photographplatform.api.entitlement.service.EntitlementService;
 import com.photographplatform.api.invoice.service.InvoiceService;
 import com.photographplatform.api.invoice.service.SettlementPeriods;
 import com.photographplatform.api.tenant.domain.Plan;
@@ -26,6 +34,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -39,6 +48,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 /**
  * The studio's yearly report against a real Postgres.
@@ -53,11 +63,16 @@ class AnalyticsServiceIT extends IntegrationTestBase {
     private static final int YEAR = 2025;
     /** Spelled out rather than taken from the code under test: the spec says Berlin. */
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
+    /** A day inside {@link #YEAR}, for a report of the year so far. */
+    private static final LocalDate AUGUST_1 = LocalDate.of(YEAR, 8, 1);
+    /** A day after {@link #YEAR}, so its report is of the whole year. */
+    private static final LocalDate NEXT_SPRING = LocalDate.of(YEAR + 1, 3, 1);
 
     @Autowired private AnalyticsService analyticsService;
     @Autowired private InvoiceService invoiceService;
     @Autowired private BookingQueryService bookingQueryService;
     @Autowired private SettlementPeriods settlementPeriods;
+    @Autowired private EntitlementService entitlementService;
     @Autowired private TenantRepository tenantRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private EntityManager entityManager;
@@ -78,10 +93,10 @@ class AnalyticsServiceIT extends IntegrationTestBase {
 
         assertThat(report.bookings().topPackages())
             .extracting(PackageCount::count, PackageCount::revenueCents)
-            .containsExactly(org.assertj.core.groups.Tuple.tuple(1, 100_000L));
+            .containsExactly(tuple(1, 100_000L));
         assertThat(report.bookings().byPhotographer())
             .extracting(PhotographerCount::count, PhotographerCount::revenueCents)
-            .containsExactly(org.assertj.core.groups.Tuple.tuple(1, 100_000L));
+            .containsExactly(tuple(1, 100_000L));
     }
 
     /**
@@ -217,6 +232,265 @@ class AnalyticsServiceIT extends IntegrationTestBase {
         assertThat(collectedIn(revenue, 4)).isEqualTo(120_000L);
     }
 
+    // ── the merged report ─────────────────────────────────────────────────
+
+    /**
+     * A booking is counted once it is Billable (GLOSSARY.md). An enquiry has
+     * not been agreed, and a cancelled or declined shoot is counted on its own
+     * as Not happening rather than inflating the year.
+     */
+    @Test
+    void theBillableCountLeavesOutEnquiriesAndShootsThatAreNotHappening() {
+        Fixture fx = createStudio();
+        createBooking(fx, "CONFIRMED", 100_000);
+        createBooking(fx, "POSTPONED", 40_000);
+        createBooking(fx, "COMPLETED", 20_000);
+        createBooking(fx, "ENQUIRY", 50_000);
+        createBooking(fx, "CANCELLED", 30_000);
+        createBooking(fx, "DECLINED", 25_000);
+
+        Figures year = reportOn(fx, YEAR, NEXT_SPRING).current();
+
+        assertThat(year.billableBookings()).isEqualTo(3);
+        // 1000.00 + 400.00 + 200.00
+        assertThat(year.bookedCents()).isEqualTo(160_000L);
+        assertThat(year.notHappening()).isEqualTo(2);
+    }
+
+    /**
+     * The old Leads figure counted the public form only, by the UTC year. A
+     * signed-in Customer's portal request is an Enquiry too, and an Enquiry
+     * at 00:30 on 1 January in Berlin is that year's, although UTC still says
+     * 31 December.
+     */
+    @Test
+    void enquiriesIncludeTheCustomerPortalAndArriveOnTheBerlinDay() {
+        Fixture fx = createStudio();
+        createLead(fx, "FORM", berlin(YEAR, 1, 1, 0, 30));
+        createLead(fx, "INSTAGRAM_BIO", berlin(YEAR, 12, 31, 23, 30));
+        createLead(fx, "FORM", berlin(YEAR + 1, 1, 1, 0, 30));
+        createLead(fx, "MANUAL", berlin(YEAR - 1, 12, 31, 23, 30));
+        createPortalEnquiry(fx, berlin(YEAR, 5, 4, 10, 0));
+
+        AnalyticsResponse report = reportOn(fx, YEAR, NEXT_SPRING);
+
+        assertThat(report.current().enquiries()).isEqualTo(3);
+        assertThat(report.previous().enquiries()).isEqualTo(1);
+        assertThat(report.enquirySources())
+            .extracting(EnquirySourceFigures::source, EnquirySourceFigures::enquiries)
+            .containsExactly(tuple("FORM", 1), tuple("INSTAGRAM_BIO", 1), tuple("PORTAL", 1));
+        assertThat(report.months().get(0).enquiries()).isEqualTo(1);
+        assertThat(report.months().get(11).enquiries()).isEqualTo(1);
+    }
+
+    /**
+     * Won means it became a Billable booking (GLOSSARY.md). The old figure
+     * credited any booking at all, so a shoot the client cancelled still
+     * counted as a conversion. A portal request is won through its own link.
+     */
+    @Test
+    void anEnquiryIsWonOnlyByABillableBooking() {
+        Fixture fx = createStudio();
+        UUID confirmed = createLead(fx, "FORM", berlin(YEAR, 3, 1, 10, 0));
+        UUID cancelled = createLead(fx, "FORM", berlin(YEAR, 3, 2, 10, 0));
+        UUID unanswered = createLead(fx, "FORM", berlin(YEAR, 3, 3, 10, 0));
+        createLead(fx, "FORM", berlin(YEAR, 3, 4, 10, 0));
+        UUID portal = createPortalEnquiry(fx, berlin(YEAR, 3, 5, 10, 0));
+        createBooking(fx, "CONFIRMED", 100_000, Links.lead(confirmed));
+        createBooking(fx, "CANCELLED", 80_000, Links.lead(cancelled));
+        createBooking(fx, "ENQUIRY", 60_000, Links.lead(unanswered));
+        createBooking(fx, "COMPLETED", 90_000, Links.inquiry(portal));
+
+        AnalyticsResponse report = reportOn(fx, YEAR, NEXT_SPRING);
+
+        assertThat(report.current().enquiries()).isEqualTo(5);
+        assertThat(report.current().wonEnquiries()).isEqualTo(2);
+        assertThat(report.enquirySources())
+            .extracting(EnquirySourceFigures::source, EnquirySourceFigures::enquiries,
+                EnquirySourceFigures::wonEnquiries)
+            .containsExactly(tuple("FORM", 4, 1), tuple("PORTAL", 1, 1));
+    }
+
+    /**
+     * On 1 August this year is compared with last year up to 1 August, not
+     * with last year's whole twelve months. Everything just before midnight
+     * on the day is in; everything just after it is not, on either side.
+     */
+    @Test
+    void theCurrentYearRunsToTodayAndIsComparedWithLastYearUpToTheSameDay() {
+        Fixture fx = createStudio();
+        eitherSideOfMidnightAfter(fx, AUGUST_1, 100_000);
+        eitherSideOfMidnightAfter(fx, AUGUST_1.minusYears(1), 70_000);
+
+        AnalyticsResponse report = reportOn(fx, YEAR, AUGUST_1);
+
+        assertThat(report.window()).isEqualTo(new Window(
+            LocalDate.of(YEAR, 1, 1), AUGUST_1, LocalDate.of(YEAR - 1, 1, 1), AUGUST_1.minusYears(1)));
+        assertThat(report.current()).isEqualTo(new Figures(100_000L, 100_000L, 50_000L, 1, 0, 1, 0));
+        assertThat(report.previous()).isEqualTo(new Figures(70_000L, 70_000L, 35_000L, 1, 0, 1, 0));
+        // The months are the whole year: the shoot booked for 2 August is in August.
+        assertThat(report.months().get(7).billableBookings()).isEqualTo(2);
+    }
+
+    /** Last year had no 29 February, so it is read up to the 28th. */
+    @Test
+    void onALeapDayLastYearIsReadUpTo28February() {
+        Fixture fx = createStudio();
+        createBooking(fx, "CONFIRMED", 100_000, LocalDate.of(2027, 2, 28));
+        createBooking(fx, "CONFIRMED", 1_000, LocalDate.of(2027, 3, 1));
+
+        AnalyticsResponse report = reportOn(fx, 2028, LocalDate.of(2028, 2, 29));
+
+        assertThat(report.window().previousTo()).isEqualTo(LocalDate.of(2027, 2, 28));
+        assertThat(report.previous().bookedCents()).isEqualTo(100_000L);
+    }
+
+    /**
+     * Booked so far and the shoots still ahead are the year's Booked split at
+     * today, so the two tiles add up to the dashboard's figure. A shoot today
+     * is in the year so far.
+     */
+    @Test
+    void stillToShootIsTheRestOfTheYearsBooked() {
+        Fixture fx = createStudio();
+        createBooking(fx, "CONFIRMED", 100_000, LocalDate.of(YEAR, 3, 14));
+        createBooking(fx, "POSTPONED", 40_000, AUGUST_1);
+        createBooking(fx, "CONFIRMED", 70_000, AUGUST_1.plusDays(1));
+        createBooking(fx, "CONFIRMED", 20_000, LocalDate.of(YEAR, 12, 31));
+        createBooking(fx, "ENQUIRY", 50_000, LocalDate.of(YEAR, 9, 1));
+        createBooking(fx, "CONFIRMED", 60_000, LocalDate.of(YEAR + 1, 1, 1));
+
+        AnalyticsResponse thisYear = reportOn(fx, YEAR, AUGUST_1);
+
+        assertThat(thisYear.stillToShoot()).isEqualTo(new BookedCount(2, 90_000L));
+        assertThat(thisYear.current().bookedCents() + thisYear.stillToShoot().bookedCents())
+            .isEqualTo(summary(fx).bookedCents());
+        assertThat(reportOn(fx, YEAR - 1, AUGUST_1).stillToShoot()).isNull();
+    }
+
+    /**
+     * Where the year's Live invoices stand. Settlement decides Overdue against
+     * the application clock, and every due date here is long past by the time
+     * the suite runs.
+     */
+    @Test
+    void overdueIsWhatIsStillOutstandingOnInvoicesPastTheirDueDate() {
+        Fixture fx = createStudio();
+        issueInvoice(fx, 100_000, berlin(YEAR, 3, 2, 10, 0));
+        UUID partPaid = issueInvoice(fx, 80_000, berlin(YEAR, 4, 2, 10, 0));
+        pay(fx, partPaid, 30_000, berlin(YEAR, 4, 9, 10, 0));
+        UUID paid = issueInvoice(fx, 60_000, berlin(YEAR, 5, 2, 10, 0));
+        pay(fx, paid, 60_000, berlin(YEAR, 5, 9, 10, 0));
+        UUID reversed = issueInvoice(fx, 90_000, berlin(YEAR, 6, 2, 10, 0));
+        storno(fx, reversed, berlin(YEAR, 6, 3, 10, 0));
+
+        Money money = reportOn(fx, YEAR, NEXT_SPRING).money();
+
+        // 1000.00 unpaid + 500.00 left on the part-paid one
+        assertThat(money.overdueCents()).isEqualTo(150_000L);
+        assertThat(money.overdueInvoices()).isEqualTo(2);
+        assertThat(money.outstandingCents()).isEqualTo(150_000L);
+        assertThat(money.liveInvoices()).isEqualTo(3);
+        assertThat(money.averageInvoiceCents()).isEqualTo(80_000L);
+    }
+
+    /**
+     * Both splits cover the window, so a shoot booked for after today is not
+     * yet in them. A booking without a package or a photographer is a row
+     * with no name: the screen names it in the user's language.
+     */
+    @Test
+    void packagesAndPhotographersCoverTheWindowAndLeaveTheNamingToTheScreen() {
+        Fixture fx = createStudio();
+        UUID wedding = createPackage(fx, "Hochzeit");
+        createBooking(fx, "CONFIRMED", 200_000, LocalDate.of(YEAR, 5, 10), Links.pkg(wedding).assignedTo(fx.userId()));
+        createBooking(fx, "COMPLETED", 180_000, LocalDate.of(YEAR, 7, 12), Links.pkg(wedding).assignedTo(fx.userId()));
+        createBooking(fx, "CONFIRMED", 50_000, LocalDate.of(YEAR, 6, 1), Links.NONE);
+        createBooking(fx, "CONFIRMED", 220_000, LocalDate.of(YEAR, 9, 20), Links.pkg(wedding));
+
+        AnalyticsResponse report = reportOn(fx, YEAR, AUGUST_1);
+
+        assertThat(report.packages())
+            .extracting(BookedShare::name, BookedShare::billableBookings, BookedShare::bookedCents)
+            .containsExactly(tuple("Hochzeit", 2, 380_000L), tuple(null, 1, 50_000L));
+        assertThat(report.photographers())
+            .extracting(BookedShare::name, BookedShare::billableBookings, BookedShare::bookedCents)
+            .containsExactly(tuple("Anna", 2, 380_000L), tuple(null, 1, 50_000L));
+    }
+
+    /**
+     * Every shoot in a year that has not started is still ahead, so no year
+     * before it is the same kind of year: it shows what is booked and
+     * compares nothing. When it is the only year with anything in it, the
+     * screen opens on it.
+     */
+    @Test
+    void aYearThatHasNotStartedHasNothingToCompareWith() {
+        Fixture fx = createStudio();
+        createBooking(fx, "CONFIRMED", 120_000, LocalDate.of(YEAR + 1, 4, 18));
+
+        AnalyticsResponse next = reportOn(fx, YEAR + 1, AUGUST_1);
+
+        assertThat(next.window()).isEqualTo(
+            new Window(LocalDate.of(YEAR + 1, 1, 1), LocalDate.of(YEAR + 1, 12, 31), null, null));
+        assertThat(next.current().billableBookings()).isEqualTo(1);
+        assertThat(next.current().bookedCents()).isEqualTo(120_000L);
+        assertThat(next.previous()).isNull();
+        assertThat(next.previousMonths()).isNull();
+        assertThat(next.stillToShoot()).isNull();
+        assertThat(reportOn(fx, null, AUGUST_1).year()).isEqualTo(YEAR + 1);
+    }
+
+    /**
+     * A year whose only entry is an Enquiry still has a Win rate to show, so
+     * the picker offers it, by its Berlin year. A shoot booked for next year
+     * puts that year in the list without opening the screen on it.
+     */
+    @Test
+    void theYearListHasEnquiryOnlyYearsAndOpensOnAYearThatHasStarted() {
+        Fixture fx = createStudio();
+        createLead(fx, "FORM", berlin(YEAR - 1, 1, 1, 0, 30));
+        createBooking(fx, "CONFIRMED", 120_000, LocalDate.of(YEAR + 1, 4, 18));
+
+        AnalyticsResponse report = reportOn(fx, null, AUGUST_1);
+
+        assertThat(report.availableYears()).containsExactly(YEAR + 1, YEAR - 1);
+        assertThat(report.year()).isEqualTo(YEAR - 1);
+    }
+
+    /** The chart and the tiles are one set of numbers: a past year's months add up to its figures. */
+    @Test
+    void aPastYearsMonthsAddUpToItsFigures() {
+        Fixture fx = createStudio();
+        createBooking(fx, "CONFIRMED", 100_000, LocalDate.of(YEAR, 1, 1));
+        createBooking(fx, "COMPLETED", 40_000, LocalDate.of(YEAR, 6, 14));
+        createBooking(fx, "POSTPONED", 20_000, LocalDate.of(YEAR, 12, 31));
+        createBooking(fx, "CANCELLED", 30_000, LocalDate.of(YEAR, 6, 14));
+        UUID march = issueInvoice(fx, 150_000, berlin(YEAR, 3, 10, 14, 0));
+        pay(fx, march, 60_000, berlin(YEAR, 4, 1, 0, 30));
+        UUID reversed = issueInvoice(fx, 90_000, berlin(YEAR, 5, 5, 10, 0));
+        storno(fx, reversed, berlin(YEAR, 7, 20, 10, 0));
+        createLead(fx, "FORM", berlin(YEAR, 1, 1, 0, 30));
+        createPortalEnquiry(fx, berlin(YEAR, 12, 31, 23, 30));
+
+        AnalyticsResponse report = reportOn(fx, YEAR, NEXT_SPRING);
+        Figures year = report.current();
+        List<MonthFigures> months = report.months();
+
+        assertThat(months).hasSize(12);
+        assertThat(report.previousMonths()).hasSize(12);
+        assertThat(months.stream().mapToLong(MonthFigures::bookedCents).sum())
+            .isEqualTo(year.bookedCents()).isEqualTo(160_000L);
+        assertThat(months.stream().mapToLong(MonthFigures::invoicedCents).sum())
+            .isEqualTo(year.invoicedCents()).isEqualTo(150_000L);
+        assertThat(months.stream().mapToLong(MonthFigures::collectedCents).sum())
+            .isEqualTo(year.collectedCents()).isEqualTo(60_000L);
+        assertThat(months.stream().mapToInt(MonthFigures::billableBookings).sum())
+            .isEqualTo(year.billableBookings()).isEqualTo(3);
+        assertThat(months.stream().mapToInt(MonthFigures::enquiries).sum())
+            .isEqualTo(year.enquiries()).isEqualTo(2);
+    }
+
     // ── the dashboard's year summary ──────────────────────────────────────
 
     /**
@@ -331,22 +605,97 @@ class AnalyticsServiceIT extends IntegrationTestBase {
     }
 
     private void createBooking(Fixture fx, String status, int totalAmountCents, LocalDate eventDate) {
-        asTenant(fx.tenantId(), () -> new TransactionTemplate(txManager).execute(tx -> {
-            entityManager.createNativeQuery("""
-                INSERT INTO bookings (tenant_id, client_name, client_email, event_date, status, total_amount_cents)
-                VALUES (:tenantId, 'Maria Kellner', 'maria@example.test', :eventDate, :status, :total)
-                """)
-                .setParameter("tenantId", fx.tenantId())
-                .setParameter("eventDate", eventDate)
-                .setParameter("status", status)
-                .setParameter("total", totalAmountCents)
-                .executeUpdate();
-            return null;
-        }));
+        createBooking(fx, status, totalAmountCents, eventDate, Links.NONE);
+    }
+
+    private void createBooking(Fixture fx, String status, int totalAmountCents, Links links) {
+        createBooking(fx, status, totalAmountCents, LocalDate.of(YEAR, 6, 14), links);
+    }
+
+    private void createBooking(Fixture fx, String status, int totalAmountCents, LocalDate eventDate, Links links) {
+        asTenant(fx.tenantId(), () -> new TransactionTemplate(txManager).execute(tx -> jdbc.update("""
+            INSERT INTO bookings (tenant_id, client_name, client_email, event_date, status, total_amount_cents,
+                lead_id, inquiry_id, package_id, assigned_user_id)
+            VALUES (?, 'Maria Kellner', 'maria@example.test', ?, ?, ?, ?, ?, ?, ?)
+            """, fx.tenantId(), eventDate, status, totalAmountCents,
+            links.leadId(), links.inquiryId(), links.packageId(), links.assignedUserId())));
+    }
+
+    /** What a booking came from and is filed under; null where it has none. */
+    private record Links(UUID leadId, UUID inquiryId, UUID packageId, UUID assignedUserId) {
+        static final Links NONE = new Links(null, null, null, null);
+
+        static Links lead(UUID leadId) {
+            return new Links(leadId, null, null, null);
+        }
+
+        static Links inquiry(UUID inquiryId) {
+            return new Links(null, inquiryId, null, null);
+        }
+
+        static Links pkg(UUID packageId) {
+            return new Links(null, null, packageId, null);
+        }
+
+        Links assignedTo(UUID userId) {
+            return new Links(leadId, inquiryId, packageId, userId);
+        }
+    }
+
+    /** An Enquiry from the public form, a bio link or typed in by the studio, arriving at a chosen instant. */
+    private UUID createLead(Fixture fx, String source, ZonedDateTime createdAt) {
+        UUID id = UUID.randomUUID();
+        asTenant(fx.tenantId(), () -> new TransactionTemplate(txManager).execute(tx -> jdbc.update("""
+            INSERT INTO leads (id, tenant_id, name, email, source, created_at)
+            VALUES (?, ?, 'Maria Kellner', 'maria@example.test', ?, ?)
+            """, id, fx.tenantId(), source, createdAt.toOffsetDateTime())));
+        return id;
+    }
+
+    /** A signed-in Customer's request from the portal, arriving at a chosen instant. */
+    private UUID createPortalEnquiry(Fixture fx, ZonedDateTime createdAt) {
+        UUID id = UUID.randomUUID();
+        asTenant(fx.tenantId(), () -> new TransactionTemplate(txManager).execute(tx -> jdbc.update("""
+            INSERT INTO inquiry_requests (id, tenant_id, customer_id, event_type, budget_range, proposed_date,
+                created_at)
+            VALUES (?, ?, ?, 'WEDDING', '1000-2000', ?, ?)
+            """, id, fx.tenantId(), UUID.randomUUID(), createdAt.toLocalDate().plusDays(60),
+            createdAt.toOffsetDateTime())));
+        return id;
+    }
+
+    private UUID createPackage(Fixture fx, String name) {
+        UUID id = UUID.randomUUID();
+        asTenant(fx.tenantId(), () -> new TransactionTemplate(txManager).execute(tx -> jdbc.update(
+            "INSERT INTO packages (id, tenant_id, name, price_cents) VALUES (?, ?, ?, 150000)",
+            id, fx.tenantId(), name)));
+        return id;
+    }
+
+    /**
+     * A shoot, an invoice, a payment and an Enquiry late on {@code day}, and
+     * the same again just after its midnight in Berlin. Half of the first
+     * invoice is paid on the day; the after-midnight things are 10.00 each,
+     * so one leaking into a window shows in its total.
+     */
+    private void eitherSideOfMidnightAfter(Fixture fx, LocalDate day, int cents) {
+        LocalDate next = day.plusDays(1);
+        createBooking(fx, "CONFIRMED", cents, day);
+        createBooking(fx, "CONFIRMED", 1_000, next);
+        UUID onTheDay = issueInvoice(fx, cents, berlin(day, 23, 30));
+        issueInvoice(fx, 1_000, berlin(next, 0, 30));
+        pay(fx, onTheDay, cents / 2, berlin(day, 23, 45));
+        pay(fx, onTheDay, 1_000, berlin(next, 0, 15));
+        createLead(fx, "FORM", berlin(day, 23, 30));
+        createLead(fx, "FORM", berlin(next, 0, 30));
     }
 
     private static ZonedDateTime berlin(int year, int month, int day, int hour, int minute) {
         return ZonedDateTime.of(year, month, day, hour, minute, 0, 0, BERLIN);
+    }
+
+    private static ZonedDateTime berlin(LocalDate day, int hour, int minute) {
+        return day.atTime(hour, minute).atZone(BERLIN);
     }
 
     private static long invoicedIn(RevenueSummary revenue, int month) {
@@ -370,6 +719,23 @@ class AnalyticsServiceIT extends IntegrationTestBase {
         return asUser(fx, () -> new TransactionTemplate(txManager).execute(tx -> {
             jdbc.execute("SET LOCAL TIME ZONE 'UTC'");
             return analyticsService.forYear(year);
+        }));
+    }
+
+    /**
+     * The report as it stands late on {@code today} in Berlin, read over a UTC
+     * database session for the same reason as {@link #report(Fixture, int)}.
+     * Late, so that whatever happens on the day itself has happened.
+     *
+     * @param year null for the year the screen opens on
+     */
+    private AnalyticsResponse reportOn(Fixture fx, Integer year, LocalDate today) {
+        Clock clock = Clock.fixed(today.atTime(23, 59).atZone(BERLIN).toInstant(), BERLIN);
+        AnalyticsService service = new AnalyticsService(
+            jdbc, settlementPeriods, bookingQueryService, entitlementService, clock);
+        return asUser(fx, () -> new TransactionTemplate(txManager).execute(tx -> {
+            jdbc.execute("SET LOCAL TIME ZONE 'UTC'");
+            return service.forYear(year);
         }));
     }
 

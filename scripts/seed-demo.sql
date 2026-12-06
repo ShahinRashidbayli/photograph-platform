@@ -41,6 +41,8 @@
 \endif
 
 DO $$
+DECLARE
+    real_looking bigint;
 BEGIN
     -- Guard 1: the local compose database is called `centralidp`. A staging or
     -- production URL will not be.
@@ -57,15 +59,13 @@ BEGIN
     -- studio as owner-…@e2e.test on every run, and a dev database that had
     -- seen a few dozen runs refused to seed at all. No real customer can own
     -- one of those addresses, so they say nothing about where we are.
-    IF (SELECT count(*) FROM tenants
-        WHERE owner_email !~* '\.(test|example|invalid|localhost)$'
-          AND owner_email !~* '@example\.(com|net|org)$') > 20 THEN
+    SELECT count(*) INTO real_looking FROM tenants
+    WHERE owner_email !~* '\.(test|example|invalid|localhost)$'
+      AND owner_email !~* '@example\.(com|net|org)$';
+    IF real_looking > 20 THEN
         RAISE EXCEPTION
             'Refusing to seed: % tenants with real-looking owners present. That '
-            'does not look like a development database.',
-            (SELECT count(*) FROM tenants
-             WHERE owner_email !~* '\.(test|example|invalid|localhost)$'
-               AND owner_email !~* '@example\.(com|net|org)$');
+            'does not look like a development database.', real_looking;
     END IF;
 END $$;
 
@@ -105,6 +105,19 @@ BEGIN
         RAISE EXCEPTION
             'No tenant with that subdomain. Register in the app first, then '
             're-run with:  make seed SUBDOMAIN=<your-subdomain>';
+    END IF;
+    -- The seed's rows have fixed ids, so it holds one tenant at a time. Seeding
+    -- a second one would stop at the first primary key with a bare constraint
+    -- error; say which tenant has them instead of deleting another tenant's rows.
+    IF EXISTS (SELECT 1 FROM packages p, seed_target s
+               WHERE p.id = '11111111-0000-4000-a000-000000000001' AND p.tenant_id <> s.tenant_id) THEN
+        RAISE EXCEPTION
+            'Refusing to seed: the demo data already belongs to tenant "%". The seed '
+            'fills one tenant at a time; re-run with  make seed SUBDOMAIN=%',
+            (SELECT t.subdomain FROM packages p JOIN tenants t ON t.id = p.tenant_id
+             WHERE p.id = '11111111-0000-4000-a000-000000000001'),
+            (SELECT t.subdomain FROM packages p JOIN tenants t ON t.id = p.tenant_id
+             WHERE p.id = '11111111-0000-4000-a000-000000000001');
     END IF;
 END $$;
 

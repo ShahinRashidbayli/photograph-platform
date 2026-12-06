@@ -90,3 +90,19 @@ Reference implementations to copy:
 - Code, comments, commits: English. UI: German + English.
 - Comments explain *why* (constraints, past bugs), not what. Match the existing density.
 - Branch off `main` (`feat/…`, `fix/…`); never commit to `main` directly.
+
+## Security findings (public repo)
+
+Issues, PRs, review comments, commits, `docs/BUGS.md`, CI logs and artifacts are all
+public. Where a security finding may be written depends on where the flaw lives:
+
+- **Already on `main`** (an open CodeQL alert, a flaw you notice while working): it goes
+  into a draft repository security advisory, or to the maintainer. In public it is a
+  count at most, and its fix PR is described as plain hardening.
+- **Introduced by the change you are making** (not on `main`): fix it in that change;
+  a comment may name it in general terms.
+- **Dependency advisories** (GHSA/CVE ids): already public, name them.
+- **A leaked secret**: the maintainer rotates it, never you. In public say only that one
+  exists, never its value or where it is.
+
+Gate policy and the code-quality report: `docs/adr/007-code-quality-gates-and-review.md`.

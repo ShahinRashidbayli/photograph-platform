@@ -13,14 +13,16 @@
 # and macOS's `sips` (Java's ImageIO cannot read WebP).
 #
 # DEVELOPMENT ONLY: it talks to the compose Postgres and to MinIO on
-# localhost:9000 with the compose file's dev credentials.
+# localhost:9000. No credentials are written here: psql connects over the
+# container's local socket, and the MinIO keys are read from the running
+# container, so infra/docker-compose.yml stays their one source.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SUBDOMAIN="${1:-shahinrashidbayli}"
 STOCK="$ROOT/apps/web/public/landing/stock"
+COMPOSE_FILE="$ROOT/infra/docker-compose.yml"
 export S3_URL="http://localhost:9000/fotolio-media-dev"
-export S3_CREDS="fotolio_dev:fotolio_dev_secret"   # infra/docker-compose.yml
 
 for tool in docker java curl sips; do
     if ! command -v "$tool" >/dev/null; then
@@ -29,12 +31,16 @@ for tool in docker java curl sips; do
     fi
 done
 
+S3_CREDS="$(docker compose -f "$COMPOSE_FILE" exec -T minio \
+    sh -c 'printf "%s:%s" "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"')"
+export S3_CREDS
+
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 export WORK
 
 db() {
-    docker compose -f "$ROOT/infra/docker-compose.yml" exec -T -e PGPASSWORD=postgres postgres \
+    docker compose -f "$COMPOSE_FILE" exec -T postgres \
         psql -U postgres -d centralidp -v ON_ERROR_STOP=1 -X -q -At -F $'\t' -v subdomain="$SUBDOMAIN"
 }
 

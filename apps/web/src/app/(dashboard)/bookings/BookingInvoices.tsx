@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { getColors, type Theme } from '@/lib/design-tokens';
-import { eurosToCents, extractApiError } from '@/lib/helpers';
+import { asyncError, asyncErrorText, type AsyncError } from '@/lib/async-error';
+import { centsToEuros, eurosToCents, extractApiError } from '@/lib/helpers';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Alert, Button, Field, Input, Modal, ModalHeader } from '@/components/ui';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
@@ -101,7 +102,7 @@ function InvoiceRow({
   const [confirmStorno, setConfirmStorno] = useState(false);
   const [confirmPayment, setConfirmPayment] = useState(false);
   const closePayment = useCallback(() => setConfirmPayment(false), []);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AsyncError | null>(null);
 
   // Live, Collectable, Overdue and the Due date are the server's Settlement,
   // carried on the invoice itself (ADR-004); fetching them per row cost one
@@ -200,7 +201,7 @@ function InvoiceRow({
 
       {error && (
         <Alert tone="danger" style={{ margin: '0 16px 12px' }}>
-          {error}
+          {asyncErrorText(error, t)}
         </Alert>
       )}
 
@@ -225,7 +226,7 @@ function InvoiceRow({
           storno.mutate(invoice.id, {
             onSuccess: () => setConfirmStorno(false),
             onError: (err) => {
-              setError(extractApiError(err, t('invoices.manage.stornoError')));
+              setError(asyncError(err, 'invoices.manage.stornoError'));
               setConfirmStorno(false);
             },
           });
@@ -239,7 +240,8 @@ function InvoiceRow({
  * "This money is in my account" for one invoice. Shared by the invoice row and
  * the detail's lead action, so both ask the same question with the same
  * warning. Closes on failure too and hands the error to the caller, which
- * shows it outside the dialog.
+ * shows it outside the dialog: as an {@link AsyncError}, worded when it is
+ * shown, so a language switch rewords it.
  *
  * <p>The amount starts at what is Outstanding and is recorded as it arrived:
  * less leaves the rest Outstanding, more settles the invoice and the rest
@@ -255,7 +257,7 @@ export function RecordPaymentDialog({
   booking: Booking;
   open: boolean;
   onClose: () => void;
-  onError: (_message: string | null) => void;
+  onError: (_error: AsyncError | null) => void;
 }) {
   // Mounted per opening, so the amount starts from the Outstanding amount
   // every time rather than from whatever was typed last.
@@ -271,12 +273,12 @@ function RecordPaymentForm({
   invoice: Invoice;
   booking: Booking;
   onClose: () => void;
-  onError: (_message: string | null) => void;
+  onError: (_error: AsyncError | null) => void;
 }) {
   const { t, format } = useTranslation();
   const recordPayment = useRecordManualPayment(booking.id);
   const outstanding = invoice.outstandingCents;
-  const [amount, setAmount] = useState((outstanding / 100).toFixed(2));
+  const [amount, setAmount] = useState(centsToEuros(outstanding));
   const [invalid, setInvalid] = useState(false);
   const cents = eurosToCents(amount);
   const busy = recordPayment.isPending;
@@ -305,7 +307,7 @@ function RecordPaymentForm({
       {
         onSuccess: onClose,
         onError: (err) => {
-          onError(extractApiError(err, t('invoices.manage.recordError')));
+          onError(asyncError(err, 'invoices.manage.recordError'));
           onClose();
         },
       }
@@ -430,9 +432,9 @@ export function CreateInvoiceModal({
         i === 0
           ? {
               ...line,
-              unitPriceEuros: (
-                netFromGross(booking.totalAmountCents ?? 0, line.taxCategory, profile.taxMode) / 100
-              ).toFixed(2),
+              unitPriceEuros: centsToEuros(
+                netFromGross(booking.totalAmountCents ?? 0, line.taxCategory, profile.taxMode)
+              ),
             }
           : line
       )
@@ -606,7 +608,7 @@ export function CreateInvoiceModal({
                   );
                   updateLine(i, {
                     taxCategory: next,
-                    unitPriceEuros: (netFromGross(grossNow, next, taxMode) / 100).toFixed(2),
+                    unitPriceEuros: centsToEuros(netFromGross(grossNow, next, taxMode)),
                   });
                 }}
               >

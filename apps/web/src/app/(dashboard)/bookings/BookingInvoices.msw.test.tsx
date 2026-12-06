@@ -1,7 +1,8 @@
 import React from 'react';
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { renderWithProviders, setupUser } from '@/test-utils/render';
 import { http, HttpResponse, server } from '@/test-utils/msw';
+import { useLangStore } from '@/store/langStore';
 import type { Booking, Invoice } from '@/types/api';
 import { BookingInvoices } from './BookingInvoices';
 
@@ -209,6 +210,28 @@ describe('BookingInvoices', () => {
 
       expect(screen.getByRole('alert')).toHaveTextContent('Enter an amount above zero.');
       expect(sent).toEqual([]);
+    });
+
+    /**
+     * A failure is held as which failure it was and worded when it is shown.
+     * It was stored as a finished English sentence, so switching the UI to
+     * German left it in English.
+     */
+    it('words a failed transfer in the language now on screen', async () => {
+      const { user } = await openDialog();
+      server.use(
+        http.post(
+          '/api/invoices/:id/payments/manual',
+          () => new HttpResponse(null, { status: 500 })
+        )
+      );
+      await user.click(screen.getByRole('button', { name: 'Mark as received' }));
+      expect(await screen.findByText('Could not record the payment.')).toBeInTheDocument();
+
+      act(() => useLangStore.setState({ lang: 'de' }));
+      expect(
+        await screen.findByText('Die Zahlung konnte nicht erfasst werden.')
+      ).toBeInTheDocument();
     });
   });
 });

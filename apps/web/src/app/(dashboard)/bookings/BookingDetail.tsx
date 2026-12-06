@@ -2,6 +2,7 @@
 
 import React, { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { asyncErrorText, type AsyncError } from '@/lib/async-error';
 import { getInitials } from '@/lib/avatar';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
 import {
@@ -126,7 +127,7 @@ export function BookingDetail({
   const [showCreateInvoice, setShowCreateInvoice] = useState(false);
   const [recordOpen, setRecordOpen] = useState(false);
   const closeRecord = useCallback(() => setRecordOpen(false), []);
-  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [paymentError, setPaymentError] = useState<AsyncError | null>(null);
 
   const days = daysFromToday(booking.eventDate, ctx.today);
   const shootDone = booking.status === 'COMPLETED' || (booking.status !== 'ENQUIRY' && days < 0);
@@ -364,7 +365,7 @@ export function BookingDetail({
 
         {paymentError && (
           <Alert tone="danger" style={{ marginBottom: 16 }}>
-            {paymentError}
+            {asyncErrorText(paymentError, t)}
           </Alert>
         )}
 

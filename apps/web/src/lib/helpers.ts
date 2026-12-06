@@ -40,6 +40,15 @@ export function eurosToCents(value: string): number {
 }
 
 /**
+ * Cents as the euro string an amount field holds, "450.00": the way back from
+ * {@link eurosToCents}. A dot and two places whatever the UI language, because
+ * that is what `<input type="number">` takes.
+ */
+export function centsToEuros(cents: number): string {
+  return (cents / 100).toFixed(2);
+}
+
+/**
  * Today as `YYYY-MM-DD` in the **local** timezone — the format `<input
  * type="date">` speaks, so it can be compared to a field value directly.
  *

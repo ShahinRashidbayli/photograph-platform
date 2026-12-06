@@ -1,16 +1,23 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
+import multiMonthPlugin from '@fullcalendar/multimonth';
 import interactionPlugin from '@fullcalendar/interaction';
-import type { EventInput, EventClickArg } from '@fullcalendar/core';
+import type {
+  DatesSetArg,
+  DayCellContentArg,
+  DayCellMountArg,
+  EventInput,
+  EventClickArg,
+} from '@fullcalendar/core';
 import type { DateClickArg } from '@fullcalendar/interaction';
 import deLocale from '@fullcalendar/core/locales/de';
 
 import { Booking } from '@/types/api';
-import { todayIso } from '@/lib/helpers';
+import { localIsoDate, todayIso } from '@/lib/helpers';
 import { useTranslation } from '@/lib/i18n';
 import { fontSize, radius, space } from '@/lib/design-tokens';
 import {
@@ -22,8 +29,19 @@ import {
   type BookingStatusKey,
 } from '@/lib/booking-status';
 import { getBookingsColors } from './bookings.styles';
+import {
+  YEAR_MAX_MARKS,
+  bookingsByDay,
+  dayClickAction,
+  normaliseTime,
+  yearDayLine,
+} from './bookings.calendar';
 
 type Colors = ReturnType<typeof getBookingsColors>;
+
+const YEAR_VIEW = 'multiMonthYear';
+const NO_BOOKINGS: Booking[] = [];
+const NO_EVENTS: EventInput[] = [];
 
 /**
  * Status → calendar palette, resolved through the same tone system the badges
@@ -50,27 +68,6 @@ function paletteFor(status: string, c: Colors) {
   }
   const visual = toneToVisual(getBookingStatusMeta(status).tone, c);
   return { bg: visual.bg, border: visual.dot, text: visual.color };
-}
-
-/**
- * Normalise the API's `LocalTime` ("15:00" / "15:00:00") into the `HH:mm:ss`
- * an ISO datetime needs.
- *
- * <p>Returns null for anything else, and the caller then renders the booking as
- * an all-day block. This matters because FullCalendar drops events whose start
- * it cannot parse *without warning*: one malformed time meant a booking that
- * exists, is counted in the stats and shows in the list simply was not on the
- * calendar. A shoot silently missing from a calendar is the worst failure this
- * screen can have, so an unreadable time degrades to "this day" instead.
- */
-function normaliseTime(value: string | undefined): string | null {
-  if (!value) return null;
-  const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(value.trim());
-  if (!match) return null;
-  const [, h, m, s] = match;
-  const hours = Number(h);
-  if (hours > 23 || Number(m) > 59) return null;
-  return `${String(hours).padStart(2, '0')}:${m}:${s ?? '00'}`;
 }
 
 /**
@@ -155,13 +152,72 @@ export function BookingsCalendarView({
     );
   }, []);
 
-  const events = useMemo(
-    () =>
-      bookings
-        .filter((b) => !hiddenStatuses.includes(b.status as BookingStatusKey))
-        .map((b) => bookingToEvent(b, colors)),
-    [bookings, colors, hiddenStatuses]
+  const visibleBookings = useMemo(
+    () => bookings.filter((b) => !hiddenStatuses.includes(b.status as BookingStatusKey)),
+    [bookings, hiddenStatuses]
   );
+  const events = useMemo(
+    () => visibleBookings.map((b) => bookingToEvent(b, colors)),
+    [visibleBookings, colors]
+  );
+  const byDay = useMemo(() => bookingsByDay(visibleBookings), [visibleBookings]);
+
+  const calendarRef = useRef<FullCalendar>(null);
+  // Which view is on screen, for the parts outside FullCalendar that differ
+  // per view (the legend's payment key).
+  const [viewType, setViewType] = useState('dayGridMonth');
+
+  // The year is an availability overview: whether a day is taken, not what is
+  // on it. With twelve months sharing the width a day cell is ~35px, where an
+  // event block could only ever read "+2", so the cell draws its own marks and
+  // gets no events. (Not `eventDisplay: 'none'` in `views`: FullCalendar reads
+  // that option calendar-wide, so per view it is silently ignored.)
+  const calendarEvents = viewType === YEAR_VIEW ? NO_EVENTS : events;
+  const descriptionIdPrefix = useId();
+  const views = useMemo(
+    () => ({
+      [YEAR_VIEW]: {
+        dayCellContent: (arg: DayCellContentArg) => (
+          <YearDay
+            dayNumberText={arg.dayNumberText}
+            bookings={byDay.get(localIsoDate(arg.date)) ?? NO_BOOKINGS}
+            descriptionId={`${descriptionIdPrefix}-${localIsoDate(arg.date)}`}
+            statusLabel={(status) => t(getBookingStatusMeta(status).labelKey)}
+            colors={colors}
+          />
+        ),
+        // The cell is named after the day number link, which FullCalendar
+        // gives an aria-label of the bare date; an aria-label beats the link's
+        // content, so a list rendered inside it is never read. The bookings
+        // therefore become the cell's description. Set once per cell: the id
+        // depends only on the date, while the list behind it re-renders.
+        dayCellDidMount: (arg: DayCellMountArg) => {
+          if (!arg.isDisabled) {
+            arg.el.setAttribute(
+              'aria-describedby',
+              `${descriptionIdPrefix}-${localIsoDate(arg.date)}`
+            );
+          }
+        },
+        dayCellClassNames: (arg: DayCellContentArg) =>
+          byDay.has(localIsoDate(arg.date)) ? ['day-has-bookings'] : [],
+        // Months sharing a row line up only if each is six weeks tall; the
+        // global fixedWeekCount={false} is for the single month grid.
+        fixedWeekCount: true,
+        multiMonthMaxColumns: 4,
+        multiMonthMinWidth: 240,
+      },
+    }),
+    [byDay, colors, descriptionIdPrefix, t]
+  );
+
+  // A month title in the year view opens that month. FullCalendar renders the
+  // title as plain text with no navLink hook, so the click is picked up here.
+  const openMonthFromTitle = useCallback((event: React.MouseEvent) => {
+    const title = (event.target as HTMLElement).closest('.fc-multimonth-title');
+    const month = title?.closest<HTMLElement>('.fc-multimonth-month')?.dataset.date;
+    if (month) calendarRef.current?.getApi().changeView('dayGridMonth', month);
+  }, []);
 
   // Clicking an event opens an anchored summary instead of driving a side rail
   // — that rail cost ~30% of the width permanently, for a panel that was only
@@ -210,6 +266,7 @@ export function BookingsCalendarView({
   return (
     <section
       aria-label={t('calendar.aria')}
+      onClick={openMonthFromTitle}
       style={{
         ...themeVars,
         background: colors.surface,
@@ -322,10 +379,14 @@ export function BookingsCalendarView({
 
         /* Empty days are clickable (they open the create form pre-filled), but
            nothing said so. A faint + on hover is the affordance — and it is
-           deliberately absent on past days, which cannot take a new booking. */
+           deliberately absent on past days, which cannot take a new booking.
+           A year-view day with bookings opens that day instead, so no + there,
+           nor on the blank cells padding each month of the year view, which
+           FullCalendar marks disabled rather than past or other. */
         .fc .fc-daygrid-day-frame { position: relative; }
         .fc .fc-day-past { cursor: default; }
-        .fc .fc-daygrid-day:not(.fc-day-other):not(.fc-day-past):hover .fc-daygrid-day-frame::after {
+        .fc .day-has-bookings { cursor: pointer; }
+        .fc .fc-daygrid-day:not(.fc-day-other):not(.fc-day-past):not(.fc-day-disabled):not(.day-has-bookings):hover .fc-daygrid-day-frame::after {
           content: '+';
           position: absolute;
           top: 2px;
@@ -371,10 +432,73 @@ export function BookingsCalendarView({
         }
         .fc-timegrid-now-indicator-line { border-color: ${colors.primary}; }
         .fc-timegrid-now-indicator-arrow { border-color: ${colors.primary}; }
+
+        /* Year view. The month title opens that month, so it reads as a link. */
+        .fc .fc-multimonth-title {
+          font-size: ${fontSize.base};
+          font-weight: 600;
+          color: ${colors.text};
+          text-align: start;
+          padding: ${space.md} 0 ${space.sm};
+          cursor: pointer;
+        }
+        .fc .fc-multimonth-title:hover { text-decoration: underline; }
+        .fc .fc-multimonth .fc-col-header-cell-cushion { padding: 2px 4px !important; }
+        /* The day's own content fills the cell, so its tooltip answers wherever
+           the pointer lands, not only over the number. Out of the flow it no
+           longer gives the row a height, so the frame does: without it each
+           month's first week rendered at half height. */
+        .fc .fc-multimonth .fc-daygrid-day-frame { min-height: 34px; }
+        .fc .fc-multimonth .fc-daygrid-day-top {
+          position: absolute;
+          inset: 0;
+          padding: 0;
+        }
+        .fc .fc-multimonth .fc-daygrid-day-number {
+          flex: 1;
+          display: flex;
+          padding: 0 !important;
+          font-size: ${fontSize.sm};
+        }
+        /* The today pill belongs on the number alone; the link around it also
+           holds the marks. */
+        .fc .fc-multimonth .fc-day-today .fc-daygrid-day-number {
+          background: none;
+          color: inherit;
+          font-weight: 600;
+          min-width: 0;
+          margin: 0;
+          padding: 0 !important;
+        }
+        .year-day {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 3px;
+          width: 100%;
+          padding: 3px 4px;
+        }
+        .year-day-number { line-height: 1.25; }
+        .fc-day-today .year-day-number {
+          color: ${colors.onPrimary};
+          background: ${colors.primarySolid};
+          border-radius: ${radius.pill};
+          padding: 0 5px;
+        }
+        .year-day-marks {
+          display: flex;
+          align-items: center;
+          gap: 2px;
+          font-size: ${fontSize.xs};
+          font-weight: 600;
+          line-height: 1;
+          color: ${colors.textMuted};
+        }
       `}</style>
 
       <FullCalendar
-        plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+        ref={calendarRef}
+        plugins={[dayGridPlugin, timeGridPlugin, multiMonthPlugin, interactionPlugin]}
         initialView="dayGridMonth"
         headerToolbar={{
           left: 'prev,next today',
@@ -383,19 +507,21 @@ export function BookingsCalendarView({
           // already provides a sortable, filterable list of bookings with
           // full actions. Offering both was redundant and pushed users into
           // FullCalendar's list view, which doesn't match the rest of the UI.
-          right: 'dayGridMonth,timeGridWeek,timeGridDay',
+          right: `${YEAR_VIEW},dayGridMonth,timeGridWeek,timeGridDay`,
         }}
+        views={views}
         // FullCalendar renders its own chrome (weekday headers, the month
         // title); handing it the matching locale translates those, while
         // buttonText keeps our own wording for the toolbar buttons.
         locale={lang === 'de' ? deLocale : undefined}
         buttonText={{
           today: t('calendar.today'),
+          year: t('calendar.year'),
           month: t('calendar.month'),
           week: t('calendar.week'),
           day: t('calendar.day'),
         }}
-        events={events}
+        events={calendarEvents}
         // 24-hour times. FullCalendar's en default renders 15:00 as "3p",
         // which is wrong for a German-market product (and unreadable next to
         // a truncated client name); both locales get "15:00".
@@ -424,23 +550,25 @@ export function BookingsCalendarView({
             setPopover({ booking, rect: arg.el.getBoundingClientRect() });
           }
         }}
-        dateClick={
-          onDateClick
-            ? // Week/Day views append a time to dateStr; the create form's date
-              // input wants a bare YYYY-MM-DD, so keep just the date part.
-              (arg: DateClickArg) => {
-                closePopover();
-                const date = arg.dateStr.slice(0, 10);
-                // A booking is scheduled work, so it cannot start in the past.
-                // Clicking a past day simply does nothing rather than opening a
-                // form the backend would reject on submit.
-                if (date < todayIso()) return;
-                onDateClick(date);
-              }
-            : undefined
-        }
-        // Paging or switching views leaves the anchor behind.
-        datesSet={closePopover}
+        dateClick={(arg: DateClickArg) => {
+          closePopover();
+          // Week/Day views append a time to dateStr; the create form's date
+          // input wants a bare YYYY-MM-DD, so keep just the date part.
+          const date = arg.dateStr.slice(0, 10);
+          const action = dayClickAction({
+            date,
+            today: todayIso(),
+            opensDay: arg.view.type === YEAR_VIEW && byDay.has(date),
+            canCreate: Boolean(onDateClick),
+          });
+          if (action === 'openDay') arg.view.calendar.changeView('timeGridDay', date);
+          else if (action === 'create') onDateClick?.(date);
+        }}
+        datesSet={(arg: DatesSetArg) => {
+          // Paging or switching views leaves the anchor behind.
+          closePopover();
+          setViewType(arg.view.type);
+        }}
         height="auto"
         // Per-event color is set on the EventInput; FullCalendar's defaults
         // would otherwise paint the unified blue for everything.
@@ -527,32 +655,35 @@ export function BookingsCalendarView({
           );
         })}
         {/* Payment is a separate dimension, so it is explained separately —
-            not as another colour competing with the lifecycle ones. */}
-        <span
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: space.xs,
-            marginLeft: space.xs,
-            paddingLeft: space.md,
-            borderLeft: `1px solid ${colors.divider}`,
-            fontSize: fontSize.sm,
-            color: colors.textMuted,
-            fontWeight: 600,
-          }}
-        >
-          <span aria-hidden style={{ color: colors.success, fontWeight: 600 }}>
-            €
-          </span>
-          {t('paymentState.PAID')}
+            not as another colour competing with the lifecycle ones. The year
+            view's marks carry no € at all, so there is nothing to explain. */}
+        {viewType !== YEAR_VIEW && (
           <span
-            aria-hidden
-            style={{ color: colors.warning, fontWeight: 600, marginLeft: space.sm }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: space.xs,
+              marginLeft: space.xs,
+              paddingLeft: space.md,
+              borderLeft: `1px solid ${colors.divider}`,
+              fontSize: fontSize.sm,
+              color: colors.textMuted,
+              fontWeight: 600,
+            }}
           >
-            €
+            <span aria-hidden style={{ color: colors.success, fontWeight: 600 }}>
+              €
+            </span>
+            {t('paymentState.PAID')}
+            <span
+              aria-hidden
+              style={{ color: colors.warning, fontWeight: 600, marginLeft: space.sm }}
+            >
+              €
+            </span>
+            {t('paymentState.OPEN')}
           </span>
-          {t('paymentState.OPEN')}
-        </span>
+        )}
       </div>
 
       {popover && (
@@ -631,6 +762,75 @@ function EventContent({
     </div>
   );
 }
+
+/**
+ * A day of the year view: its number and one mark per booking, in the status
+ * colour. A Not happening booking no longer holds its date, so it is a hollow
+ * ring: still findable, but it does not read as a taken day.
+ *
+ * <p>The marks are decoration. Screen readers get the visually hidden list
+ * under `descriptionId`, which the cell points at with `aria-describedby`.
+ */
+function YearDay({
+  dayNumberText,
+  bookings,
+  descriptionId,
+  statusLabel,
+  colors,
+}: Readonly<{
+  dayNumberText: string;
+  bookings: Booking[];
+  descriptionId: string;
+  statusLabel: (_status: string) => string;
+  colors: Colors;
+}>) {
+  const lines = bookings.map((b) => yearDayLine(b, statusLabel(b.status)));
+  return (
+    <span className="year-day" title={lines.length > 0 ? lines.join('\n') : undefined}>
+      <span className="year-day-number">{dayNumberText}</span>
+      {bookings.length > 0 && (
+        <span aria-hidden className="year-day-marks">
+          {bookings.slice(0, YEAR_MAX_MARKS).map((b) => (
+            <span key={b.id} style={markStyle(b.status, colors)} />
+          ))}
+          {bookings.length > YEAR_MAX_MARKS && '+'}
+        </span>
+      )}
+      {/* Rendered even when empty: the cell's aria-describedby was set when it
+          mounted and keeps pointing here as bookings come and go. */}
+      <span id={descriptionId} style={SR_ONLY}>
+        {lines.join('; ')}
+      </span>
+    </span>
+  );
+}
+
+const MARK: React.CSSProperties = {
+  width: 6,
+  height: 6,
+  borderRadius: '50%',
+  boxSizing: 'border-box',
+  flexShrink: 0,
+};
+
+function markStyle(status: string, c: Colors): React.CSSProperties {
+  const { border } = paletteFor(status, c);
+  return isNotHappening(status)
+    ? { ...MARK, border: `1.5px solid ${border}` }
+    : { ...MARK, background: border };
+}
+
+const SR_ONLY: React.CSSProperties = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  padding: 0,
+  margin: -1,
+  overflow: 'hidden',
+  clip: 'rect(0,0,0,0)',
+  whiteSpace: 'nowrap',
+  border: 0,
+};
 
 const POPOVER_WIDTH = 320;
 /** Enough for the tallest content the popover renders; used to decide flip. */

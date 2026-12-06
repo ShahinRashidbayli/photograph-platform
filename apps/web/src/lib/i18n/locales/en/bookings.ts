@@ -278,6 +278,7 @@ export const bookings = {
   // ── Bookings calendar ─────────────────────────────────────────────────────
   'calendar.aria': 'Bookings calendar',
   'calendar.today': 'Today',
+  'calendar.year': 'Year',
   'calendar.month': 'Month',
   'calendar.week': 'Week',
   'calendar.day': 'Day',

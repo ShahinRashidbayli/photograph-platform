@@ -77,6 +77,8 @@ public class AnalyticsService {
     private static final List<String> NOT_HAPPENING = BookingStatus.namesOf(BookingStatus.NOT_HAPPENING);
     /** Enquiries arrive at an instant; the studio's day is the Berlin one. */
     private static final String ZONE = BusinessZone.ID.getId();
+    private static final int FIRST_YEAR = 1;
+    private static final int LAST_YEAR = 9999;
 
     private final JdbcTemplate jdbc;
     /** Same connection; only for the queries that bind a status list. */
@@ -110,6 +112,12 @@ public class AnalyticsService {
         LocalDate today = LocalDate.now(clock.withZone(BusinessZone.ID));
         List<Integer> years = availableYears(tenantId);
         int year = requestedYear != null ? requestedYear : defaultYear(years, today.getYear());
+        // The year comes from the request. One outside the four-digit calendar
+        // is refused here rather than read: past this point it is turned into
+        // dates and arithmetic that would fail as a server error.
+        if (year < FIRST_YEAR || year > LAST_YEAR) {
+            throw new IllegalArgumentException("year must be between " + FIRST_YEAR + " and " + LAST_YEAR);
+        }
         ReportWindow window = ReportWindow.of(year, today);
 
         // Each year's invoices are loaded once and shared by the figures that

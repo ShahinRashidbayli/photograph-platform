@@ -438,6 +438,23 @@ class AnalyticsServiceIT extends IntegrationTestBase {
     }
 
     /**
+     * The year comes from the request. One outside the four-digit calendar is
+     * refused as an invalid request; the edges of that calendar are read like
+     * any year with nothing in it.
+     */
+    @Test
+    void aYearOutsideTheCalendarIsRefused() {
+        Fixture fx = createStudio();
+
+        for (int year : new int[] {Integer.MIN_VALUE, 0, 10_000, Integer.MAX_VALUE}) {
+            assertThatThrownBy(() -> reportOn(fx, year, AUGUST_1))
+                .isInstanceOf(IllegalArgumentException.class);
+        }
+        assertThat(reportOn(fx, 1, AUGUST_1).current().bookedCents()).isZero();
+        assertThat(reportOn(fx, 9999, AUGUST_1).current().bookedCents()).isZero();
+    }
+
+    /**
      * A year whose only entry is an Enquiry still has a Win rate to show, so
      * the picker offers it, by its Berlin year. A shoot booked for next year
      * puts that year in the list without opening the screen on it.

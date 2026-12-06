@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { getColors, type Theme } from '@/lib/design-tokens';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { asyncError, asyncErrorText, type AsyncError } from '@/lib/async-error';
-import { extractApiError } from '@/lib/helpers';
+import { centsToEuros, extractApiError } from '@/lib/helpers';
 import { INTL_LOCALE, useTranslation, type Formatters, type Locale } from '@/lib/i18n';
 import { Alert, Button, Field, Input } from '@/components/ui';
 import type { Package } from '@/types/api';
@@ -52,7 +52,7 @@ function formatPackagePrice(
     );
   } catch {
     // Fallback if the entity ever holds a non-ISO currency string.
-    return `${(cents / 100).toFixed(2)} ${currency}`;
+    return `${centsToEuros(cents)} ${currency}`;
   }
 }
 

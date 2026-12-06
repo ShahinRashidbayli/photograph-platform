@@ -155,6 +155,15 @@ describe('BookingDetail', () => {
     expect(screen.getByRole('menuitem', { name: 'Mark completed' })).toBeInTheDocument();
   });
 
+  /** 50 € in on a 450 € deposit: the deposit step says how far it got, not "Deposit paid". */
+  it('shows a part of the deposit as a part, not as the deposit paid', async () => {
+    fakeInvoices([openInvoice]);
+    renderDetail(booking({ amountPaidCents: 5_000 }));
+
+    expect(await screen.findByText('€50.00 of €450.00 paid')).toBeInTheDocument();
+    expect(screen.queryByText('Deposit paid')).toBeNull();
+  });
+
   it('shows the agreed deposit and the rooms and equipment booked', async () => {
     fakeInvoices([]);
     renderDetail(booking({ resourceIds: ['r-studio', 'r-retired'] }));
@@ -189,8 +198,10 @@ describe('BookingDetail', () => {
 
   it('formats the payment figures in German for a German UI', async () => {
     fakeInvoices([]);
+    // The deposit paid exactly: short of it, the progress step is also called
+    // "Anzahlung" and the label would no longer name only the figure's row.
     renderDetail(
-      booking({ totalAmountCents: 123_456, depositAmountCents: 45_050 }),
+      booking({ totalAmountCents: 123_456, depositAmountCents: 45_050, amountPaidCents: 45_050 }),
       jest.fn(),
       'de'
     );

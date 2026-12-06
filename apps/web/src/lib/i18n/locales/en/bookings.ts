@@ -159,6 +159,7 @@ export const bookings = {
   'bookings.progress.paidInFull': 'Paid in full',
   'bookings.progress.depositPaid': 'Deposit paid',
   'bookings.progress.deposit': 'Deposit',
+  'bookings.progress.partOfDeposit': '{paid} of {deposit} paid',
   'bookings.progress.notInvoiced': 'not invoiced',
   'bookings.progress.shoot': 'Shoot',
   'bookings.progress.gallery': 'Gallery',

@@ -188,6 +188,57 @@ describe('progressSteps', () => {
     expect(steps?.find((s) => s.key === 'gallery')?.state).toBe('todo');
   });
 
+  /** The deposit step is done once the deposit is in, not once anything is. */
+  it('keeps the deposit step waiting while less than the deposit has arrived', () => {
+    const steps = progressSteps(
+      booking({
+        paymentState: 'PARTIALLY_PAID',
+        depositAmountCents: 50_000,
+        amountPaidCents: 5_000,
+      }),
+      ctx({ contract: contract({ status: 'SIGNED' }) })
+    );
+    expect(steps?.find((s) => s.key === 'payment')).toMatchObject({
+      state: 'current',
+      phase: 'partial',
+      amountCents: 5_000,
+      depositCents: 50_000,
+    });
+    expect(steps?.find((s) => s.key === 'shoot')?.state).toBe('todo');
+  });
+
+  it('marks the deposit step done when exactly the deposit has arrived', () => {
+    const steps = progressSteps(
+      booking({
+        paymentState: 'PARTIALLY_PAID',
+        depositAmountCents: 50_000,
+        amountPaidCents: 50_000,
+      }),
+      ctx()
+    );
+    expect(steps?.find((s) => s.key === 'payment')).toMatchObject({
+      state: 'done',
+      phase: 'deposit',
+      amountCents: 50_000,
+    });
+  });
+
+  it('marks the deposit step done when more than the deposit has arrived', () => {
+    const steps = progressSteps(
+      booking({
+        paymentState: 'PARTIALLY_PAID',
+        depositAmountCents: 50_000,
+        amountPaidCents: 60_000,
+      }),
+      ctx()
+    );
+    expect(steps?.find((s) => s.key === 'payment')).toMatchObject({
+      state: 'done',
+      phase: 'deposit',
+      amountCents: 60_000,
+    });
+  });
+
   it('marks only the first waiting step as current', () => {
     const steps = progressSteps(
       booking({ paymentState: 'OPEN' }),

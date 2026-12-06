@@ -52,6 +52,14 @@ function describe(step: ProgressStep, { t, tPlural, format }: T): { label: strin
             label: t('bookings.progress.depositPaid'),
             sub: format.eurExact(step.amountCents),
           };
+        case 'partial':
+          return {
+            label: t('bookings.progress.deposit'),
+            sub: t('bookings.progress.partOfDeposit', {
+              paid: format.eurExact(step.amountCents),
+              deposit: format.eurExact(step.depositCents),
+            }),
+          };
         case 'open':
           return {
             label: t('bookings.progress.deposit'),

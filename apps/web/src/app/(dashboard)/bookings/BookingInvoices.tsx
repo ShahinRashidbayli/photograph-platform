@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { getColors, type Theme } from '@/lib/design-tokens';
-import { eurosToCents, extractApiError } from '@/lib/helpers';
+import { asyncError, asyncErrorText, type AsyncError } from '@/lib/async-error';
+import { centsToEuros, eurosToCents, extractApiError } from '@/lib/helpers';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { Alert, Button, Modal, ModalHeader } from '@/components/ui';
+import { Alert, Button, Field, Input, Modal, ModalHeader } from '@/components/ui';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
 import {
   useBillingProfile,
@@ -100,7 +101,8 @@ function InvoiceRow({
   const storno = useStornoInvoice(booking.id);
   const [confirmStorno, setConfirmStorno] = useState(false);
   const [confirmPayment, setConfirmPayment] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const closePayment = useCallback(() => setConfirmPayment(false), []);
+  const [error, setError] = useState<AsyncError | null>(null);
 
   // Live, Collectable, Overdue and the Due date are the server's Settlement,
   // carried on the invoice itself (ADR-004); fetching them per row cost one
@@ -199,16 +201,15 @@ function InvoiceRow({
 
       {error && (
         <Alert tone="danger" style={{ margin: '0 16px 12px' }}>
-          {error}
+          {asyncErrorText(error, t)}
         </Alert>
       )}
 
       <RecordPaymentDialog
         invoice={invoice}
         booking={booking}
-        theme={theme}
         open={confirmPayment}
-        onClose={() => setConfirmPayment(false)}
+        onClose={closePayment}
         onError={setError}
       />
 
@@ -225,7 +226,7 @@ function InvoiceRow({
           storno.mutate(invoice.id, {
             onSuccess: () => setConfirmStorno(false),
             onError: (err) => {
-              setError(extractApiError(err, t('invoices.manage.stornoError')));
+              setError(asyncError(err, 'invoices.manage.stornoError'));
               setConfirmStorno(false);
             },
           });
@@ -239,52 +240,120 @@ function InvoiceRow({
  * "This money is in my account" for one invoice. Shared by the invoice row and
  * the detail's lead action, so both ask the same question with the same
  * warning. Closes on failure too and hands the error to the caller, which
- * shows it outside the dialog.
+ * shows it outside the dialog: as an {@link AsyncError}, worded when it is
+ * shown, so a language switch rewords it.
+ *
+ * <p>The amount starts at what is Outstanding and is recorded as it arrived:
+ * less leaves the rest Outstanding, more settles the invoice and the rest
+ * goes to the booking's other Live invoices first; only what they do not need
+ * is Credit (ADR-004 §2, Settlement's carry-over). The line under the field says which, so a
+ * typo shows before it is booked rather than after.
  */
 export function RecordPaymentDialog({
+  open,
+  ...props
+}: {
+  invoice: Invoice;
+  booking: Booking;
+  open: boolean;
+  onClose: () => void;
+  onError: (_error: AsyncError | null) => void;
+}) {
+  // Mounted per opening, so the amount starts from the Outstanding amount
+  // every time rather than from whatever was typed last.
+  return open ? <RecordPaymentForm {...props} /> : null;
+}
+
+function RecordPaymentForm({
   invoice,
   booking,
-  theme,
-  open,
   onClose,
   onError,
 }: {
   invoice: Invoice;
   booking: Booking;
-  theme: Theme;
-  open: boolean;
   onClose: () => void;
-  onError: (_message: string | null) => void;
+  onError: (_error: AsyncError | null) => void;
 }) {
   const { t, format } = useTranslation();
   const recordPayment = useRecordManualPayment(booking.id);
+  const outstanding = invoice.outstandingCents;
+  const [amount, setAmount] = useState(centsToEuros(outstanding));
+  const [invalid, setInvalid] = useState(false);
+  const cents = eurosToCents(amount);
+  const busy = recordPayment.isPending;
+  // Stable across keystrokes: Modal re-runs its focus effect whenever
+  // `onClose` changes, which pulled focus out of the field on every key.
+  const close = useCallback(() => {
+    if (!busy) onClose();
+  }, [busy, onClose]);
+
+  const hint =
+    cents > outstanding
+      ? t('invoices.manage.recordOver', { amount: format.eurExact(cents - outstanding) })
+      : cents > 0 && cents < outstanding
+        ? t('invoices.manage.recordPartial', { amount: format.eurExact(outstanding - cents) })
+        : t('invoices.manage.recordOutstanding', { amount: format.eurExact(outstanding) });
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (cents <= 0) {
+      setInvalid(true);
+      return;
+    }
+    onError(null);
+    recordPayment.mutate(
+      { invoiceId: invoice.id, amountCents: cents },
+      {
+        onSuccess: onClose,
+        onError: (err) => {
+          onError(asyncError(err, 'invoices.manage.recordError'));
+          onClose();
+        },
+      }
+    );
+  };
+
   return (
-    <ConfirmDialog
-      open={open}
-      theme={theme}
-      tone="primary"
-      title={t('invoices.manage.recordTitle')}
-      message={t('invoices.manage.recordBody', {
-        amount: format.eurExact(invoice.outstandingCents),
-        number: invoice.invoiceNumber,
-      })}
-      confirmLabel={t('invoices.manage.recordConfirm')}
-      busy={recordPayment.isPending}
-      onCancel={onClose}
-      onConfirm={() => {
-        onError(null);
-        recordPayment.mutate(
-          { invoiceId: invoice.id, amountCents: null },
-          {
-            onSuccess: onClose,
-            onError: (err) => {
-              onError(extractApiError(err, t('invoices.manage.recordError')));
-              onClose();
-            },
-          }
-        );
-      }}
-    />
+    <Modal
+      label={t('invoices.manage.recordTitle')}
+      onClose={close}
+      onSubmit={submit}
+      maxWidth={440}
+    >
+      <ModalHeader title={t('invoices.manage.recordTitle')} onClose={close} />
+      <p style={{ fontSize: '0.86rem', lineHeight: 1.55, margin: '4px 0 16px' }}>
+        {t('invoices.manage.recordBody', { number: invoice.invoiceNumber })}
+      </p>
+      <Field
+        label={t('invoices.manage.recordAmount')}
+        hint={hint}
+        error={invalid ? t('invoices.manage.recordAmountInvalid') : null}
+      >
+        {(fieldProps) => (
+          <Input
+            {...fieldProps}
+            type="number"
+            inputMode="decimal"
+            step="0.01"
+            value={amount}
+            autoFocus
+            onChange={(e) => {
+              setAmount(e.target.value);
+              setInvalid(false);
+            }}
+          />
+        )}
+      </Field>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
+        <Button variant="secondary" onClick={onClose} disabled={busy}>
+          {t('common.cancel')}
+        </Button>
+        <Button type="submit" variant="primary" busy={busy}>
+          {t('invoices.manage.recordConfirm')}
+        </Button>
+      </div>
+    </Modal>
   );
 }
 
@@ -363,9 +432,9 @@ export function CreateInvoiceModal({
         i === 0
           ? {
               ...line,
-              unitPriceEuros: (
-                netFromGross(booking.totalAmountCents ?? 0, line.taxCategory, profile.taxMode) / 100
-              ).toFixed(2),
+              unitPriceEuros: centsToEuros(
+                netFromGross(booking.totalAmountCents ?? 0, line.taxCategory, profile.taxMode)
+              ),
             }
           : line
       )
@@ -539,7 +608,7 @@ export function CreateInvoiceModal({
                   );
                   updateLine(i, {
                     taxCategory: next,
-                    unitPriceEuros: (netFromGross(grossNow, next, taxMode) / 100).toFixed(2),
+                    unitPriceEuros: centsToEuros(netFromGross(grossNow, next, taxMode)),
                   });
                 }}
               >

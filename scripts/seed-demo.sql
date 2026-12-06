@@ -11,7 +11,7 @@
 --                photos (see scripts/seed-demo-media.sh for the files)
 --   portfolio  — categories, published and hidden photos
 --   contracts  — draft, sent, signed and cancelled
---   invoices   — paid, part-paid, unpaid, overdue, Storno, and a Credit
+--   invoices   — paid, part-paid, Collectable, Overdue, Storno, and a Credit
 --   team       — a second photographer and invitations in every state
 --   settings   — studio identity, Impressum, packages, resources, roadmap votes
 --   customer   — the tenant's first CUSTOMER account gets bookings, a contract
@@ -621,7 +621,7 @@ SELECT v.id, s.tenant_id, s.customer_id, v.inquiry_id, s.customer_name, s.custom
        v.total, v.deposit, v.status, v.notes, s.owner_id, now() - v.age, now() - v.age
 FROM seed_target s, (VALUES
     ('33333333-0000-4000-c000-000000000001'::uuid, NULL::uuid, 34, TIME '12:30',
-     'HOCHZEIT', 'Standesamt Essen, danach Villa Hügel', '11111111-0000-4000-a000-000000000002'::uuid,
+     'Hochzeit', 'Standesamt Essen, danach Villa Hügel', '11111111-0000-4000-a000-000000000002'::uuid,
      149000, 40000, 'CONFIRMED', 'Vertrag verschickt, wartet auf Unterschrift.', INTERVAL '30 days'),
     ('33333333-0000-4000-c000-000000000002'::uuid, NULL, -75, TIME '17:00',
      'Paarshooting', 'Landschaftspark Duisburg-Nord', '11111111-0000-4000-a000-000000000007'::uuid,
@@ -894,9 +894,14 @@ INSERT INTO seed_theme VALUES
 -- expire, expired but inside the recoverable grace window, and purged.
 INSERT INTO galleries (id, tenant_id, booking_id, access_token, expires_at, download_enabled,
                        watermark_enabled, view_count, created_at, delivered_at, retention_days,
-                       expiry_state, soft_deleted_at, purge_after, extension_count)
+                       expiry_state, soft_deleted_at, purge_after, extension_count,
+                       purged_at, extended_at)
+-- purged_at / extended_at as Gallery.markPurged() and extend() set them: the
+-- purge ran when the grace window closed, the one extension three weeks ago.
 SELECT g.id, s.tenant_id, g.booking_id, g.token, g.expires_at, g.download, g.watermark,
-       g.views, now() - g.age, g.delivered, g.retention, g.state, g.soft_deleted, g.purge_after, g.extensions
+       g.views, now() - g.age, g.delivered, g.retention, g.state, g.soft_deleted, g.purge_after, g.extensions,
+       CASE WHEN g.state = 'PURGED' THEN g.purge_after END,
+       CASE WHEN g.extensions > 0 THEN now() - INTERVAL '21 days' END
 FROM seed_target s, (VALUES
     -- Live, plenty of time left, downloads on
     ('55555555-0000-4000-a000-000000000001'::uuid, '33333333-0000-4000-a000-000000000006'::uuid,
@@ -1171,7 +1176,7 @@ CROSS JOIN LATERAL (SELECT pg_temp.seed_contract_body(
     b.total_amount_cents, b.deposit_amount_cents) AS body) x;
 
 -- ── Invoices ────────────────────────────────────────────────────────────────
--- Paid in full, part-paid, unpaid and overdue, a cancellation pair (Storno),
+-- Paid in full, part-paid, Collectable and Overdue, a Storniert invoice and its Storno,
 -- and a Storno with a paid deposit and no replacement — the one that shows
 -- Credit. Plus an invoice for every generated shoot that was invoiced: on
 -- completion, or for the deposit once a wedding was confirmed.
@@ -1188,14 +1193,14 @@ INSERT INTO seed_inv VALUES
     -- Paid in full
     ('66666666-0000-4000-a000-000000000001', '33333333-0000-4000-a000-000000000006', 'ISSUED', 149000, NULL,
      now() - INTERVAL '88 days', 'Hochzeitsreportage Klassik — 8 Stunden', NULL, NULL),
-    -- Part paid: deposit received, balance outstanding. Two lines.
+    -- Part paid: deposit received, the rest Outstanding. Two lines.
     ('66666666-0000-4000-a000-000000000002', '33333333-0000-4000-a000-000000000001', 'ISSUED', 239000, NULL,
      now() - INTERVAL '40 days', 'Hochzeitsreportage Premium — 12 Stunden',
      'Zweitfotograf — 6 Stunden', 30000),
-    -- Unpaid and well past its terms
+    -- Overdue: nothing paid and well past its terms
     ('66666666-0000-4000-a000-000000000003', '33333333-0000-4000-a000-000000000008', 'ISSUED', 29000, NULL,
      now() - INTERVAL '110 days', 'Business Portrait — Einzelshooting', NULL, NULL),
-    -- Cancelled, and the credit note that cancels it
+    -- Storniert, and the Storno that withdraws it
     ('66666666-0000-4000-a000-000000000004', '33333333-0000-4000-a000-000000000009', 'STORNIERT', 49000, NULL,
      now() - INTERVAL '70 days', 'Standesamt kompakt — 2 Stunden', NULL, NULL),
     ('66666666-0000-4000-a000-000000000005', '33333333-0000-4000-a000-000000000009', 'ISSUED', -49000,

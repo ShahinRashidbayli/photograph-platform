@@ -212,11 +212,34 @@ export function BookingsCalendarView({
   );
 
   // A month title in the year view opens that month. FullCalendar renders the
-  // title as plain text with no navLink hook, so the click is picked up here.
-  const openMonthFromTitle = useCallback((event: React.MouseEvent) => {
-    const title = (event.target as HTMLElement).closest('.fc-multimonth-title');
+  // title as a plain <div> with no navLink hook, so the click is picked up here.
+  const openMonthFromTitle = useCallback((target: EventTarget) => {
+    const title = (target as HTMLElement).closest('.fc-multimonth-title');
     const month = title?.closest<HTMLElement>('.fc-multimonth-month')?.dataset.date;
-    if (month) calendarRef.current?.getApi().changeView('dayGridMonth', month);
+    if (!month) return false;
+    calendarRef.current?.getApi().changeView('dayGridMonth', month);
+    return true;
+  }, []);
+
+  // ...and the keyboard has to reach it too: a title underlined on hover but out
+  // of the tab order is a link only a mouse can follow. FullCalendar offers no
+  // hook for the title, so each one becomes a button as it is rendered, and
+  // again whenever paging the year replaces them.
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const root = sectionRef.current;
+    if (!root) return;
+    const makeTitlesButtons = () => {
+      for (const title of root.querySelectorAll<HTMLElement>('.fc-multimonth-title:not([role])')) {
+        title.setAttribute('role', 'button');
+        title.tabIndex = 0;
+      }
+    };
+    makeTitlesButtons();
+    // childList only, so setting the attributes does not call this again.
+    const observer = new MutationObserver(makeTitlesButtons);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
   }, []);
 
   // Clicking an event opens an anchored summary instead of driving a side rail
@@ -265,8 +288,14 @@ export function BookingsCalendarView({
 
   return (
     <section
+      ref={sectionRef}
       aria-label={t('calendar.aria')}
-      onClick={openMonthFromTitle}
+      onClick={(event) => openMonthFromTitle(event.target)}
+      onKeyDown={(event) => {
+        if ((event.key === 'Enter' || event.key === ' ') && openMonthFromTitle(event.target)) {
+          event.preventDefault();
+        }
+      }}
       style={{
         ...themeVars,
         background: colors.surface,
@@ -317,7 +346,7 @@ export function BookingsCalendarView({
         }
         .fc .fc-toolbar-title {
           font-size: 1.15rem !important;
-          font-weight: 700;
+          font-weight: 600;
           color: ${colors.text};
           letter-spacing: -0.01em;
           margin: 0 ${space.xs} !important;
@@ -366,9 +395,11 @@ export function BookingsCalendarView({
           padding: ${space.xs} ${space.sm} !important;
         }
         .fc-day-other .fc-daygrid-day-number { color: ${colors.textMuted}; opacity: 0.55; }
+        /* onPrimary, not white: dark mode inverts the ink fill to near-white,
+           and a fixed white left today's number blank there. */
         .fc-day-today .fc-daygrid-day-number {
-          color: #FFFFFF;
-          font-weight: 800;
+          color: ${colors.onPrimary};
+          font-weight: 600;
           background: ${colors.primarySolid};
           border-radius: ${radius.pill};
           min-width: 22px;
@@ -392,7 +423,7 @@ export function BookingsCalendarView({
           top: 2px;
           inset-inline-end: 6px;
           font-size: ${fontSize.md};
-          font-weight: 700;
+          font-weight: 600;
           line-height: 1;
           color: ${colors.textMuted};
           opacity: 0.65;
@@ -413,7 +444,7 @@ export function BookingsCalendarView({
         .fc-daygrid-event { margin-top: 2px !important; }
         .fc .fc-daygrid-more-link {
           font-size: ${fontSize.xs};
-          font-weight: 700;
+          font-weight: 600;
           color: ${colors.primaryText};
         }
 
@@ -433,17 +464,31 @@ export function BookingsCalendarView({
         .fc-timegrid-now-indicator-line { border-color: ${colors.primary}; }
         .fc-timegrid-now-indicator-arrow { border-color: ${colors.primary}; }
 
-        /* Year view. The month title opens that month, so it reads as a link. */
+        /* Year view. The month title opens that month, so it reads as a link.
+           It is as wide as its word and spaced by margin, not padding: the
+           focus ring then hugs "March" instead of boxing the whole header, and
+           stays clear of the scrolling container's edge, which clipped it. */
         .fc .fc-multimonth-title {
           font-size: ${fontSize.base};
           font-weight: 600;
           color: ${colors.text};
           text-align: start;
-          padding: ${space.md} 0 ${space.sm};
+          width: fit-content;
+          margin: ${space.md} 0 ${space.sm};
+          padding: 0 ${space.xxs};
+          border-radius: ${space.xs};
           cursor: pointer;
         }
         .fc .fc-multimonth-title:hover { text-decoration: underline; }
         .fc .fc-multimonth .fc-col-header-cell-cushion { padding: 2px 4px !important; }
+        /* Twelve ruled grids read as a spreadsheet; the weekend columns and the
+           marks are what the eye needs, so the year drops its cell lines and
+           the frame around them. */
+        .fc .fc-multimonth { border: none; }
+        .fc .fc-multimonth td, .fc .fc-multimonth th { border: none; }
+        /* The blank cells padding each month to six weeks are not days. Shaded
+           like a weekend they read as one, and turned a light year mostly grey. */
+        .fc .fc-multimonth .fc-day-disabled { background: none; }
         /* The day's own content fills the cell, so its tooltip answers wherever
            the pointer lands, not only over the number. Out of the flow it no
            longer gives the row a height, so the frame does: without it each
@@ -454,12 +499,16 @@ export function BookingsCalendarView({
           inset: 0;
           padding: 0;
         }
+        /* A free day is set regular and a booked one semibold: with every
+           number bold the booked days, the point of the view, did not stand out. */
         .fc .fc-multimonth .fc-daygrid-day-number {
           flex: 1;
           display: flex;
           padding: 0 !important;
           font-size: ${fontSize.sm};
+          font-weight: 400;
         }
+        .fc .fc-multimonth .day-has-bookings .fc-daygrid-day-number { font-weight: 600; }
         /* The today pill belongs on the number alone; the link around it also
            holds the marks. */
         .fc .fc-multimonth .fc-day-today .fc-daygrid-day-number {

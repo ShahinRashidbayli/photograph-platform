@@ -32,13 +32,15 @@ export const landing: Record<keyof EnLanding, string> = {
   'landing.hero.ctaPrimary': '14 Tage kostenlos testen',
   'landing.hero.ctaSecondary': 'Produkt ansehen',
   'landing.hero.artAria':
-    'Die Buchungsseite von Studio Berg mit einer ausgefüllten Hochzeitsanfrage, dazu eine Karte, was daraus wurde',
+    'Die Buchungsseite eines Fotostudios mit einer ausgefüllten Hochzeitsanfrage, dazu eine Karte, was daraus wurde',
   'landing.hero.stepEnquiry': 'Anfrage eingegangen',
   'landing.hero.stepContract': 'Vertrag signiert',
   'landing.hero.stepDeposit': 'Anzahlung',
   'landing.hero.depositReceived': 'erhalten',
   'landing.hero.stepGallery': 'Galerie ausgeliefert',
   'landing.book.tagline': 'Hochzeits- & Familienfotografie',
+  'landing.mock.studioName': 'Ihr Studio',
+  'landing.mock.studioHost': 'ihr-studio.fotolio.app',
   'landing.book.messageValue': 'Standesamt am Vormittag, danach Gartenfeier mit etwa 60 Gästen.',
 
   // ── Beispieldaten ────────────────────────────────────────────────────────
@@ -128,7 +130,7 @@ export const landing: Record<keyof EnLanding, string> = {
   'landing.product.newInvoice': 'Neue Rechnung',
 
   // ── Galerien ─────────────────────────────────────────────────────────────
-  'landing.gallery.title': 'Private Galerien statt WeTransfer-Links.',
+  'landing.gallery.title': 'Liefern Sie jedes Shooting in einer privaten Galerie aus.',
   'landing.gallery.lede':
     'Ihre Kunden öffnen ihre Bilder über einen Link, den Sie steuern, und laden sie einzeln oder als Ganzes herunter.',
   'landing.gallery.aria': 'Eine Kundengalerie in der Ansicht des Kunden',
@@ -141,7 +143,6 @@ export const landing: Record<keyof EnLanding, string> = {
   'landing.gallery.alt.veil': 'Unter dem Schleier, im Torbogen',
   'landing.gallery.alt.steps': 'Ihre Schuhe auf dem Holzsteg',
   'landing.gallery.alt.forest': 'Den Waldweg entlang, davon',
-  'landing.gallery.byline': 'Hochzeits- und Familienfotografie Studio Berg',
   'landing.gallery.meta': '{count} Fotos · Online bis {date}',
   'landing.gallery.downloadAll': 'Alle herunterladen',
   'landing.gallery.linkTitle': 'Ein Link, kein Konto',

@@ -36,7 +36,7 @@ export const landing = {
   'landing.hero.ctaPrimary': 'Start 14-day free trial',
   'landing.hero.ctaSecondary': 'See the product',
   'landing.hero.artAria':
-    'Studio Berg’s booking page with a wedding enquiry filled in, and a card showing what became of it',
+    'A photographer’s booking page with a wedding enquiry filled in, and a card showing what became of it',
   'landing.hero.stepEnquiry': 'Enquiry received',
   'landing.hero.stepContract': 'Contract signed',
   'landing.hero.stepDeposit': 'Deposit',
@@ -45,6 +45,10 @@ export const landing = {
   // The studio's booking page in the hero. Its labels are the real form's
   // `request.*` keys (leads.ts); only the sample content lives here.
   'landing.book.tagline': 'Wedding & family photography',
+  // The pictured studio is the visitor's own: a made-up studio name could be a
+  // real one, and the page would be showing off someone else's business.
+  'landing.mock.studioName': 'Your Studio',
+  'landing.mock.studioHost': 'your-studio.fotolio.app',
   'landing.book.messageValue':
     'Registry office in the morning, then a garden party with about 60 guests.',
 
@@ -134,7 +138,7 @@ export const landing = {
   'landing.product.newInvoice': 'New invoice',
 
   // ── Galleries ────────────────────────────────────────────────────────────
-  'landing.gallery.title': 'Private galleries instead of WeTransfer links.',
+  'landing.gallery.title': 'Deliver every shoot in a private gallery.',
   'landing.gallery.lede':
     'Your clients open their pictures through a link you control, and download them one by one or all at once.',
   'landing.gallery.aria': 'A client gallery as the client sees it',
@@ -147,7 +151,6 @@ export const landing = {
   'landing.gallery.alt.veil': 'Under the veil, in the doorway',
   'landing.gallery.alt.steps': 'Their shoes on the boardwalk',
   'landing.gallery.alt.forest': 'Walking away down the forest path',
-  'landing.gallery.byline': 'Wedding and family photography Studio Berg',
   'landing.gallery.meta': '{count} photos · Online until {date}',
   'landing.gallery.downloadAll': 'Download all',
   'landing.gallery.linkTitle': 'One link, no account',

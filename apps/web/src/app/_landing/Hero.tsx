@@ -126,7 +126,7 @@ export function Hero() {
               <span className="lp-browser-dot" />
               <span className="lp-browser-dot" />
               <span className="lp-browser-dot" />
-              <span className="lp-browser-url">studio-berg.fotolio.app</span>
+              <span className="lp-browser-url">{t('landing.mock.studioHost')}</span>
             </div>
             <div className="lp-site-cover">
               <Image
@@ -136,7 +136,7 @@ export function Hero() {
                 sizes="(max-width: 860px) 100vw, 620px"
                 className="lp-site-cover-img"
               />
-              <p className="lp-site-name">Studio Berg</p>
+              <p className="lp-site-name">{t('landing.mock.studioName')}</p>
               <p className="lp-site-tagline">{t('landing.book.tagline')}</p>
             </div>
             <div className="lp-site-form">

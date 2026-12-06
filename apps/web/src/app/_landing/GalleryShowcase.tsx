@@ -52,7 +52,7 @@ export function GalleryShowcase() {
             <span className="lp-browser-dot" />
             <span className="lp-browser-dot" />
             <span className="lp-browser-dot" />
-            <span className="lp-browser-url">studio-berg.fotolio.app/g/lena-kaan</span>
+            <span className="lp-browser-url">{t('landing.mock.studioHost')}/g/lena-kaan</span>
           </div>
           <div className="lp-cover">
             <Image
@@ -64,7 +64,8 @@ export function GalleryShowcase() {
             />
             <p className="lp-cover-title">{t('landing.gallery.coverTitle')}</p>
             <p className="lp-cover-byline">
-              {t('landing.gallery.byline')}&nbsp;&nbsp;|&nbsp;&nbsp;<u>studio-berg.fotolio.app</u>
+              {t('landing.book.tagline')}&nbsp;&nbsp;|&nbsp;&nbsp;
+              <u>{t('landing.mock.studioHost')}</u>
             </p>
           </div>
           <div className="lp-gallery-body">

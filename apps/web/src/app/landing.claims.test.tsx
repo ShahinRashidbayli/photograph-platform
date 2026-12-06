@@ -123,6 +123,24 @@ describe('nothing unbuilt is promised', () => {
   });
 });
 
+describe('the page names no other business', () => {
+  // A competitor in a headline ("instead of WeTransfer links") sells their
+  // name, and a made-up studio or client company can be a real one. The
+  // pictured studio is the visitor's own, in the page language.
+  it.each([
+    ['en', 'Your Studio', 'your-studio.fotolio.app'],
+    ['de', 'Ihr Studio', 'ihr-studio.fotolio.app'],
+  ] as const)('pictures the visitor’s own studio (%s)', (lang, name, host) => {
+    asLocale(lang);
+    const { container } = render(<LandingPage />);
+    expect(container.textContent).not.toMatch(/WeTransfer|Studio Berg|studio-berg|GmbH/);
+    const hero = container.querySelector('.lp-hero-band') as HTMLElement;
+    expect(within(hero).getByText(name)).toBeInTheDocument();
+    expect(within(hero).getByText(host)).toBeInTheDocument();
+    expect(screen.getByText(`${host}/g/lena-kaan`)).toBeInTheDocument();
+  });
+});
+
 describe('the page carries no photo credits', () => {
   // The stand-in photographs are credited in the Impressum (Bildnachweise),
   // which every page links to — not as a line of names and URLs on the page.

@@ -129,7 +129,7 @@ export function buildSample(today: Date): Sample {
         score: 92,
       },
       {
-        name: 'Studio Weiß GmbH',
+        name: 'Anna L.',
         typeKey: 'landing.mock.type.business',
         date: inMonths(today, 2, 12),
         budget: { toCents: 120_000 },
@@ -221,7 +221,7 @@ export function buildSample(today: Date): Sample {
       },
       {
         number: `RE-${year}-040`,
-        name: 'Studio Weiß GmbH',
+        name: 'Anna L.',
         amountCents: 120_000,
         statusKey: 'landing.product.statusPaid',
         tone: 'green',

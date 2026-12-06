@@ -5,180 +5,264 @@ import { useColors } from '@/components/ui';
 import { useThemeStore } from '@/store/themeStore';
 
 /**
- * The two chart forms the report screens need, and nothing else.
+ * The chart forms the Reports screen needs, and nothing else.
  *
- * <p>Both are bars, for the reason the form heuristic gives: every question
- * here is a magnitude comparison across a small set of labelled things
- * (months, statuses, packages). Neither screen gets a pie — a pie answers
- * "what share of a whole", which is not a question a photographer asks of
- * twelve months, and it is unreadable past three slices.
+ * <p>Bars, for the reason the form heuristic gives: every question here is a
+ * magnitude across a small set of labelled things (months, packages,
+ * photographers). No pie: a photographer does not ask what share of a whole
+ * a month was, and a pie is unreadable past three slices.
  *
- * <h2>Series colours</h2>
- * Two series only: invoiced and collected. The pair is validated for
- * colour-blind separation against both surfaces — light `#44403C`/`#16A34A`,
- * dark `#D6D3D1`/`#059669`. The first series is the interface's own ink, so the
- * only saturated colour in a chart is the money that actually arrived; the
- * pair differs in lightness as well as hue, which is what survives every kind
- * of colour blindness. The light green sits outside the dark mode's lightness
- * band and would have gone muddy on the dark surface, hence the second value.
- *
- * <p>Their tritan separation lands in the warn band, so colour is never the
- * only cue: the legend is always present, the paired bars carry a 2px surface
- * gap, and every value is also reachable as text through the table view each
- * screen renders beneath its charts.
+ * <h2>Two inks, one hue</h2>
+ * This year is the interface's own ink and last year a lighter step of it, so
+ * the screen stays colourless and colour keeps meaning status alone. The pair
+ * is a two-step ordinal ramp, checked with the dataviz validator against both
+ * surfaces: light `#A8A29E`/`#44403C` on `#FFFFFF`, dark `#57534E`/`#D6D3D1` on
+ * `#161615`; monotone lightness, a visible step, one hue. Last year's step sits
+ * at 2.4–2.5:1 against the surface, so it is never the only cue: a legend
+ * names both years, the bars of a month keep a 2px gap, and every value is in
+ * the table each chart renders beneath it.
  */
-
-export const SERIES = {
-  light: { a: '#44403C', b: '#16A34A' },
-  dark: { a: '#D6D3D1', b: '#059669' },
+export const COMPARE = {
+  light: { current: '#44403C', previous: '#A8A29E' },
+  dark: { current: '#D6D3D1', previous: '#57534E' },
 } as const;
 
-export function useSeriesColors() {
+export function useCompareColors() {
   const { theme } = useThemeStore();
-  return theme === 'dark' ? SERIES.dark : SERIES.light;
-}
-
-interface Bar {
-  /** Axis label — a month initial, a status, a package name. */
-  label: string;
-  /** Full label for the tooltip, when `label` is abbreviated. */
-  title?: string;
-  a: number;
-  b?: number;
+  return theme === 'dark' ? COMPARE.dark : COMPARE.light;
 }
 
 /**
- * Vertical bars over a shared baseline, one or two series.
- *
- * <p>Laid out in CSS rather than SVG. The bars are rectangles on a baseline
- * with text under them, which flexbox already describes; an SVG would need its
- * own text scaling and a viewBox that fights the responsive column the
- * dashboard puts it in.
+ * Round steps for an axis: 1, 2 or 5 times a power of ten, about `count` of
+ * them, covering zero and every value. A month can be negative (a Storno
+ * issued in it), so the axis reaches below zero when it has to.
  */
-export function BarChart({
-  bars,
-  seriesA,
-  seriesB,
+export function niceTicks(values: number[], count = 4): number[] {
+  const lo = Math.min(0, ...values);
+  const hi = Math.max(0, ...values);
+  if (lo === hi) return [0];
+  const rough = (hi - lo) / count;
+  const magnitude = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 5, 10].map((m) => m * magnitude).find((s) => s >= rough) ?? 10 * magnitude;
+  // Counts are whole numbers: an axis of 0, 0.5, 1 bookings is nonsense.
+  const whole = Math.max(step, Number.isInteger(lo) && Number.isInteger(hi) ? 1 : 0);
+  const ticks: number[] = [];
+  for (
+    let t = Math.floor(lo / whole) * whole;
+    t <= Math.ceil(hi / whole) * whole + whole / 2;
+    t += whole
+  ) {
+    ticks.push(Math.round(t * 1e6) / 1e6);
+  }
+  return ticks;
+}
+
+export interface Column {
+  /** Axis label — a month initial. */
+  label: string;
+  /** Full label for the tooltip. */
+  title: string;
+  value: number;
+  /** The same month a year earlier; absent when there is nothing to compare with. */
+  previous?: number;
+}
+
+/**
+ * This year's months as columns, last year's beside them in the lighter ink.
+ *
+ * <p>Laid out in CSS rather than SVG. The columns are rectangles on a baseline
+ * with text under them, which flexbox already describes; an SVG would need its
+ * own text scaling and a viewBox that fights the responsive column the page
+ * puts it in.
+ */
+export function ColumnChart({
+  columns,
+  seriesLabel,
+  previousLabel,
   format,
-  height = 168,
+  tickFormat,
+  height = 176,
 }: {
-  bars: Bar[];
-  seriesA: string;
-  seriesB?: string;
-  /** Renders a raw value for the tooltip — money or a plain count. */
+  columns: Column[];
+  /** Names this year's columns: the year itself. */
+  seriesLabel: string;
+  /** Names last year's columns; absent when there is nothing to compare with. */
+  previousLabel?: string;
+  /** A value in full, for the tooltip. */
   format: (_value: number) => string;
+  /** A value in short, for the axis. */
+  tickFormat: (_value: number) => string;
   height?: number;
 }) {
   const c = useColors();
-  const colors = useSeriesColors();
+  const ink = useCompareColors();
   const [hover, setHover] = useState<number | null>(null);
   const labelId = useId();
+  const compare = previousLabel !== undefined;
 
-  // One scale for both series — never a second axis. Zero-height bars still
-  // render a 2px stub so an empty month reads as "nothing here" rather than as
-  // a gap in the chart.
-  const max = Math.max(1, ...bars.flatMap((b) => [b.a, b.b ?? 0]));
-  const scale = (v: number) => Math.max(v > 0 ? 2 : 0, Math.round((v / max) * height));
+  const ticks = niceTicks(columns.flatMap((col) => [col.value, col.previous ?? 0]));
+  const lo = ticks[0];
+  const hi = Math.max(ticks[ticks.length - 1], lo + 1);
+  const y = (v: number) => ((v - lo) / (hi - lo)) * height;
+  const zero = y(0);
 
-  return (
-    <div style={{ position: 'relative' }}>
-      <div
-        style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: height + 4 }}
-        role="img"
-        aria-labelledby={labelId}
+  const bar = (value: number, color: string) => {
+    // A small month keeps 2px beside a big one rather than vanishing; only
+    // a month with nothing in it draws nothing.
+    const size = value === 0 ? 0 : Math.max(2, Math.abs(y(value) - zero));
+    return (
+      <span
+        style={{
+          position: 'relative',
+          width: compare ? 'min(14px, 40%)' : 'min(24px, 60%)',
+          height: '100%',
+        }}
       >
-        {bars.map((bar, i) => (
-          <div
-            key={bar.label + i}
-            onMouseEnter={() => setHover(i)}
-            onMouseLeave={() => setHover(null)}
-            style={{
-              flex: 1,
-              display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'center',
-              // The 2px surface gap between paired bars, so the two series stay
-              // separable without relying on hue.
-              gap: 2,
-              height: '100%',
-              borderRadius: 4,
-              background: hover === i ? c.surfaceHover : 'transparent',
-              cursor: 'default',
-            }}
-          >
-            <span
-              style={{
-                width: seriesB ? '38%' : '62%',
-                height: scale(bar.a),
-                background: colors.a,
-                borderRadius: '4px 4px 0 0',
-                transition: 'height 0.25s ease',
-              }}
-            />
-            {seriesB && (
-              <span
-                style={{
-                  width: '38%',
-                  height: scale(bar.b ?? 0),
-                  background: colors.b,
-                  borderRadius: '4px 4px 0 0',
-                  transition: 'height 0.25s ease',
-                }}
-              />
-            )}
-          </div>
-        ))}
-      </div>
-
-      <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-        {bars.map((bar, i) => (
-          <div
-            key={bar.label + i}
-            style={{
-              flex: 1,
-              textAlign: 'center',
-              fontSize: '0.68rem',
-              color: hover === i ? c.text : c.textSubtle,
-              fontVariantNumeric: 'tabular-nums',
-            }}
-          >
-            {bar.label}
-          </div>
-        ))}
-      </div>
-
-      {/* Tooltip rather than a number on every bar: twelve labelled values is
-          noise, and the table below carries all of them anyway. */}
-      {hover !== null && (
-        <div
+        <span
           style={{
             position: 'absolute',
-            top: -6,
-            left: `${((hover + 0.5) / bars.length) * 100}%`,
-            transform: 'translate(-50%, -100%)',
-            background: c.surface,
-            border: `1px solid ${c.border}`,
-            borderRadius: 8,
-            boxShadow: c.overlayShadow,
-            padding: '8px 10px',
-            fontSize: '0.78rem',
-            whiteSpace: 'nowrap',
-            pointerEvents: 'none',
-            zIndex: 2,
+            left: 0,
+            right: 0,
+            bottom: value < 0 ? zero - size : zero,
+            height: size,
+            background: color,
+            // The data end is rounded, the baseline end square.
+            borderRadius: value < 0 ? '0 0 4px 4px' : '4px 4px 0 0',
+            transition: 'height 0.25s ease, bottom 0.25s ease',
           }}
-        >
-          <div style={{ fontWeight: 600, color: c.text, marginBottom: 4 }}>
-            {bars[hover].title ?? bars[hover].label}
+        />
+      </span>
+    );
+  };
+
+  return (
+    <div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 10 }}>
+        <div style={{ position: 'relative', height }} aria-hidden="true">
+          {/* Sizes the column to its widest label; the visible ones are placed absolutely. */}
+          <div style={{ visibility: 'hidden', height: 0, overflow: 'hidden', fontSize: '0.68rem' }}>
+            {ticks.map((t) => (
+              <div key={t}>{tickFormat(t)}</div>
+            ))}
           </div>
-          <TooltipRow color={colors.a} label={seriesA} value={format(bars[hover].a)} />
-          {seriesB && (
-            <TooltipRow color={colors.b} label={seriesB} value={format(bars[hover].b ?? 0)} />
+          {ticks.map((t) => (
+            <span
+              key={t}
+              style={{
+                position: 'absolute',
+                right: 0,
+                bottom: y(t),
+                transform: 'translateY(50%)',
+                fontSize: '0.68rem',
+                lineHeight: 1,
+                color: c.textSubtle,
+                fontVariantNumeric: 'tabular-nums',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {tickFormat(t)}
+            </span>
+          ))}
+        </div>
+
+        <div style={{ position: 'relative', height }} role="img" aria-labelledby={labelId}>
+          {ticks.map((t) => (
+            <span
+              key={t}
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: y(t),
+                height: 1,
+                // The zero line is the baseline the columns grow from; the
+                // others only help the eye across.
+                background: t === 0 ? c.border : c.borderSoft,
+              }}
+            />
+          ))}
+          <div style={{ position: 'absolute', inset: 0, display: 'flex', gap: 6 }}>
+            {columns.map((col, i) => (
+              <div
+                key={col.title}
+                onMouseEnter={() => setHover(i)}
+                onMouseLeave={() => setHover(null)}
+                style={{
+                  flex: 1,
+                  display: 'flex',
+                  justifyContent: 'center',
+                  // The 2px surface gap between a month's two columns.
+                  gap: 2,
+                  borderRadius: 4,
+                  background: hover === i ? c.surfaceHover : 'transparent',
+                }}
+              >
+                {compare && bar(col.previous ?? 0, ink.previous)}
+                {bar(col.value, ink.current)}
+              </div>
+            ))}
+          </div>
+
+          {/* A tooltip rather than a number on every column: twelve labelled
+              values are noise, and the table below carries all of them. */}
+          {hover !== null && (
+            <div
+              style={{
+                position: 'absolute',
+                top: -6,
+                left: `${((hover + 0.5) / columns.length) * 100}%`,
+                transform: 'translate(-50%, -100%)',
+                background: c.surface,
+                border: `1px solid ${c.border}`,
+                borderRadius: 8,
+                boxShadow: c.overlayShadow,
+                padding: '8px 10px',
+                fontSize: '0.78rem',
+                whiteSpace: 'nowrap',
+                pointerEvents: 'none',
+                zIndex: 2,
+              }}
+            >
+              <div style={{ fontWeight: 600, color: c.text, marginBottom: 4 }}>
+                {columns[hover].title}
+              </div>
+              <TooltipRow
+                color={ink.current}
+                label={seriesLabel}
+                value={format(columns[hover].value)}
+              />
+              {compare && (
+                <TooltipRow
+                  color={ink.previous}
+                  label={previousLabel}
+                  value={format(columns[hover].previous ?? 0)}
+                />
+              )}
+            </div>
           )}
         </div>
-      )}
+
+        <div />
+        <div style={{ display: 'flex', gap: 6, marginTop: 6 }} aria-hidden="true">
+          {columns.map((col, i) => (
+            <div
+              key={col.title}
+              style={{
+                flex: 1,
+                textAlign: 'center',
+                fontSize: '0.68rem',
+                color: hover === i ? c.text : c.textSubtle,
+              }}
+            >
+              {col.label}
+            </div>
+          ))}
+        </div>
+      </div>
 
       <span id={labelId} style={SR_ONLY}>
-        {seriesB ? `${seriesA}, ${seriesB}` : seriesA}
+        {compare ? `${seriesLabel}, ${previousLabel}` : seriesLabel}
       </span>
     </div>
   );
@@ -188,19 +272,98 @@ function TooltipRow({ color, label, value }: { color: string; label: string; val
   const c = useColors();
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: c.textMuted }}>
+      {/* A line key, not a box: at tooltip density a filled box is ink doing a label's job. */}
       <span
-        style={{ width: 8, height: 8, borderRadius: 2, background: color, flexShrink: 0 }}
+        style={{ width: 10, height: 3, borderRadius: 2, background: color, flexShrink: 0 }}
         aria-hidden="true"
       />
       {label}
-      {/* Value in text ink, never the series colour. */}
-      <span style={{ marginLeft: 'auto', color: c.text, fontWeight: 600 }}>{value}</span>
+      {/* The value in text ink, never the series colour. */}
+      <span style={{ marginLeft: 'auto', paddingLeft: 12, color: c.text, fontWeight: 600 }}>
+        {value}
+      </span>
+    </div>
+  );
+}
+
+/** Names this year and last year. Always rendered when both are drawn: identity is never colour alone. */
+export function CompareLegend({ current, previous }: { current: string; previous?: string }) {
+  const c = useColors();
+  const ink = useCompareColors();
+  if (previous === undefined) return null;
+  return (
+    <div style={{ display: 'flex', gap: 16, fontSize: '0.8rem', color: c.textMuted }}>
+      {[
+        { label: previous, color: ink.previous },
+        { label: current, color: ink.current },
+      ].map((s) => (
+        <span key={s.label} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span
+            style={{ width: 10, height: 10, borderRadius: 3, background: s.color }}
+            aria-hidden="true"
+          />
+          {s.label}
+        </span>
+      ))}
     </div>
   );
 }
 
 /**
- * Horizontal bars for a ranked list — statuses, packages.
+ * A tile's trend: one value a month, in last year's lighter ink, with the
+ * latest month marked in this year's. Decoration beside a figure that already
+ * says everything, so screen readers skip it; the months are in the tables.
+ */
+export function Sparkline({
+  values,
+  width = 96,
+  height = 28,
+}: {
+  values: number[];
+  width?: number;
+  height?: number;
+}) {
+  const c = useColors();
+  const ink = useCompareColors();
+  if (values.length < 2) return null;
+  // Room for the end dot and its ring.
+  const pad = 6;
+  const lo = Math.min(0, ...values);
+  const hi = Math.max(...values);
+  const span = hi - lo || 1;
+  const x = (i: number) => pad + (i * (width - 2 * pad)) / (values.length - 1);
+  const y = (v: number) => height - pad - ((v - lo) / span) * (height - 2 * pad);
+  const last = values.length - 1;
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      aria-hidden="true"
+      focusable="false"
+    >
+      <polyline
+        points={values.map((v, i) => `${x(i)},${y(v)}`).join(' ')}
+        fill="none"
+        stroke={ink.previous}
+        strokeWidth={2}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+      <circle
+        cx={x(last)}
+        cy={y(values[last])}
+        r={4}
+        fill={ink.current}
+        stroke={c.surface}
+        strokeWidth={2}
+      />
+    </svg>
+  );
+}
+
+/**
+ * Horizontal bars for a ranked list — packages, photographers.
  *
  * <p>Horizontal because the labels are words, and words under a vertical bar
  * either truncate or tilt. Ranked biggest-first, and every row carries its own
@@ -211,17 +374,17 @@ export function RankedBars({
   rows,
   format,
 }: {
-  rows: { label: string; value: number; hint?: string }[];
+  rows: { key: string; label: string; value: number; hint?: string }[];
   format: (_value: number) => string;
 }) {
   const c = useColors();
-  const colors = useSeriesColors();
+  const ink = useCompareColors();
   const max = Math.max(1, ...rows.map((r) => r.value));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {rows.map((row) => (
-        <div key={row.label}>
+        <div key={row.key}>
           <div
             style={{
               display: 'flex',
@@ -244,35 +407,13 @@ export function RankedBars({
               style={{
                 width: `${Math.max(2, (row.value / max) * 100)}%`,
                 height: '100%',
-                background: colors.a,
+                background: ink.current,
                 borderRadius: 999,
                 transition: 'width 0.25s ease',
               }}
             />
           </div>
         </div>
-      ))}
-    </div>
-  );
-}
-
-/** Legend. Always rendered for two series — identity is never colour alone. */
-export function Legend({ a, b }: { a: string; b: string }) {
-  const c = useColors();
-  const colors = useSeriesColors();
-  return (
-    <div style={{ display: 'flex', gap: 16, fontSize: '0.8rem', color: c.textMuted }}>
-      {[
-        { label: a, color: colors.a },
-        { label: b, color: colors.b },
-      ].map((s) => (
-        <span key={s.label} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span
-            style={{ width: 10, height: 10, borderRadius: 3, background: s.color }}
-            aria-hidden="true"
-          />
-          {s.label}
-        </span>
       ))}
     </div>
   );

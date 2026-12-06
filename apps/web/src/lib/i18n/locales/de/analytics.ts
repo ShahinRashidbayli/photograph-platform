@@ -1,43 +1,69 @@
 import type { EnAnalytics } from '../en/analytics';
 
-/** Berichte zu Rechnungen, Zahlungseingängen und Buchungen — siehe englische Datei für die Regel dahinter. */
+/** Berichte — siehe englische Datei für die Regel dahinter. Begriffe wie im GLOSSARY.md, nie „Umsatz“. */
 export const analytics: Record<keyof EnAnalytics, string> = {
+  'analytics.title': 'Berichte',
   'analytics.year': 'Jahr',
   'analytics.month': 'Monat',
   'analytics.loading': 'Zahlen werden geladen…',
   'analytics.loadError': 'Ihre Berichte konnten nicht geladen werden.',
   'analytics.showTable': 'Zahlen als Tabelle anzeigen',
-  'analytics.invoiced': 'In Rechnung gestellt',
-  'analytics.collected': 'Eingegangen',
   'analytics.lockedTitle': 'Berichte gehören zu Studio',
   'analytics.lockedBody':
-    'Berichte darüber, was Sie in Rechnung gestellt haben, was eingegangen ist und wie Ihre Buchungen liefen, werten aus, was Sie bereits getan haben — Rechnungen, Zahlungen, Buchungen und Leads. Sie sind im Studio-Tarif enthalten.',
+    'Berichte darüber, was Sie gebucht, in Rechnung gestellt und eingenommen haben und was aus Ihren Anfragen wurde, werten aus, was Sie bereits getan haben. Sie sind im Studio-Tarif enthalten.',
   'analytics.lockedCta': 'Tarif ansehen',
   'analytics.emptyTitle': 'In diesem Jahr noch nichts',
   'analytics.emptyBody':
-    'Sobald Sie eine Rechnung stellen oder ein Shooting buchen, erscheinen die Zahlen dieses Jahres hier. Nichts wird geschätzt — ein leeres Jahr bleibt leer.',
+    'Sobald eine Anfrage eingeht, Sie ein Shooting buchen oder eine Rechnung stellen, erscheinen die Zahlen dieses Jahres hier. Nichts wird geschätzt — ein leeres Jahr bleibt leer.',
 
-  'analytics.revenue.title': 'In Rechnung gestellt und eingegangen',
-  'analytics.revenue.subtitle':
-    'Was Sie in Rechnung gestellt haben und was tatsächlich eingegangen ist. Ein Storno zählt in dem Monat, in dem es ausgestellt wurde, wie in Ihrem DATEV-Export; eine Zahlung in dem Monat, in dem das Geld eingegangen ist.',
-  'analytics.revenue.summary': 'Das Jahr auf einen Blick',
-  'analytics.revenue.byMonth': 'Monat für Monat',
-  'analytics.revenue.outstanding': 'Noch offen',
-  'analytics.revenue.outstandingHint': 'aus den Rechnungen dieses Jahres',
-  'analytics.revenue.averageInvoice': 'Durchschnittliche Rechnung',
-  'analytics.revenue.invoiceCount': 'aus {count} Rechnungen',
+  'analytics.window.compared': '{range}, im Vergleich zu {previous}',
+  'analytics.window.ahead':
+    '{range}: die bisher gebuchten Shootings. Kein früheres Jahr ist damit vergleichbar, daher gibt es keinen Vergleich.',
 
-  'analytics.reports.title': 'Buchungsberichte',
-  'analytics.reports.subtitle':
-    'Wann Sie ausgelastet waren, was aus Ihren Leads wurde und welche Pakete sich verkaufen.',
-  'analytics.reports.summary': 'Das Jahr auf einen Blick',
-  'analytics.reports.bookings': 'Buchungen',
-  'analytics.reports.byMonth': 'Buchungen pro Monat',
-  'analytics.reports.byStatus': 'Wie sie ausgingen',
-  'analytics.reports.byPhotographer': 'Wer hat was fotografiert',
-  'analytics.reports.unassigned': 'Nicht zugewiesen',
-  'analytics.reports.packages': 'Pakete, die sich verkaufen',
-  'analytics.reports.leads': 'Leads',
-  'analytics.reports.converted': 'Wurden zu Buchungen',
-  'analytics.reports.conversionRate': '{percent} der Leads',
+  'analytics.group.money': 'Finanzen',
+  'analytics.group.work': 'Buchungen und Anfragen',
+  'analytics.booked': 'Gebucht',
+  'analytics.invoiced': 'In Rechnung gestellt',
+  'analytics.collected': 'Eingegangen',
+  'analytics.averageBookingValue': 'Durchschnittlicher Buchungswert',
+  'analytics.stillToShoot': 'Noch anstehend in {year}',
+  'analytics.stillToShootCount_one': '{count} Buchung nach heute',
+  'analytics.stillToShootCount_other': '{count} Buchungen nach heute',
+  'analytics.billableBookings': 'Feste Buchungen',
+  'analytics.enquiries': 'Anfragen',
+  'analytics.winRate': 'Abschlussquote',
+  'analytics.winRateHint': '{won} von {enquiries} gewonnen',
+
+  'analytics.change.vsLastYear': '{change} zum Vorjahr',
+  'analytics.change.points': '{points} Pp.',
+  'analytics.change.new': 'Neu',
+
+  'analytics.money.title': 'Finanzen nach Monat',
+  'analytics.money.show': 'Angezeigte Kennzahl',
+  'analytics.outstanding': 'Noch offen',
+  'analytics.outstandingHint': 'aus den Rechnungen von {year}, Stand heute',
+  'analytics.overdue': 'Überfällig',
+  'analytics.overdueCount_one': '{count} Rechnung',
+  'analytics.overdueCount_other': '{count} Rechnungen',
+  'analytics.averageInvoice': 'Durchschnittliche Rechnung',
+  'analytics.averageInvoiceCount_one': 'aus {count} Rechnung',
+  'analytics.averageInvoiceCount_other': 'aus {count} Rechnungen',
+
+  'analytics.bookings.title': 'Feste Buchungen nach Monat',
+  'analytics.enquiries.title': 'Anfragen nach Monat',
+  'analytics.enquiries.source': 'Quelle',
+  'analytics.enquiries.won': 'Gewonnen',
+
+  'analytics.packages.title': 'Pakete',
+  'analytics.packages.package': 'Paket',
+  'analytics.packages.none': 'Kein Paket',
+  'analytics.packages.other': 'Weitere Pakete',
+  'analytics.share': 'Anteil',
+
+  'analytics.photographers.title': 'Wer hat was fotografiert',
+  'analytics.photographers.unassigned': 'Nicht zugewiesen',
+
+  'analytics.outcome.title': 'Was aus den Shootings wurde',
+  'analytics.notHappening': 'Findet nicht statt',
+  'analytics.outcome.share': '{percent} aller',
 };

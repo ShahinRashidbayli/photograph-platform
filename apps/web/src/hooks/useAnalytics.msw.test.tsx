@@ -7,7 +7,7 @@ import { useCreateInquiryRequest } from '@/hooks/useInquiryRequests';
 import { bookingsQueryKey } from '@/hooks/useBookings';
 
 /**
- * The revenue/reports data and the client's session request, against a faked
+ * The Reports data and the client's session request, against a faked
  * API. Pins what useAnalytics did as a hand-rolled loader: a 402 is "locked",
  * not an error, and choosing a year re-reads for that year.
  */
@@ -20,7 +20,7 @@ function wrapper() {
 }
 
 function figures(year: number) {
-  return { year, availableYears: [2025, 2026], revenue: {}, bookings: {} };
+  return { year, availableYears: [2026, 2025] };
 }
 
 describe('useAnalytics', () => {

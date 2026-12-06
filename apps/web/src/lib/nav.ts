@@ -14,8 +14,8 @@ import type { TranslationKey } from '@/lib/i18n';
 // an uppercase section header for grouping signal without using horizontal
 // dividers.
 //
-// The analytics group is conditional: /revenue and /reports are Studio's
-// ANALYTICS capability. It used to be filtered out entirely, on the reasoning
+// The analytics group is conditional: /reports is Studio's ANALYTICS
+// capability. It used to be filtered out entirely, on the reasoning
 // that a sidebar is a list of places you can go and linking there would land a
 // Starter photographer on a screen the API answers with 402. The objection was
 // about the destination, not the row — so the row is now shown with a plan
@@ -48,7 +48,6 @@ export type NavIconKey =
   | 'studios'
   | 'learning'
   | 'gear'
-  | 'revenue'
   | 'reports'
   | 'payments'
   | 'documents';
@@ -193,17 +192,15 @@ export const PHOTOGRAPHER_NAV: NavGroup[] = [
       { labelKey: 'nav.gear', href: '/community/gear', icon: 'gear', soon: true },
     ],
   },
-  // Both pages read real figures now — Invoiced and Collected from issued
-  // invoices and succeeded payments, reports from bookings, leads and
-  // packages — so they are linked. Shown with a plan badge on a tier without ANALYTICS.
+  // One Reports page: Booked, Invoiced and Collected and the year's bookings
+  // and Enquiries, each against last year. It replaced a separate Invoiced &
+  // Collected page, whose old address redirects to it. Shown with a plan badge
+  // on a tier without ANALYTICS.
   {
     titleKey: 'nav.section.analytics',
     mode: 'workspace',
     capability: 'ANALYTICS',
-    items: [
-      { labelKey: 'nav.revenue', href: '/revenue', icon: 'revenue' },
-      { labelKey: 'nav.reports', href: '/reports', icon: 'reports' },
-    ],
+    items: [{ labelKey: 'nav.reports', href: '/reports', icon: 'reports' }],
   },
 ];
 

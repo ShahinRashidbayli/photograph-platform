@@ -296,7 +296,10 @@ textarea::placeholder {
  * labels over headings, and cards inside cards. */
 .lp-root {
   --lp-bg: #faf8f5;
-  --lp-band: #f3efe9;
+  /* A step further from the page than it was (#f3efe9, 1.08:1 against it),
+     where the bands and the page read as one tone. Darker still and the accent
+     word would drop under 4.5:1 should it ever sit on the band. */
+  --lp-band: #f0ebe3;
   --lp-surface: #ffffff;
   --lp-text: #1c1917;
   --lp-muted: #57514b;
@@ -354,14 +357,12 @@ textarea::placeholder {
   --pv-green: #2f6b3a;
   --pv-amber-bg: #f8ecd2;
   --pv-amber: #835510;
-  --pv-blue-bg: #e7ecf3;
-  --pv-blue: #3a5578;
   --pv-grey-bg: #efebe5;
   --pv-grey: #57514b;
 }
 html[data-theme='dark'] .lp-root {
   --lp-bg: #0f0e0d;
-  --lp-band: #161412;
+  --lp-band: #1a1815;
   --lp-surface: #1c1a17;
   --lp-text: #f3efe9;
   --lp-muted: #bab2a7;
@@ -387,8 +388,6 @@ html[data-theme='dark'] .lp-root {
   --pv-green: #9bd3a5;
   --pv-amber-bg: rgba(226, 170, 80, 0.14);
   --pv-amber: #e8c27f;
-  --pv-blue-bg: rgba(130, 160, 205, 0.16);
-  --pv-blue: #aec2df;
   --pv-grey-bg: rgba(243, 239, 233, 0.08);
   --pv-grey: #bab2a7;
 }
@@ -423,6 +422,8 @@ html[data-theme='dark'] .lp-root {
 }
 .lp-band {
   background: var(--lp-band);
+  /* The tone alone is a quiet step; a hairline says where the band starts. */
+  border-block: 1px solid var(--lp-line);
 }
 .lp-dark {
   background: var(--lp-dark);
@@ -441,7 +442,8 @@ html[data-theme='dark'] .lp-root {
   font-size: clamp(2.5rem, 4.6vw, 4rem);
   font-weight: 500;
   line-height: 1.02;
-  letter-spacing: -0.04em;
+  /* -0.04em closed the gaps in "ll", "oo" and "eT" at display size. */
+  letter-spacing: -0.03em;
   margin: 0;
   text-wrap: balance;
 }
@@ -449,7 +451,7 @@ html[data-theme='dark'] .lp-root {
   font-size: clamp(2.1rem, 3.8vw, 3.5rem);
   font-weight: 500;
   line-height: 1.04;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
   margin: 0;
   text-wrap: balance;
 }
@@ -463,6 +465,25 @@ html[data-theme='dark'] .lp-root {
 }
 .lp-dark .lp-lede {
   color: var(--lp-dark-muted);
+}
+/* Section heads, in two shapes so the page does not repeat one: the title
+   with its lede beside it, bottoms aligned (product, galleries), or the title
+   centred over a full-width row (formats, workflow). Every section used to
+   open on a two-line title at the left with nothing to its right, and the
+   galleries' lede floated to the far edge, on a line of its own. */
+.lp-head {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 24px 64px;
+  align-items: end;
+}
+.lp-head .lp-lede {
+  margin: 0;
+}
+.lp-head-center {
+  max-width: 760px;
+  margin-inline: auto;
+  text-align: center;
 }
 .lp-head-row {
   display: flex;
@@ -823,6 +844,8 @@ html:not([data-theme='dark']) .lp-root .lp-dark[data-tone='theme'] {
   --lp-dark-text: var(--lp-text);
   --lp-dark-muted: var(--lp-muted);
   --lp-dark-line: var(--lp-line);
+  /* A band like the others, edged at both ends (the hero draws the top one). */
+  border-bottom: 1px solid var(--lp-line);
 }
 
 /* Ink rings on paper; the charcoal rule above draws them light. */
@@ -989,7 +1012,9 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
 .lp-art-card {
   position: absolute;
   right: -28px;
-  top: 64px;
+  /* Over the browser bar and the top of the photograph, above the couple's
+     faces: at 64px it sat on the bride's face below about 1400px. */
+  top: -40px;
   width: 270px;
   border-radius: 14px;
   padding: 16px 18px;
@@ -1071,10 +1096,6 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   background: var(--pv-amber-bg);
   color: var(--pv-amber);
 }
-.lp-chip-blue {
-  background: var(--pv-blue-bg);
-  color: var(--pv-blue);
-}
 .lp-chip-grey {
   background: var(--pv-grey-bg);
   color: var(--pv-grey);
@@ -1082,6 +1103,10 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
 .lp-chip-solid {
   background: var(--pv-text);
   color: var(--pv-on-text);
+}
+.lp-chip-outline {
+  box-shadow: inset 0 0 0 1px var(--pv-text);
+  color: var(--pv-text);
 }
 
 /* Browser chrome around a preview (the booking page, the client gallery) */
@@ -1190,6 +1215,9 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   flex-direction: column;
   border-bottom: 1px solid var(--lp-line);
 }
+/* Every title in full ink: greyed, the unselected ones read as disabled, not
+   as the next thing to click. The selected one carries a 2px rule and a filled
+   dot; the others an open ring that fills on hover, like a radio. */
 .lp-tab {
   text-align: left;
   background: none;
@@ -1197,15 +1225,15 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   border-top: 1px solid var(--lp-line);
   padding: 22px 0;
   font: inherit;
-  color: var(--lp-muted);
+  color: var(--lp-text);
   cursor: pointer;
   transition:
     border-color 150ms ease-out,
-    color 150ms ease-out;
+    box-shadow 150ms ease-out;
 }
 .lp-tab[aria-selected='true'] {
   border-top-color: var(--lp-line-strong);
-  color: var(--lp-text);
+  box-shadow: 0 -1px 0 var(--lp-line-strong);
 }
 .lp-tab-title {
   display: flex;
@@ -1218,11 +1246,22 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--lp-line);
-  transition: background-color 150ms ease-out;
+  box-shadow: inset 0 0 0 1.5px var(--lp-subtle);
+  transition:
+    background-color 150ms ease-out,
+    box-shadow 150ms ease-out;
 }
 .lp-tab[aria-selected='true'] .lp-tab-dot {
   background: var(--lp-ink);
+  box-shadow: inset 0 0 0 1.5px var(--lp-ink);
+}
+@media (hover: hover) and (min-width: 861px) {
+  .lp-tab[aria-selected='false']:hover {
+    border-top-color: var(--lp-subtle);
+  }
+  .lp-tab[aria-selected='false']:hover .lp-tab-dot {
+    box-shadow: inset 0 0 0 1.5px var(--lp-ink);
+  }
 }
 .lp-tab-text {
   display: block;
@@ -1242,6 +1281,9 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   padding: 32px;
   box-sizing: border-box;
   display: flex;
+  /* The frame is as tall as the tab list; the screen keeps its own height in
+     the middle of it. Stretched, the leads screen was half empty. */
+  align-items: center;
 }
 .lp-panel {
   flex: 1;
@@ -1276,11 +1318,34 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   border-color: var(--pv-text);
   color: var(--pv-on-text);
 }
+/* Wider than the panel's content by a 12px inset each side, so a selected
+   row's tint has room around its text while the columns still line up with
+   the panel's title. `separate`: a collapsed table ignores the tint's radius. */
 .lp-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: 18px;
+  width: calc(100% + 24px);
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 18px -12px 0;
   font-variant-numeric: tabular-nums;
+}
+.lp-table th:first-child,
+.lp-table td:first-child {
+  padding-left: 12px;
+}
+.lp-table th:last-child,
+.lp-table td:last-child {
+  padding-right: 12px;
+}
+/* The row the actions under the table belong to. */
+.lp-table tr[data-selected] td {
+  background: var(--pv-bar);
+  border-bottom-color: transparent;
+}
+.lp-table tr[data-selected] td:first-child {
+  border-radius: 8px 0 0 8px;
+}
+.lp-table tr[data-selected] td:last-child {
+  border-radius: 0 8px 8px 0;
 }
 .lp-table th {
   font-weight: 500;
@@ -1333,16 +1398,19 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   box-shadow: var(--lp-shadow-lg);
   color: var(--pv-text);
 }
+/* The words sit in the sky, clear of the couple: centred, the title crossed
+   the groom's head and the byline ran over the two of them. The shade is
+   darkest behind the words and lifts toward the field. */
 .lp-cover {
   position: relative;
   height: clamp(240px, 28vw, 380px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   text-align: center;
   color: #ffffff;
-  padding: 0 24px;
+  padding: clamp(24px, 4vw, 52px) 24px 0;
 }
 .lp-cover-img {
   object-fit: cover;
@@ -1352,7 +1420,12 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   content: '';
   position: absolute;
   inset: 0;
-  background: rgba(12, 11, 10, 0.4);
+  background: linear-gradient(
+    180deg,
+    rgba(12, 11, 10, 0.58) 0%,
+    rgba(12, 11, 10, 0.42) 50%,
+    rgba(12, 11, 10, 0.2) 100%
+  );
 }
 .lp-cover > :not(img) {
   position: relative;
@@ -1457,20 +1530,29 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 32px;
 }
-.lp-flow::before {
+/* Each step draws the line to the next one, through the gap, so it ends at the
+   last stop: drawn across the whole row it ran on past "Gallery" and the
+   sequence looked unfinished. */
+.lp-flow li:not(:last-child)::before {
   content: '';
   position: absolute;
   left: 0;
-  right: 0;
+  right: -32px;
   top: 6px;
   height: 1px;
   background: var(--lp-line-strong);
   opacity: 0.25;
 }
+/* A column, so each step's data line sits at the foot of the row whatever
+   its sentence's length: after a one-line sentence it rode a line higher than
+   its neighbours. */
 .lp-flow li {
   position: relative;
+  display: flex;
+  flex-direction: column;
 }
 .lp-flow-dot {
+  position: relative;
   display: block;
   width: 13px;
   height: 13px;
@@ -1490,7 +1572,8 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
 }
 .lp-flow .lp-mono {
   display: block;
-  margin-top: 14px;
+  margin-top: auto;
+  padding-top: 14px;
   font-size: 0.78rem;
   color: var(--lp-subtle);
 }
@@ -1716,6 +1799,23 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
 }
 
 /* Closing + footer: one dark block */
+.lp-close {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 760px;
+  margin-inline: auto;
+  text-align: center;
+}
+.lp-close .lp-lede {
+  margin-top: 18px;
+  font-size: 1.1rem;
+}
+.lp-close .lp-actions {
+  align-self: stretch;
+  justify-content: center;
+  margin-top: 32px;
+}
 .lp-footer {
   font-size: 0.95rem;
   padding-block: clamp(80px, 10vw, 128px) 40px;
@@ -1760,10 +1860,15 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
 }
 
 /* Breakpoints */
-@media (max-width: 1180px) {
-  /* No gutter left to hang the card into. */
+@media (max-width: 1260px) {
+  /* Narrower, the booking page shrinks and the faces move under the card
+     wherever it hangs. The photograph is portrait, cropped to a strip, so it
+     cannot slide sideways out of the way; the card moves under the page. */
   .lp-art-card {
-    right: 12px;
+    position: relative;
+    top: auto;
+    right: auto;
+    margin: 16px 0 0 auto;
   }
 }
 @media (max-width: 1024px) {
@@ -1771,7 +1876,7 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     row-gap: 48px;
   }
-  .lp-flow::before {
+  .lp-flow li::before {
     display: none;
   }
   .lp-plans {
@@ -1786,6 +1891,9 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   }
 }
 @media (max-width: 860px) {
+  .lp-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
   /* Product tabs: one scrolling row of titles over the screen they switch,
      with the selected feature's sentence between them. */
   .lp-tabs-layout {
@@ -1811,6 +1919,7 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   .lp-tab[aria-selected='true'] {
     background: var(--lp-ink);
     border-color: var(--lp-ink);
+    box-shadow: none;
     color: var(--lp-on-ink);
   }
   .lp-tab-dot,

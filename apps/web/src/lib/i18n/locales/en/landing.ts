@@ -73,8 +73,8 @@ export const landing = {
   'landing.facts.fee': 'transaction fee from the Pro plan',
   'landing.facts.retentionValue': '2 years',
   'landing.facts.retention': 'galleries stay online on the Studio plan',
-  'landing.facts.invoicesValue': 'GoBD',
-  'landing.facts.invoices': 'compliant invoices, also under §\u00a019 UStG',
+  'landing.facts.linkValue': '1 link',
+  'landing.facts.link': 'per gallery — your clients need no account',
 
   // ── Product tabs ─────────────────────────────────────────────────────────
   'landing.product.title': 'Everything about a shoot, on one page.',
@@ -120,7 +120,7 @@ export const landing = {
   'landing.product.statusDraft': 'Draft',
   'landing.product.sendForSignature': 'Send for signature',
   'landing.product.pdf': 'PDF',
-  'landing.product.paymentsSummary': '{amount} received in July',
+  'landing.product.paymentsSummary': '{amount} received this month',
   'landing.product.payDepositSepa': 'Deposit · SEPA',
   'landing.product.payBalance': 'Balance',
   'landing.product.payFullCard': 'Full amount · card',
@@ -177,11 +177,11 @@ export const landing = {
   'landing.flow.galleryText': 'The pictures in a private gallery.',
   'landing.flow.galleryData': '{count} photos delivered',
   'landing.de.title': 'Built for the German market.',
-  'landing.de.dsgvoTitle': 'DSGVO-konform',
+  'landing.de.dsgvoTitle': 'GDPR-compliant',
   'landing.de.dsgvoText': 'Retention limits and deletion built in.',
-  'landing.de.gobdTitle': 'GoBD-konforme Rechnungen',
+  'landing.de.gobdTitle': 'GoBD-compliant invoices',
   'landing.de.gobdText': 'Created straight from the booking.',
-  'landing.de.smallBusinessTitle': 'Kleinunternehmer',
+  'landing.de.smallBusinessTitle': 'Small-business rule',
   'landing.de.smallBusinessText': 'Invoices under §\u00a019 UStG.',
   'landing.de.languagesTitle': 'German and English',
   'landing.de.languagesText': 'Switchable for you and your clients.',
@@ -245,7 +245,7 @@ export const landing = {
   'landing.faq.expiryQ': 'What happens when a gallery expires?',
   'landing.faq.expiryA':
     'Your clients get an email reminder beforehand. After expiry the gallery goes offline but is not deleted straight away — you can still bring it back for a while.',
-  'landing.faq.smallBusinessQ': 'Does it work for a Kleinunternehmer under §\u00a019 UStG?',
+  'landing.faq.smallBusinessQ': 'Does it work under the small-business rule (§\u00a019 UStG)?',
   'landing.faq.smallBusinessA':
     'Yes. Switch on the small-business rule in your settings; your invoices then show no VAT and carry the required notice.',
 

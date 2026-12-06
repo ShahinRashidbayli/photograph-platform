@@ -72,9 +72,11 @@ export const PLAN_TIERS: {
     ],
   },
   {
-    // Ordered strongest-first: Instagram DM automation is the one thing no
-    // competitor has (ROADMAP §4.5); 0% commission is the arithmetic that makes
-    // the upgrade pay for itself.
+    // What you get today first, strongest first: 0% commission is the
+    // arithmetic that makes the upgrade pay for itself. Instagram DM automation
+    // is the anchor (ROADMAP §4.5) but has not shipped, so it goes last. Second
+    // on the list, the recommended card opened on a feature nobody can use yet
+    // and looked thinner than Starter's six shipped rows.
     id: 'pro',
     tier: 'Pro',
     monthly: '39',
@@ -82,10 +84,10 @@ export const PLAN_TIERS: {
     highlighted: true,
     features: [
       { labelKey: 'landing.price.f.everythingStarter' },
-      { labelKey: 'landing.price.f.instagramDm', soon: true },
       { labelKey: 'landing.price.f.zeroCommission' },
       { labelKey: 'landing.price.f.contractsEsign' },
       { labelKey: 'landing.price.f.retention1y' },
+      { labelKey: 'landing.price.f.instagramDm', soon: true },
     ],
   },
   {

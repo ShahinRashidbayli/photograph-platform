@@ -66,8 +66,8 @@ export const landing: Record<keyof EnLanding, string> = {
   'landing.facts.fee': 'Transaktionsgebühr ab dem Pro-Tarif',
   'landing.facts.retentionValue': '2 Jahre',
   'landing.facts.retention': 'bleiben Galerien im Studio-Tarif online',
-  'landing.facts.invoicesValue': 'GoBD',
-  'landing.facts.invoices': 'konforme Rechnungen, auch nach §\u00a019 UStG',
+  'landing.facts.linkValue': '1 Link',
+  'landing.facts.link': 'pro Galerie — Ihre Kunden brauchen kein Konto',
 
   // ── Produkt ──────────────────────────────────────────────────────────────
   'landing.product.title': 'Alles zu einem Shooting, auf einer Seite.',
@@ -114,7 +114,7 @@ export const landing: Record<keyof EnLanding, string> = {
   'landing.product.statusDraft': 'Entwurf',
   'landing.product.sendForSignature': 'Zur Unterschrift senden',
   'landing.product.pdf': 'PDF',
-  'landing.product.paymentsSummary': 'Juli: {amount} eingegangen',
+  'landing.product.paymentsSummary': 'Diesen Monat: {amount} eingegangen',
   'landing.product.payDepositSepa': 'Anzahlung · SEPA',
   'landing.product.payBalance': 'Restbetrag',
   'landing.product.payFullCard': 'Gesamt · Karte',

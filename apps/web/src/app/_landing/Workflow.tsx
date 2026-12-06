@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
-import { SAMPLE } from './mock';
+import { useSample } from './mock';
 
 type Step = { titleKey: TranslationKey; textKey: TranslationKey; data: string };
 
@@ -15,6 +15,7 @@ const GERMANY: { titleKey: TranslationKey; textKey: TranslationKey }[] = [
 /** The five steps every booking moves through, in order — the line is the sequence. */
 export function Workflow() {
   const { t, format } = useTranslation();
+  const { booking } = useSample();
 
   const steps: Step[] = [
     {
@@ -25,30 +26,30 @@ export function Workflow() {
     {
       titleKey: 'landing.flow.bookingTitle',
       textKey: 'landing.flow.bookingText',
-      data: t('landing.flow.bookingData', { date: format.dateTime(SAMPLE.shootAt) }),
+      data: t('landing.flow.bookingData', { date: format.dateTime(booking.shootAt) }),
     },
     {
       titleKey: 'landing.flow.contractTitle',
       textKey: 'landing.flow.contractText',
-      data: t('landing.flow.contractData', { date: format.dayMonth(SAMPLE.contractSigned) }),
+      data: t('landing.flow.contractData', { date: format.dayMonth(booking.contractSigned) }),
     },
     {
       titleKey: 'landing.flow.paymentTitle',
       textKey: 'landing.flow.paymentText',
-      data: t('landing.flow.paymentData', { amount: format.eur(SAMPLE.depositCents) }),
+      data: t('landing.flow.paymentData', { amount: format.eur(booking.depositCents) }),
     },
     {
       titleKey: 'landing.flow.galleryTitle',
       textKey: 'landing.flow.galleryText',
       // Delivered, like the hero card says: the page tells one booking, finished.
-      data: t('landing.flow.galleryData', { count: format.number(SAMPLE.galleryPhotos) }),
+      data: t('landing.flow.galleryData', { count: format.number(booking.galleryPhotos) }),
     },
   ];
 
   return (
     <section id="workflow" className="lp-section" data-tone="theme" aria-labelledby="lp-flow-title">
       <div className="lp-wrap">
-        <h2 id="lp-flow-title" className="lp-h2" style={{ maxWidth: 720 }}>
+        <h2 id="lp-flow-title" className="lp-h2 lp-head-center">
           {t('landing.flow.title')}
         </h2>
         <ol className="lp-flow">

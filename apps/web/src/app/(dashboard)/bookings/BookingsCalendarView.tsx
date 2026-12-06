@@ -476,7 +476,7 @@ export function BookingsCalendarView({
           width: fit-content;
           margin: ${space.md} 0 ${space.sm};
           padding: 0 ${space.xxs};
-          border-radius: ${space.xs};
+          border-radius: ${radius.control};
           cursor: pointer;
         }
         .fc .fc-multimonth-title:hover { text-decoration: underline; }

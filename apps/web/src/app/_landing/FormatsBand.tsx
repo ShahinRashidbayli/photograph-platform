@@ -17,7 +17,7 @@ const FORMATS: { labelKey: TranslationKey; photo: StockPhoto; focus?: string }[]
   { labelKey: 'landing.formats.business', photo: STOCK.business, focus: 'center 25%' },
   { labelKey: 'landing.formats.couples', photo: STOCK.couples },
   { labelKey: 'landing.formats.event', photo: STOCK.event },
-  { labelKey: 'landing.formats.reportage', photo: STOCK.reportage, focus: '20% center' },
+  { labelKey: 'landing.formats.reportage', photo: STOCK.reportage, focus: '70% center' },
 ];
 
 /**

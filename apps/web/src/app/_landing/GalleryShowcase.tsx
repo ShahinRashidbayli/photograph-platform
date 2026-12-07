@@ -10,7 +10,7 @@ const GRID: { photo: StockPhoto; altKey: TranslationKey }[] = [
   { photo: STOCK.rings, altKey: 'landing.gallery.alt.rings' },
   { photo: STOCK.brideBouquet, altKey: 'landing.gallery.alt.brideBouquet' },
   { photo: STOCK.dress, altKey: 'landing.gallery.alt.dress' },
-  { photo: STOCK.shoes, altKey: 'landing.gallery.alt.shoes' },
+  { photo: STOCK.boutonniere, altKey: 'landing.gallery.alt.boutonniere' },
   { photo: STOCK.bouquet, altKey: 'landing.gallery.alt.bouquet' },
   { photo: STOCK.veil, altKey: 'landing.gallery.alt.veil' },
   { photo: STOCK.steps, altKey: 'landing.gallery.alt.steps' },

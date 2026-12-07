@@ -138,7 +138,7 @@ export const landing: Record<keyof EnLanding, string> = {
   'landing.gallery.alt.rings': 'Die beiden Eheringe in den Händen der Braut',
   'landing.gallery.alt.brideBouquet': 'Die Braut mit ihrem Strauß im Garten',
   'landing.gallery.alt.dress': 'Seine Hand auf dem Rücken ihres Kleides',
-  'landing.gallery.alt.shoes': 'Ihre Schuhe, wartend auf dem Sessel',
+  'landing.gallery.alt.boutonniere': 'Sein Anstecker kommt ans Revers, kurz vor der Trauung',
   'landing.gallery.alt.bouquet': 'Hand in Hand neben dem Brautstrauß',
   'landing.gallery.alt.veil': 'Unter dem Schleier, im Torbogen',
   'landing.gallery.alt.steps': 'Ihre Schuhe auf dem Holzsteg',

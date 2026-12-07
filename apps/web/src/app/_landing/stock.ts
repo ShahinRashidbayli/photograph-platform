@@ -12,6 +12,11 @@
  * light — and given one grade (warm, slightly desaturated, lifted blacks), so
  * frames by twenty photographers read as one studio's.
  *
+ * None may show a brand. A camera maker's logo on the reportage tile and the
+ * sign-in panel, and a shoe designer's name in the gallery, read as an
+ * endorsement of someone else's product on a page that sells ours; zoom in
+ * before choosing one (a watch dial, a lens ring, a shoe's insole).
+ *
  * Files are WebP: full-bleed frames 1600–1920px wide, tiles 900px on the long
  * edge (they render at ~320px). They are prepared by hand because the image
  * optimizer is off on purpose (next.config.mjs): whatever is in these folders
@@ -79,13 +84,13 @@ export const STOCK = {
     licence: 'CC0',
     source: `${COMMONS}Fort_Collins_wedding_embrace_(Unsplash).jpg`,
   },
-  shoes: {
-    src: '/landing/stock/g-shoes.webp',
+  boutonniere: {
+    src: '/landing/stock/g-boutonniere.webp',
     width: 900,
-    height: 600,
-    by: 'Tom The Photographer',
+    height: 596,
+    by: 'Mélanie Villeneuve',
     licence: 'CC0',
-    source: `${COMMONS}Wedding_Shoes_(Choo_Choo)_(Unsplash).jpg`,
+    source: `${COMMONS}A_groom_with_boutonniere_(Unsplash).jpg`,
   },
   bouquet: {
     src: '/landing/stock/g-bouquet.webp',
@@ -179,19 +184,21 @@ export const STOCK = {
   reportage: {
     src: '/landing/stock/f-reportage.webp',
     width: 900,
-    height: 617,
-    by: 'Clem Onojeghuo',
+    height: 600,
+    by: 'Mikael Kristenson',
     licence: 'CC0',
-    source: `${COMMONS}Photographer_taking_a_picture_(Unsplash).jpg`,
+    source: `${COMMONS}Waiting_During_The_Wedding_(Unsplash).jpg`,
   },
   // ── The sign-in pages' brand panel (components/AuthSplitLayout.tsx), credited here with the rest ───
   authPhotographer: {
+    // Cropped to a portrait from the 3:2 original: at the full width, a panel
+    // narrower than ~600px cut the camera off at its right edge.
     src: '/brand/auth-photographer.webp',
-    width: 1600,
-    height: 1067,
-    by: 'Evan Kirby',
+    width: 1224,
+    height: 1600,
+    by: 'Christian Holzinger',
     licence: 'CC0',
-    source: `${COMMONS}Fall_photographer_(Unsplash).jpg`,
+    source: `${COMMONS}Photographer_taking_a_sunset_shot_(Unsplash).jpg`,
   },
   authClient: {
     src: '/brand/auth-client.webp',

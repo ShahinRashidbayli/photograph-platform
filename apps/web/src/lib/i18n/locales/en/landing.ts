@@ -146,7 +146,7 @@ export const landing = {
   'landing.gallery.alt.rings': 'The two wedding rings in the bride’s hands',
   'landing.gallery.alt.brideBouquet': 'The bride with her bouquet in the garden',
   'landing.gallery.alt.dress': 'His hand on the back of her dress',
-  'landing.gallery.alt.shoes': 'Her shoes, waiting on the armchair',
+  'landing.gallery.alt.boutonniere': 'His boutonniere goes on, just before the ceremony',
   'landing.gallery.alt.bouquet': 'Hand in hand beside the bouquet',
   'landing.gallery.alt.veil': 'Under the veil, in the doorway',
   'landing.gallery.alt.steps': 'Their shoes on the boardwalk',

@@ -112,7 +112,10 @@ public class LeadNotificationService implements EmailRenderer<LeadNotificationSe
         String clientEmail = event.clientEmail();
         List<EmailTemplate.Row> rows = List.of(
             new EmailTemplate.Row(copy.name, event.clientName()),
-            new EmailTemplate.Row(copy.email, clientEmail, "mailto:" + clientEmail),
+            // An Enquiry from an Instagram DM has no address yet (V45).
+            clientEmail == null
+                ? new EmailTemplate.Row(copy.email, "—")
+                : new EmailTemplate.Row(copy.email, clientEmail, "mailto:" + clientEmail),
             new EmailTemplate.Row(copy.eventType, eventTypeLabel(copy, event.eventType())),
             new EmailTemplate.Row(copy.eventDate,
                 event.eventDate() == null ? "—" : copy.dateFormat.format(event.eventDate())));

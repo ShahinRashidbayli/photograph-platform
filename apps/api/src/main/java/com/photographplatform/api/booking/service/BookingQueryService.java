@@ -5,6 +5,7 @@ import com.photographplatform.api.auth.repository.UserRepository;
 import com.photographplatform.api.booking.domain.Booking;
 import com.photographplatform.api.booking.domain.BookingStatus;
 import com.photographplatform.api.booking.dto.BillableBookings;
+import com.photographplatform.api.booking.dto.BillableBookingsFor;
 import com.photographplatform.api.booking.dto.BookingConflictResponse;
 import com.photographplatform.api.booking.dto.BookingCustomer;
 import com.photographplatform.api.booking.dto.BookingResponse;
@@ -20,14 +21,22 @@ import com.photographplatform.api.common.util.Normalize;
 import com.photographplatform.api.common.util.Paging;
 import com.photographplatform.api.invoice.domain.BookingSettlement;
 import com.photographplatform.api.invoice.service.Settlement;
+import com.photographplatform.api.pricing.service.PackageService;
 import com.photographplatform.api.resource.repository.StudioResourceRepository;
 import java.time.LocalDate;
 import java.time.Month;
 import java.time.Year;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -59,9 +68,16 @@ public class BookingQueryService {
     private static final Sort BY_EVENT_DATE =
         Sort.by(Sort.Order.asc("eventDate"), Sort.Order.asc("id"));
 
+    /** Most bookings first, then most Booked; the name only so ties come out the same every time. */
+    private static final Comparator<BillableBookingsFor> BIGGEST_FIRST = Comparator
+        .comparingInt(BillableBookingsFor::count).reversed()
+        .thenComparing(Comparator.comparingLong(BillableBookingsFor::bookedCents).reversed())
+        .thenComparing(BillableBookingsFor::name, Comparator.nullsLast(Comparator.naturalOrder()));
+
     private final BookingRepository bookingRepository;
     private final StudioResourceRepository studioResourceRepository;
     private final UserRepository userRepository;
+    private final PackageService packageService;
     private final Settlement settlement;
     private final BookingMapper mapper;
 
@@ -69,12 +85,14 @@ public class BookingQueryService {
         BookingRepository bookingRepository,
         StudioResourceRepository studioResourceRepository,
         UserRepository userRepository,
+        PackageService packageService,
         Settlement settlement,
         BookingMapper mapper
     ) {
         this.bookingRepository = bookingRepository;
         this.studioResourceRepository = studioResourceRepository;
         this.userRepository = userRepository;
+        this.packageService = packageService;
         this.settlement = settlement;
         this.mapper = mapper;
     }
@@ -159,10 +177,114 @@ public class BookingQueryService {
      * by the same rule as the dashboard's {@link #bookedCents}.
      */
     public BillableBookings billableBetween(UUID tenantId, LocalDate from, LocalDate to) {
-        return new BillableBookings(
-            (int) bookingRepository.countByTenantIdAndStatusInAndEventDateBetween(
-                tenantId, BookingStatus.BILLABLE, from, to),
-            bookingRepository.sumTotalAmountCents(tenantId, BookingStatus.BILLABLE, from, to));
+        return billable(bookingRepository.totalsBetween(tenantId, BookingStatus.BILLABLE, from, to));
+    }
+
+    /*
+     * ── Counted for the report ──────────────────────────────────────────────
+     *
+     * Every figure the report takes from bookings is asked here, so the rule
+     * for which bookings count is booking's alone and the splits below add up
+     * to billableBetween over the same days.
+     */
+
+    /** Billable bookings per shoot month of {@code year}; a month without one is absent. */
+    public Map<Integer, BillableBookings> billableByMonth(UUID tenantId, int year) {
+        Year y = Year.of(year);
+        Map<Integer, BillableBookings> months = new HashMap<>();
+        for (BookingRepository.MonthTotals month : bookingRepository.totalsByMonth(
+            tenantId, BookingStatus.BILLABLE, y.atDay(1), y.atMonth(Month.DECEMBER).atEndOfMonth())) {
+            months.put(month.getShootMonth(), billable(month));
+        }
+        return months;
+    }
+
+    /** How many bookings with a shoot between {@code from} and {@code to} are Not happening. */
+    public int notHappeningBetween(UUID tenantId, LocalDate from, LocalDate to) {
+        return Math.toIntExact(
+            bookingRepository.totalsBetween(tenantId, BookingStatus.NOT_HAPPENING, from, to).getBookings());
+    }
+
+    /** Billable bookings per package, biggest first; see {@link #named} for the ones without. */
+    public List<BillableBookingsFor> billableByPackage(UUID tenantId, LocalDate from, LocalDate to) {
+        List<BookingRepository.KeyedTotals> groups =
+            bookingRepository.totalsByPackage(tenantId, BookingStatus.BILLABLE, from, to);
+        return named(groups, packageService.namesOf(tenantId, ids(groups)));
+    }
+
+    /**
+     * Billable bookings per assigned photographer, biggest first, named as the
+     * booking list names an assignee; see {@link #named} for the unassigned.
+     */
+    public List<BillableBookingsFor> billableByPhotographer(UUID tenantId, LocalDate from, LocalDate to) {
+        List<BookingRepository.KeyedTotals> groups =
+            bookingRepository.totalsByAssignee(tenantId, BookingStatus.BILLABLE, from, to);
+        Set<UUID> ids = ids(groups);
+        Map<UUID, String> names = ids.isEmpty() ? Map.of() : userRepository.findAllById(ids).stream()
+            .filter(u -> tenantId.equals(u.getTenantId()))
+            .collect(Collectors.toMap(User::getId, BookingMapper::displayName));
+        return named(groups, names);
+    }
+
+    /** The years the tenant has a shoot in, in no particular order. */
+    public List<Integer> shootYears(UUID tenantId) {
+        return bookingRepository.findShootYears(tenantId);
+    }
+
+    /**
+     * Which of these leads are Won enquiries (GLOSSARY.md): ones a Billable
+     * booking came from. Through the foreign key, never by matching
+     * addresses: the same person may enquire twice.
+     */
+    public Set<UUID> wonLeads(UUID tenantId, Collection<UUID> leadIds) {
+        return leadIds.isEmpty()
+            ? Set.of()
+            : Set.copyOf(bookingRepository.findLeadIdsBookedIn(tenantId, leadIds, BookingStatus.BILLABLE));
+    }
+
+    /** {@link #wonLeads} for a signed-in Customer's portal requests. */
+    public Set<UUID> wonInquiries(UUID tenantId, Collection<UUID> inquiryIds) {
+        return inquiryIds.isEmpty()
+            ? Set.of()
+            : Set.copyOf(bookingRepository.findInquiryIdsBookedIn(tenantId, inquiryIds, BookingStatus.BILLABLE));
+    }
+
+    private static BillableBookings billable(BookingRepository.Totals totals) {
+        return new BillableBookings(Math.toIntExact(totals.getBookings()), totals.getBooked());
+    }
+
+    private static Set<UUID> ids(List<BookingRepository.KeyedTotals> groups) {
+        return groups.stream()
+            .map(BookingRepository.KeyedTotals::getId)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+    }
+
+    /**
+     * Groups by their name, biggest first. A null id and an id nothing is
+     * named for any more (a package deleted since, a member who left) are one
+     * row with a null name, for the screen to name, so the rows still add up
+     * to the window. Two packages that share a name stay two rows.
+     */
+    private static List<BillableBookingsFor> named(
+        List<BookingRepository.KeyedTotals> groups, Map<UUID, String> names) {
+        List<BillableBookingsFor> rows = new ArrayList<>();
+        long unnamedBookings = 0;
+        long unnamedBooked = 0;
+        for (BookingRepository.KeyedTotals group : groups) {
+            String name = group.getId() == null ? null : names.get(group.getId());
+            if (name == null) {
+                unnamedBookings += group.getBookings();
+                unnamedBooked += group.getBooked();
+            } else {
+                rows.add(new BillableBookingsFor(name, Math.toIntExact(group.getBookings()), group.getBooked()));
+            }
+        }
+        if (unnamedBookings > 0) {
+            rows.add(new BillableBookingsFor(null, Math.toIntExact(unnamedBookings), unnamedBooked));
+        }
+        rows.sort(BIGGEST_FIRST);
+        return rows;
     }
 
     /**

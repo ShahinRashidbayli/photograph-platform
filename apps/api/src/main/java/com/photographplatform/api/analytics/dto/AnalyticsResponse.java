@@ -1,5 +1,6 @@
 package com.photographplatform.api.analytics.dto;
 
+import com.photographplatform.api.lead.domain.EnquirySource;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -26,7 +27,8 @@ import java.util.List;
  * @param previous      the same figures over the comparison window; null for a
  *                      year after the current one, which has none
  * @param stillToShoot  the current year's Billable bookings with a shoot after
- *                      today; null for any other year
+ *                      today; null for any other year, and on 31 December,
+ *                      when none is left
  * @param months        the whole calendar year, twelve entries, January first,
  *                      zero-filled. Wider than the window on purpose: the
  *                      chart shows the shoots already booked for later months
@@ -131,14 +133,41 @@ public record AnalyticsResponse(
     }
 
     /**
-     * @param source       a code: {@code FORM}, {@code INSTAGRAM_BIO}, {@code
-     *                     MANUAL} for the public form, its bio-link door and
-     *                     an enquiry typed in by the studio; {@code PORTAL} for
-     *                     a signed-in Customer's request
+     * @param source       where they came from
      * @param enquiries    how many arrived in the window
      * @param wonEnquiries of those, how many became a Billable booking
      */
-    public record EnquirySourceFigures(String source, int enquiries, int wonEnquiries) {
+    public record EnquirySourceFigures(EnquirySourceCode source, int enquiries, int wonEnquiries) {
+    }
+
+    /**
+     * An Enquiry source (GLOSSARY.md) as the report sends it, a code the
+     * screen names. A lead records its own source ({@link EnquirySource});
+     * a signed-in Customer's portal request has no source column, and is
+     * {@link #PORTAL}.
+     */
+    public enum EnquirySourceCode {
+        /** The public request form. */
+        FORM,
+        /** The public request form, through the studio's Instagram bio link. */
+        INSTAGRAM_BIO,
+        /** Typed in by the studio. */
+        MANUAL,
+        /** A signed-in Customer's request from the portal. */
+        PORTAL;
+
+        /**
+         * A lead's source. A switch rather than {@code valueOf}: a source
+         * added to leads stops the build here until the report knows it,
+         * instead of failing the screen at run time.
+         */
+        public static EnquirySourceCode of(EnquirySource source) {
+            return switch (source) {
+                case FORM -> FORM;
+                case INSTAGRAM_BIO -> INSTAGRAM_BIO;
+                case MANUAL -> MANUAL;
+            };
+        }
     }
 
     /**

@@ -169,8 +169,8 @@ _Avoid_: Lead (as the concept), inquiry, request
 Where an Enquiry came from: the studio's public request form, the same form
 reached through its Instagram bio link, an Instagram DM, the Customer portal, or
 entered by hand by the studio. In code: `EnquirySource` (`FORM`, `INSTAGRAM_BIO`,
-`MANUAL`), stored in `leads.source`; a portal request lives in `inquiry_requests`
-and is reported as `PORTAL`. Instagram DM has no code value yet.
+`INSTAGRAM_DM`, `MANUAL`), stored in `leads.source`; a portal request lives in
+`inquiry_requests` and is reported as `PORTAL`.
 _Avoid_: Channel, origin, referrer, lead source, the raw `ref` (it is mapped, never stored)
 
 **Won enquiry**:

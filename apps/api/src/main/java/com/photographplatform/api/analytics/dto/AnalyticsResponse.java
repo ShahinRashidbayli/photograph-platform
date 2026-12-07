@@ -151,6 +151,8 @@ public record AnalyticsResponse(
         FORM,
         /** The public request form, through the studio's Instagram bio link. */
         INSTAGRAM_BIO,
+        /** A DM to the studio's connected Instagram account. */
+        INSTAGRAM_DM,
         /** Typed in by the studio. */
         MANUAL,
         /** A signed-in Customer's request from the portal. */
@@ -165,6 +167,7 @@ public record AnalyticsResponse(
             return switch (source) {
                 case FORM -> FORM;
                 case INSTAGRAM_BIO -> INSTAGRAM_BIO;
+                case INSTAGRAM_DM -> INSTAGRAM_DM;
                 case MANUAL -> MANUAL;
             };
         }

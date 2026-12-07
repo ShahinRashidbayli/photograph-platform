@@ -135,6 +135,8 @@ public abstract class IntegrationTestBase {
         DELETE FROM categories;
         DELETE FROM photos;
         DELETE FROM inquiry_requests;
+        DELETE FROM processed_instagram_messages;
+        DELETE FROM instagram_connections;
         DELETE FROM refresh_tokens;
         DELETE FROM users;
         DELETE FROM tenants;

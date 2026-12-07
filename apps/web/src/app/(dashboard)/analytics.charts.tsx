@@ -356,16 +356,23 @@ export function Sparkline({
  * either truncate or tilt. Ranked biggest-first, and every row carries its own
  * value: there are only a handful, so a direct label costs nothing and removes
  * the need to hover.
+ *
+ * <p>Also the outcome panel's rows, which are states rather than a ranking:
+ * a row with a `color` wears it on its bar and on a dot before its label,
+ * and `total` measures every bar as a share of the whole instead of against
+ * the longest one.
  */
 export function RankedBars({
   rows,
   format,
+  total,
 }: {
-  rows: { key: string; label: string; value: number; hint?: string }[];
+  rows: { key: string; label: string; value: number; hint?: string; color?: string }[];
   format: (_value: number) => string;
+  total?: number;
 }) {
   const c = useColors();
-  const max = Math.max(1, ...rows.map((r) => r.value));
+  const max = total ?? Math.max(1, ...rows.map((r) => r.value));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -380,8 +387,22 @@ export function RankedBars({
               marginBottom: 5,
             }}
           >
-            <span style={{ color: c.text, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {row.label}
+            <span
+              style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, color: c.text }}
+            >
+              {row.color && (
+                <span
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: 2,
+                    background: row.color,
+                    flexShrink: 0,
+                  }}
+                  aria-hidden="true"
+                />
+              )}
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{row.label}</span>
             </span>
             <span style={{ color: c.textMuted, whiteSpace: 'nowrap' }}>
               {format(row.value)}
@@ -391,9 +412,10 @@ export function RankedBars({
           <div style={{ height: 8, background: c.borderSoft, borderRadius: 999 }}>
             <div
               style={{
-                width: `${Math.max(2, (row.value / max) * 100)}%`,
+                // As in ColumnChart: a small value keeps 2px, nothing draws nothing.
+                width: `${row.value === 0 ? 0 : Math.max(2, (row.value / max) * 100)}%`,
                 height: '100%',
-                background: c.chartCurrent,
+                background: row.color ?? c.chartCurrent,
                 borderRadius: 999,
                 transition: 'width 0.25s ease',
               }}

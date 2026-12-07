@@ -189,6 +189,22 @@ describe('ReportsPage', () => {
     ).toBeInTheDocument();
   });
 
+  /** Outcomes are shares of one whole, so a bar is measured against the total, not the longest row. */
+  it('shows what became of the shoots as shares of all of them', async () => {
+    fake(thisYear());
+    renderWithProviders(<ReportsPage />, { lang: 'en' });
+
+    const panel = (
+      await screen.findByRole('heading', { name: 'What became of the shoots' })
+    ).closest('div')!.parentElement!;
+    // 14 billable and 2 not happening: 87.5% and 12.5% of 16.
+    expect(within(panel).getByText('Not happening')).toBeInTheDocument();
+    expect(within(panel).getByText(/88% of all/)).toBeInTheDocument();
+    expect(within(panel).getByText(/13% of all/)).toBeInTheDocument();
+    expect(panel.querySelector('[style*="width: 87.5%"]')).not.toBeNull();
+    expect(panel.querySelector('[style*="width: 12.5%"]')).not.toBeNull();
+  });
+
   it('names a booking without a package and sums the packages past five into one row', async () => {
     fake(thisYear());
     renderWithProviders(<ReportsPage />, { lang: 'en' });

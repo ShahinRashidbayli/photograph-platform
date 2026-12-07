@@ -372,75 +372,31 @@ function Report({ data }: { data: Analytics }) {
         <ChartCard title={t('analytics.outcome.title')}>
           {/* The one panel with colour: these are states, and they wear the
               status colours the bookings list already teaches. */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <OutcomeRow
-              label={t('analytics.billableBookings')}
-              count={cur.billableBookings}
-              total={outcomeTotal}
-              color={toneToVisual('success', c).dot}
-            />
-            <OutcomeRow
-              label={t('analytics.notHappening')}
-              count={cur.notHappening}
-              total={outcomeTotal}
-              color={toneToVisual('danger', c).dot}
-            />
-          </div>
+          <RankedBars
+            total={outcomeTotal}
+            rows={[
+              {
+                key: 'billable',
+                label: t('analytics.billableBookings'),
+                value: cur.billableBookings,
+                color: toneToVisual('success', c).dot,
+              },
+              {
+                key: 'notHappening',
+                label: t('analytics.notHappening'),
+                value: cur.notHappening,
+                color: toneToVisual('danger', c).dot,
+              },
+            ].map((row) => ({
+              ...row,
+              hint: t('analytics.outcome.share', {
+                percent: format.percent(row.value / outcomeTotal),
+              }),
+            }))}
+            format={(v) => format.number(v)}
+          />
         </ChartCard>
       )}
     </>
-  );
-}
-
-function OutcomeRow({
-  label,
-  count,
-  total,
-  color,
-}: {
-  label: string;
-  count: number;
-  total: number;
-  color: string;
-}) {
-  const { t, format } = useTranslation();
-  const c = useColors();
-  return (
-    <div>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          gap: 12,
-          fontSize: '0.85rem',
-          marginBottom: 5,
-        }}
-      >
-        <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: c.text }}>
-          <span
-            style={{ width: 8, height: 8, borderRadius: 2, background: color }}
-            aria-hidden="true"
-          />
-          {label}
-        </span>
-        <span style={{ color: c.textMuted, whiteSpace: 'nowrap' }}>
-          {format.number(count)}
-          <span style={{ color: c.textSubtle }}>
-            {' · '}
-            {t('analytics.outcome.share', { percent: format.percent(count / total) })}
-          </span>
-        </span>
-      </div>
-      <div style={{ height: 8, background: c.borderSoft, borderRadius: 999 }}>
-        <div
-          style={{
-            width: `${count === 0 ? 0 : Math.max(2, (count / total) * 100)}%`,
-            height: '100%',
-            background: color,
-            borderRadius: 999,
-          }}
-        />
-      </div>
-    </div>
   );
 }

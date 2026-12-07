@@ -4,7 +4,7 @@ import React from 'react';
 import { useTranslation } from '@/lib/i18n';
 import { UpgradeCard } from '@/components/UpgradeCard';
 import { asyncErrorText, type AsyncError } from '@/lib/async-error';
-import { Alert, Card, EmptyState, useColors } from '@/components/ui';
+import { Alert, Button, Card, EmptyState, useColors } from '@/components/ui';
 import { pageTitle } from '@/lib/design-tokens';
 import type { Change } from './analytics.data';
 import { Sparkline } from './analytics.charts';
@@ -232,32 +232,20 @@ export function SeriesSwitch<T extends string>({
   value: T;
   onChange: (_value: T) => void;
 }) {
-  const c = useColors();
   return (
     <div role="group" aria-label={label} style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
       {options.map((o) => {
         const active = o.value === value;
         return (
-          <button
+          <Button
             key={o.value}
-            type="button"
-            className="ui-press"
+            size="sm"
+            variant={active ? 'secondary' : 'ghost'}
             aria-pressed={active}
             onClick={() => onChange(o.value)}
-            style={{
-              padding: '5px 12px',
-              borderRadius: 999,
-              border: `1px solid ${active ? c.border : 'transparent'}`,
-              background: active ? c.surfaceActive : 'transparent',
-              color: active ? c.text : c.textMuted,
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              fontFamily: 'inherit',
-              cursor: 'pointer',
-            }}
           >
             {o.label}
-          </button>
+          </Button>
         );
       })}
     </div>

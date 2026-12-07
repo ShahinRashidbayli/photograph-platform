@@ -74,7 +74,7 @@ export const landing = {
   'landing.facts.retentionValue': '2 years',
   'landing.facts.retention': 'galleries stay online on the Studio plan',
   'landing.facts.linkValue': '1 link',
-  'landing.facts.link': 'per gallery — your clients need no account',
+  'landing.facts.link': 'per gallery — your customers need no account',
 
   // ── Product tabs ─────────────────────────────────────────────────────────
   'landing.product.title': 'Everything about a shoot, on one page.',

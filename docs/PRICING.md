@@ -37,8 +37,8 @@ The three plan names exist end to end, but **nothing enforces them**.
 ~~**Consequence: a STARTER tenant can use every feature of PRO and STUDIO
 today.**~~ No longer true as of 2026-08-22 for anything that has been built:
 retention is enforced per plan, and the capability gates exist and are wired.
-It remains trivially true for the features that do not exist yet (Instagram
-automation, contracts) — nothing gates what nothing does. Seats and analytics
+It remains trivially true for the feature that does not exist yet (Instagram
+automation) — nothing gates what nothing does. Contracts, seats and analytics
 have since shipped (table below).
 
 ### What the landing page sells vs. what is built
@@ -58,7 +58,7 @@ Stripe Connect Express; the two rows below moved to ✅ and the landing page's
 | Pro | Everything in Starter | — |
 | Pro | Instagram DM automation | ❌ "soon" — the anchor we now sell (§7.5) |
 | Pro | 0% commission | ✅ `app.stripe.commission.pro-bps: 0` — the fee is simply not sent |
-| Pro | Contracts & e-sign | ❌ "soon" |
+| Pro | Contracts & e-sign | ✅ shipped — contracts sent for signature with a signed PDF, gated on CONTRACTS |
 | Pro | Galleries online 1 year | ✅ shipped 2026-08-22 (ADR-001) |
 | Studio | Everything in Pro | — |
 | Studio | Up to 3 photographers | ✅ shipped — staff seats, owner/member roles and email invitations (V25) |
@@ -75,8 +75,8 @@ another €40 a month.
 **Pro's 0% commission was for a while the only built difference from Starter.** It is
 also the one §4 called the real conversion trigger, so the tier is no longer
 purely announced. Of what else separates Pro or Studio, retention windows,
-multi-user and analytics have shipped since (table above); Instagram DM
-automation and contracts are still unbuilt and still carry a "soon" badge.
+contracts, multi-user and analytics have shipped since (table above); Instagram
+DM automation is still unbuilt and still carries a "soon" badge.
 
 ---
 

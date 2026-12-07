@@ -11,6 +11,10 @@ import { Cormorant_Garamond, Host_Grotesk, JetBrains_Mono } from 'next/font/goog
  * - Cormorant Garamond: the photographer's own pages as pictured on this one
  *   (the studio name on the booking page, the gallery cover title) and the
  *   hero's one accent word, because that is the register those pages are set in.
+ *
+ * The client's real gallery (`app/g/`) loads the sans and the display face too:
+ * it is drawn to match its picture here, and a different face would make the
+ * landing's picture a promise the page does not keep.
  */
 export const lpSans = Host_Grotesk({
   subsets: ['latin', 'latin-ext'],

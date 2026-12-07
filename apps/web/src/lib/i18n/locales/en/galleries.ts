@@ -111,6 +111,24 @@ export const galleries = {
     'Please contact {photographer} directly — they can restore the gallery on request.',
   'gallery.expired.note':
     'Fotolio is a delivery platform, not a long-term archive. Galleries stay online for a limited time depending on the photographer\u2019s plan.',
+
+  // The client's gallery page (app/g/). Same words as the landing's picture
+  // of it (`landing.gallery.meta`, `landing.gallery.downloadAll`).
+  'gallery.public.untitled': 'Your gallery',
+  'gallery.public.photos_one': '{count} photo',
+  'gallery.public.photos_other': '{count} photos',
+  'gallery.public.onlineUntil': '{photos} · Online until {date}',
+  'gallery.public.downloadAll': 'Download all',
+  'gallery.public.download': 'Download',
+  'gallery.public.saving': 'Saving…',
+  'gallery.public.watermarkNote': 'These previews carry the photographer\u2019s watermark.',
+  'gallery.public.open': 'Open {name}',
+  'gallery.public.photoAlt': 'Gallery photo',
+  'gallery.public.unavailable': 'Preview unavailable',
+  'gallery.public.close': 'Close',
+  'gallery.public.empty.title': 'The photographer hasn\u2019t added photos to this gallery yet.',
+  'gallery.public.empty.body': 'Check back soon.',
+  'gallery.public.deliveredWith': 'Delivered with',
 } as const;
 
 export type EnGalleries = typeof galleries;

@@ -76,17 +76,21 @@ export function GalleryShowcase() {
                   date: format.dayMonthYearLong(SAMPLE.galleryOnlineUntil),
                 })}
               </span>
+              {/* The real button's icon (app/g/ GalleryView). This was a
+                  chevron, which pictures a menu: "download all" is one ZIP link. */}
               <span className="lp-gallery-download" aria-hidden="true">
                 {t('landing.gallery.downloadAll')}
                 <svg
-                  width="12"
-                  height="12"
+                  width="14"
+                  height="14"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="2.5"
+                  strokeWidth="2.25"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 >
-                  <path d="M6 9l6 6 6-6" />
+                  <path d="M12 4v12M6 11l6 6 6-6M5 20h14" />
                 </svg>
               </span>
             </div>

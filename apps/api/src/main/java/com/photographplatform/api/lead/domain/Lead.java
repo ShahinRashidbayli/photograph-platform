@@ -39,7 +39,8 @@ public class Lead {
     @Column(nullable = false, length = 200)
     private String name;
 
-    @Column(nullable = false, length = 320)
+    /** Null only on an {@link EnquirySource#INSTAGRAM_DM} Enquiry, until the studio adds one (V45). */
+    @Column(length = 320)
     private String email;
 
     @Column(length = 30)
@@ -79,11 +80,15 @@ public class Lead {
     @Column(length = 30, nullable = false)
     private String source = EnquirySource.FORM.name();
 
-    @Column(name = "ig_message_id", length = 100)
+    @Column(name = "ig_message_id", length = 255)
     private String igMessageId;
 
     @Column(name = "ig_username", length = 100)
     private String igUsername;
+
+    /** When the Automated reply into this Enquiry's DM conversation was queued (V46); null if none was. */
+    @Column(name = "ig_automated_reply_at")
+    private OffsetDateTime igAutomatedReplyAt;
 
     /** The language every Customer message about this record is written in (V40). */
     @Convert(converter = CustomerLanguageConverter.class)
@@ -235,6 +240,14 @@ public class Lead {
 
     public void setIgUsername(String igUsername) {
         this.igUsername = igUsername;
+    }
+
+    public OffsetDateTime getIgAutomatedReplyAt() {
+        return igAutomatedReplyAt;
+    }
+
+    public void setIgAutomatedReplyAt(OffsetDateTime igAutomatedReplyAt) {
+        this.igAutomatedReplyAt = igAutomatedReplyAt;
     }
 
     public CustomerLanguage getLanguage() {

@@ -31,7 +31,7 @@
           container running the 21 JRE the Dockerfile pins.
         -->
         <maven.compiler.release>21</maven.compiler.release>
-        <checkstyle.version>14.4.0</checkstyle.version>
+        <checkstyle.version>14.5.0</checkstyle.version>
         <!-- Override the Testcontainers version pinned by the Spring Boot 3.4.x
              BOM (1.20.6). That release ships an older docker-java that talks a
              Docker API version Docker Engine 29+ no longer accepts (the daemon
@@ -198,7 +198,7 @@
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>s3</artifactId>
-            <version>2.59.8</version>
+            <version>2.59.16</version>
         </dependency>
 
         <!-- Thumbnailator — pure-Java image scaling, no native deps. Used by
@@ -217,7 +217,7 @@
         <dependency>
             <groupId>io.github.openhtmltopdf</groupId>
             <artifactId>openhtmltopdf-pdfbox</artifactId>
-            <version>1.1.117</version>
+            <version>1.2.3</version>
         </dependency>
 
         <!-- Actuator — /actuator/health only (see application.yml).

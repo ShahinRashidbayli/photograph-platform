@@ -25,7 +25,7 @@ export function Closing() {
   return (
     <footer className="lp-dark lp-footer" data-tone="dark">
       <div className="lp-wrap">
-        <div className="lp-close">
+        <div className="lp-close lp-head-center">
           <h2 className="lp-h2">{t('landing.close.title')}</h2>
           <p className="lp-lede">{t('landing.close.text')}</p>
           {/* One ask, in the page's primary style (ink, inverted on the dark

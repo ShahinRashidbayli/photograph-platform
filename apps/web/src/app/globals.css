@@ -1799,13 +1799,11 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
 }
 
 /* Closing + footer: one dark block */
+/* Centred like the other section heads (`lp-head-center` on the same element). */
 .lp-close {
   display: flex;
   flex-direction: column;
   align-items: center;
-  max-width: 760px;
-  margin-inline: auto;
-  text-align: center;
 }
 .lp-close .lp-lede {
   margin-top: 18px;

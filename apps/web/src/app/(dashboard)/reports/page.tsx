@@ -1,15 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useTranslation, type TranslationKey } from '@/lib/i18n';
+import { useTranslation } from '@/lib/i18n';
 import { toneToVisual } from '@/lib/booking-status';
 import { Card, useColors } from '@/components/ui';
-import {
-  useAnalytics,
-  type Analytics,
-  type EnquirySourceCode,
-  type MonthFigures,
-} from '@/hooks/useAnalytics';
+import { useAnalytics, type Analytics, type MonthFigures } from '@/hooks/useAnalytics';
 import { ColumnChart, CompareLegend, RankedBars } from '../analytics.charts';
 import {
   averageBookingValue,
@@ -35,17 +30,10 @@ import {
   StatTile,
   useChangeLabel,
 } from '../analytics.shell';
+import { SOURCE_LABEL_KEY } from '../leads/leadTypes';
 import { groupHeading, inGrid, sideBySide, tileRow } from './reports.styles';
 
 type MoneySeries = 'bookedCents' | 'invoicedCents' | 'collectedCents';
-
-/** Names an Enquiry source as the Enquiries screen does; the API sends only the code. */
-const SOURCE_LABEL: Record<EnquirySourceCode, TranslationKey> = {
-  FORM: 'leads.source.FORM',
-  INSTAGRAM_BIO: 'leads.source.INSTAGRAM_BIO',
-  MANUAL: 'leads.source.MANUAL',
-  PORTAL: 'leads.source.PORTAL',
-};
 
 /**
  * Reports — the studio's year, compared with the year before.
@@ -310,7 +298,7 @@ function Report({ data }: { data: Analytics }) {
               rows={data.enquirySources.map((s) => {
                 const sourceRate = rate(s.wonEnquiries, s.enquiries);
                 return [
-                  t(SOURCE_LABEL[s.source]),
+                  t(SOURCE_LABEL_KEY[s.source]),
                   format.number(s.enquiries),
                   format.number(s.wonEnquiries),
                   sourceRate === null ? '—' : format.percent(sourceRate),

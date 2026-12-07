@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 import api from '@/lib/api';
 import { asyncError } from '@/lib/async-error';
+import type { LeadSource } from '@/types/api';
 
 /**
  * One window's figures as raw values. Mirrors `AnalyticsResponse.Figures` on
@@ -35,8 +36,12 @@ export interface MonthFigures {
   enquiries: number;
 }
 
-/** Codes, never words: the screen names each in the user's language. */
-export type EnquirySourceCode = 'FORM' | 'INSTAGRAM_BIO' | 'MANUAL' | 'PORTAL';
+/**
+ * Codes, never words: the screen names each in the user's language. A lead's
+ * own source, or `PORTAL` for a signed-in Customer's request, as on the API
+ * (`AnalyticsResponse.EnquirySourceCode`) and in the Enquiries inbox.
+ */
+export type EnquirySourceCode = LeadSource | 'PORTAL';
 
 /** A slice of the window's Billable bookings. Mirrors `AnalyticsResponse.BookedShare`. */
 export interface BookedShare {

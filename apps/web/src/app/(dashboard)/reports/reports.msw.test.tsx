@@ -81,6 +81,7 @@ function thisYear(over: Partial<Analytics> = {}): Analytics {
     enquirySources: [
       { source: 'FORM', enquiries: 30, wonEnquiries: 15 },
       { source: 'PORTAL', enquiries: 20, wonEnquiries: 12 },
+      { source: 'INSTAGRAM_DM', enquiries: 4, wonEnquiries: 1 },
     ],
     packages: [
       { name: 'Hochzeit', billableBookings: 6, bookedCents: 720_000 },
@@ -145,6 +146,7 @@ describe('ReportsPage', () => {
     // Codes and nulls from the API, named in German.
     expect(screen.getByText('Anfrageformular')).toBeInTheDocument();
     expect(screen.getByText('Kundenportal')).toBeInTheDocument();
+    expect(screen.getByText('Instagram-DM')).toBeInTheDocument();
     expect(screen.getAllByText('Kein Paket').length).toBeGreaterThan(0);
     expect(screen.getByText('Nicht zugewiesen')).toBeInTheDocument();
 

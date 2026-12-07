@@ -3,6 +3,7 @@ import { screen, within } from '@testing-library/react';
 import { renderWithProviders, setupUser } from '@/test-utils/render';
 import { http, HttpResponse, server } from '@/test-utils/msw';
 import { useThemeStore } from '@/store/themeStore';
+import { getColors } from '@/lib/design-tokens';
 import type { Analytics, Figures, MonthFigures } from '@/hooks/useAnalytics';
 import ReportsPage from './page';
 
@@ -161,6 +162,20 @@ describe('ReportsPage', () => {
       'Aug 14',
     ]) {
       expect(text).not.toContain(english);
+    }
+  });
+
+  /**
+   * A change against last year is not a status, and web.md keeps colour for
+   * status alone: it stays in muted ink, and the arrow and sign say which way.
+   */
+  it('shows a change against last year in muted ink, not a status colour', async () => {
+    fake(thisYear());
+    renderWithProviders(<ReportsPage />, { lang: 'en' });
+
+    const muted = getColors('light').textMuted;
+    for (const change of ['+12% vs last year', '+40% vs last year', '+4 pp vs last year']) {
+      expect(await screen.findByText(change)).toHaveStyle({ color: muted });
     }
   });
 

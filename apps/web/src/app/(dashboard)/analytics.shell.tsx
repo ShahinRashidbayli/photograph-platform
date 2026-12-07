@@ -137,7 +137,7 @@ export function useChangeLabel() {
           change.kind === 'ratio'
             ? format.signedPercent(change.value)
             : t('analytics.change.points', { points: format.signedNumber(change.value) });
-        // Rounded as shown: +0.3% is "0%", and a flat figure wears no colour.
+        // Rounded as shown: +0.3% is "0%", and a flat figure gets no arrow.
         const shown = change.kind === 'ratio' ? Math.round(change.value * 100) : change.value;
         return {
           text: t('analytics.change.vsLastYear', { change: amount }),
@@ -150,9 +150,9 @@ export function useChangeLabel() {
 
 /**
  * A headline figure with its change against last year and its trend
- * (dataviz stat tile). Every figure here is one where up is good, so up is
- * green and down red; the arrow and the sign say it too, for whoever cannot
- * tell the two apart.
+ * (dataviz stat tile). The change is in muted ink whichever way it went: a
+ * year-on-year change is not a status, and web.md keeps colour for status
+ * alone. The arrow and the sign already say which way the figure moved.
  */
 export function KpiTile({
   label,
@@ -169,12 +169,6 @@ export function KpiTile({
   hint?: string;
 }) {
   const c = useColors();
-  const tone =
-    change?.direction === 'up'
-      ? c.successText
-      : change?.direction === 'down'
-        ? c.dangerText
-        : c.textMuted;
   return (
     <div style={{ flex: '1 1 180px', minWidth: 0 }}>
       <div style={{ fontSize: '0.8rem', color: c.textMuted, marginBottom: 6 }}>{label}</div>
@@ -188,7 +182,7 @@ export function KpiTile({
         {trend && <Sparkline values={trend} />}
       </div>
       {change && (
-        <div style={{ fontSize: '0.78rem', color: tone, marginTop: 6 }}>
+        <div style={{ fontSize: '0.78rem', color: c.textMuted, marginTop: 6 }}>
           {change.direction === 'up' && <span aria-hidden="true">▲ </span>}
           {change.direction === 'down' && <span aria-hidden="true">▼ </span>}
           {change.text}

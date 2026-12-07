@@ -131,6 +131,7 @@ public class AnalyticsService {
         // read them; a window that ends before 31 December is cut off anew.
         YearSettlement thisYear = settlementPeriods.ofYear(tenantId, year);
         YearSettlement lastYear = window.comparable() ? settlementPeriods.ofYear(tenantId, year - 1) : null;
+        List<EnquirySourceFigures> enquiries = enquirySources(tenantId, window.from(), window.to());
 
         return new AnalyticsResponse(
             year,
@@ -138,13 +139,16 @@ public class AnalyticsService {
             invoicedAndCollected(thisYear),
             bookings(tenantId, year),
             new Window(window.from(), window.to(), window.previousFrom(), window.previousTo()),
-            figures(tenantId, window.from(), window.to(), thisYear),
-            window.comparable() ? figures(tenantId, window.previousFrom(), window.previousTo(), lastYear) : null,
+            figures(tenantId, window.from(), window.to(), thisYear, enquiries),
+            window.comparable()
+                ? figures(tenantId, window.previousFrom(), window.previousTo(), lastYear,
+                    enquirySources(tenantId, window.previousFrom(), window.previousTo()))
+                : null,
             year == today.getYear() ? stillToShoot(tenantId, today) : null,
             months(tenantId, year, thisYear),
             window.comparable() ? months(tenantId, year - 1, lastYear) : null,
             money(thisYear),
-            enquirySources(tenantId, window.from(), window.to()),
+            enquiries,
             packages(tenantId, window.from(), window.to()),
             photographers(tenantId, window.from(), window.to()));
     }
@@ -307,10 +311,10 @@ public class AnalyticsService {
      * (ADR-004 §4), Invoiced and Collected invoice's; the window always
      * starts on 1 January, so the year cut off at {@code to} is the window.
      */
-    private Figures figures(UUID tenantId, LocalDate from, LocalDate to, YearSettlement wholeYear) {
+    private Figures figures(
+        UUID tenantId, LocalDate from, LocalDate to, YearSettlement wholeYear, List<EnquirySourceFigures> enquiries) {
         BillableBookings billable = bookingQueryService.billableBetween(tenantId, from, to);
         YearSettlement settled = ReportWindow.wholeYear(to) ? wholeYear : settlementPeriods.ofYearThrough(tenantId, to);
-        List<EnquirySourceFigures> enquiries = enquirySources(tenantId, from, to);
         int notHappening = (int) num(namedJdbc.queryForObject("""
             SELECT COUNT(*) FROM bookings
             WHERE tenant_id = :tenantId AND event_date BETWEEN :from AND :to AND status IN (:notHappening)

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from '@/lib/i18n';
 import { lpDisplay, lpSans } from '@/app/_landing/fonts';
+import { DownloadIcon } from '@/app/_landing/parts';
 import { occasionKey } from '@/lib/occasion';
 import type { PublicGalleryPayload, DeliveryPhoto } from './page';
 
@@ -120,6 +121,8 @@ export default function GalleryView({
   const cover = data.photos[0];
   const coverUrl = cover ? cover.viewUrl || cover.thumbnailUrl : null;
   const photoAlt = (photo: DeliveryPhoto) => photo.originalFilename || t('gallery.public.photoAlt');
+  const downloadLabel = (photo: DeliveryPhoto) =>
+    downloading === photo.id ? t('gallery.public.saving') : t('gallery.public.download');
 
   return (
     <div className={`gv-root ${lpSans.variable} ${lpDisplay.variable}`}>
@@ -153,57 +156,42 @@ export default function GalleryView({
               {data.downloadEnabled && (
                 <a href={archiveHref} className="gv-download-all" download>
                   {t('gallery.public.downloadAll')}
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.25"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M12 4v12M6 11l6 6 6-6M5 20h14" />
-                  </svg>
+                  <DownloadIcon />
                 </a>
               )}
             </div>
 
             <ul className="gv-grid">
-              {data.photos.map((photo) => (
-                <li key={photo.id} className="gv-cell">
-                  <button
-                    type="button"
-                    className="gv-open"
-                    onClick={() => setActive(photo)}
-                    aria-label={t('gallery.public.open', { name: photoAlt(photo) })}
-                  >
-                    {photo.thumbnailUrl || photo.viewUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={photo.thumbnailUrl || photo.viewUrl || ''}
-                        alt={photoAlt(photo)}
-                        loading="lazy"
-                      />
-                    ) : (
-                      <span className="gv-fallback">{t('gallery.public.unavailable')}</span>
-                    )}
-                  </button>
-                  {data.downloadEnabled && photo.viewUrl && (
+              {data.photos.map((photo) => {
+                const thumb = photo.thumbnailUrl || photo.viewUrl;
+                return (
+                  <li key={photo.id} className="gv-cell">
                     <button
                       type="button"
-                      className="gv-photo-download"
-                      onClick={() => download(photo)}
-                      aria-busy={downloading === photo.id}
+                      className="gv-open"
+                      onClick={() => setActive(photo)}
+                      aria-label={t('gallery.public.open', { name: photoAlt(photo) })}
                     >
-                      {downloading === photo.id
-                        ? t('gallery.public.saving')
-                        : t('gallery.public.download')}
+                      {thumb ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={thumb} alt={photoAlt(photo)} loading="lazy" />
+                      ) : (
+                        <span className="gv-fallback">{t('gallery.public.unavailable')}</span>
+                      )}
                     </button>
-                  )}
-                </li>
-              ))}
+                    {data.downloadEnabled && photo.viewUrl && (
+                      <button
+                        type="button"
+                        className="gv-photo-download"
+                        onClick={() => download(photo)}
+                        aria-busy={downloading === photo.id}
+                      >
+                        {downloadLabel(photo)}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </>
         )}
@@ -258,9 +246,7 @@ export default function GalleryView({
                 void download(active);
               }}
             >
-              {downloading === active.id
-                ? t('gallery.public.saving')
-                : t('gallery.public.download')}
+              {downloadLabel(active)}
             </button>
           )}
         </div>

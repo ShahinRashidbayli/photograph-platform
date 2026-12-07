@@ -23,6 +23,7 @@ import {
   topWithOther,
   winRate,
   winRateChange,
+  type PackageRow,
 } from '../analytics.data';
 import {
   ChartCard,
@@ -127,6 +128,8 @@ function Report({ data }: { data: Analytics }) {
   const pickMoney = (m: MonthFigures) => m[moneySeries];
 
   const packages = topWithOther(data.packages);
+  const packageName = (p: PackageRow) =>
+    p.other ? t('analytics.packages.other') : (p.name ?? t('analytics.packages.none'));
   const outcomeTotal = cur.billableBookings + cur.notHappening;
 
   return (
@@ -318,9 +321,7 @@ function Report({ data }: { data: Analytics }) {
             <RankedBars
               rows={packages.map((p, i) => ({
                 key: p.other ? 'other' : `${i}:${p.name ?? ''}`,
-                label: p.other
-                  ? t('analytics.packages.other')
-                  : (p.name ?? t('analytics.packages.none')),
+                label: packageName(p),
                 value: p.billableBookings,
                 hint: format.eur(p.bookedCents),
               }))}
@@ -335,7 +336,7 @@ function Report({ data }: { data: Analytics }) {
                 t('analytics.share'),
               ]}
               rows={packages.map((p) => [
-                p.other ? t('analytics.packages.other') : (p.name ?? t('analytics.packages.none')),
+                packageName(p),
                 format.number(p.billableBookings),
                 format.eur(p.bookedCents),
                 format.percent(rate(p.billableBookings, cur.billableBookings) ?? 0),

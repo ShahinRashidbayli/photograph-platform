@@ -112,6 +112,12 @@ export function ReportShell({
   );
 }
 
+/** A change against last year as the screen shows it: the words, and which way it went. */
+export interface ChangeLabel {
+  text: string;
+  direction: 'up' | 'down' | 'flat' | 'new';
+}
+
 /**
  * A change against last year, worded in the user's language: "+12% vs last
  * year", "+4 pp vs last year", or "New" where last year had nothing. Null when
@@ -119,7 +125,7 @@ export function ReportShell({
  */
 export function useChangeLabel() {
   const { t, format } = useTranslation();
-  return (change: Change): { text: string; direction: 'up' | 'down' | 'flat' | 'new' } | null => {
+  return (change: Change): ChangeLabel | null => {
     switch (change.kind) {
       case 'none':
         return null;
@@ -157,7 +163,7 @@ export function KpiTile({
 }: {
   label: string;
   value: string;
-  change?: { text: string; direction: 'up' | 'down' | 'flat' | 'new' } | null;
+  change?: ChangeLabel | null;
   /** One value a month, oldest first. */
   trend?: number[];
   hint?: string;

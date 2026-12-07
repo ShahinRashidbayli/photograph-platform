@@ -186,8 +186,11 @@ export function ColumnChart({
             {columns.map((col, i) => (
               <div
                 key={col.title}
+                // The handlers only pick the month the tooltip names; the
+                // highlight itself is globals.css's, as web.md asks.
                 onMouseEnter={() => setHover(i)}
                 onMouseLeave={() => setHover(null)}
+                className="ui-row-hover"
                 style={{
                   flex: 1,
                   display: 'flex',
@@ -195,7 +198,7 @@ export function ColumnChart({
                   // The 2px surface gap between a month's two columns.
                   gap: 2,
                   borderRadius: 4,
-                  background: hover === i ? c.surfaceHover : 'transparent',
+                  ['--ui-row-hover' as string]: c.surfaceHover,
                 }}
               >
                 {compare && bar(col.previous ?? 0, ink.previous)}

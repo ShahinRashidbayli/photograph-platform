@@ -2,7 +2,6 @@
 
 import React, { useId, useState } from 'react';
 import { useColors } from '@/components/ui';
-import { useThemeStore } from '@/store/themeStore';
 
 /**
  * The chart forms the Reports screen needs, and nothing else.
@@ -12,25 +11,9 @@ import { useThemeStore } from '@/store/themeStore';
  * photographers). No pie: a photographer does not ask what share of a whole
  * a month was, and a pie is unreadable past three slices.
  *
- * <h2>Two inks, one hue</h2>
- * This year is the interface's own ink and last year a lighter step of it, so
- * the screen stays colourless and colour keeps meaning status alone. The pair
- * is a two-step ordinal ramp, checked with the dataviz validator against both
- * surfaces: light `#A8A29E`/`#44403C` on `#FFFFFF`, dark `#57534E`/`#D6D3D1` on
- * `#161615`; monotone lightness, a visible step, one hue. Last year's step sits
- * at 2.4–2.5:1 against the surface, so it is never the only cue: a legend
- * names both years, the bars of a month keep a 2px gap, and every value is in
- * the table each chart renders beneath it.
+ * <p>Two inks, one hue: this year in `chartCurrent`, last year in the lighter
+ * `chartPrevious` (lib/design-tokens.ts, where the pair is justified).
  */
-export const COMPARE = {
-  light: { current: '#44403C', previous: '#A8A29E' },
-  dark: { current: '#D6D3D1', previous: '#57534E' },
-} as const;
-
-export function useCompareColors() {
-  const { theme } = useThemeStore();
-  return theme === 'dark' ? COMPARE.dark : COMPARE.light;
-}
 
 /**
  * Round steps for an axis: 1, 2 or 5 times a power of ten, about `count` of
@@ -95,7 +78,6 @@ export function ColumnChart({
   height?: number;
 }) {
   const c = useColors();
-  const ink = useCompareColors();
   const [hover, setHover] = useState<number | null>(null);
   const labelId = useId();
   const compare = previousLabel !== undefined;
@@ -201,8 +183,8 @@ export function ColumnChart({
                   ['--ui-row-hover' as string]: c.surfaceHover,
                 }}
               >
-                {compare && bar(col.previous ?? 0, ink.previous)}
-                {bar(col.value, ink.current)}
+                {compare && bar(col.previous ?? 0, c.chartPrevious)}
+                {bar(col.value, c.chartCurrent)}
               </div>
             ))}
           </div>
@@ -231,13 +213,13 @@ export function ColumnChart({
                 {columns[hover].title}
               </div>
               <TooltipRow
-                color={ink.current}
+                color={c.chartCurrent}
                 label={seriesLabel}
                 value={format(columns[hover].value)}
               />
               {compare && (
                 <TooltipRow
-                  color={ink.previous}
+                  color={c.chartPrevious}
                   label={previousLabel}
                   value={format(columns[hover].previous ?? 0)}
                 />
@@ -292,13 +274,12 @@ function TooltipRow({ color, label, value }: { color: string; label: string; val
 /** Names this year and last year. Always rendered when both are drawn: identity is never colour alone. */
 export function CompareLegend({ current, previous }: { current: string; previous?: string }) {
   const c = useColors();
-  const ink = useCompareColors();
   if (previous === undefined) return null;
   return (
     <div style={{ display: 'flex', gap: 16, fontSize: '0.8rem', color: c.textMuted }}>
       {[
-        { label: previous, color: ink.previous },
-        { label: current, color: ink.current },
+        { label: previous, color: c.chartPrevious },
+        { label: current, color: c.chartCurrent },
       ].map((s) => (
         <span key={s.label} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span
@@ -327,7 +308,6 @@ export function Sparkline({
   height?: number;
 }) {
   const c = useColors();
-  const ink = useCompareColors();
   if (values.length < 2) return null;
   // Room for the end dot and its ring.
   const pad = 6;
@@ -348,7 +328,7 @@ export function Sparkline({
       <polyline
         points={values.map((v, i) => `${x(i)},${y(v)}`).join(' ')}
         fill="none"
-        stroke={ink.previous}
+        stroke={c.chartPrevious}
         strokeWidth={2}
         strokeLinejoin="round"
         strokeLinecap="round"
@@ -357,7 +337,7 @@ export function Sparkline({
         cx={x(last)}
         cy={y(values[last])}
         r={4}
-        fill={ink.current}
+        fill={c.chartCurrent}
         stroke={c.surface}
         strokeWidth={2}
       />
@@ -381,7 +361,6 @@ export function RankedBars({
   format: (_value: number) => string;
 }) {
   const c = useColors();
-  const ink = useCompareColors();
   const max = Math.max(1, ...rows.map((r) => r.value));
 
   return (
@@ -410,7 +389,7 @@ export function RankedBars({
               style={{
                 width: `${Math.max(2, (row.value / max) * 100)}%`,
                 height: '100%',
-                background: ink.current,
+                background: c.chartCurrent,
                 borderRadius: 999,
                 transition: 'width 0.25s ease',
               }}

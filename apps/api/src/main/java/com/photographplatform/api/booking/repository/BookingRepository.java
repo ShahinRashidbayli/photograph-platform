@@ -93,25 +93,115 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
         @Param("excludeId") UUID excludeId,
         @Param("notHappening") Collection<BookingStatus> notHappening);
 
-    /**
-     * The summed quoted totals of the tenant's bookings in these statuses with
-     * an event between {@code from} and {@code to}, both inclusive.
+    /*
+     * ── Counted for a report ────────────────────────────────────────────────
      *
-     * <p>The tenant is filtered on explicitly, unlike the queries above: this
-     * is a sum over a tenant's whole year, and RLS alone does not hold for a
-     * role with BYPASSRLS (see {@code AnalyticsService}).
+     * Totals over a span of shoot dates, both ends inclusive. The tenant is
+     * filtered on explicitly, unlike the queries above: these add up a
+     * tenant's whole year, and RLS alone does not hold for a role with
+     * BYPASSRLS (see AnalyticsService). The statuses are the caller's, taken
+     * from BookingStatus, so no query here spells its own list.
      */
+
+    /** How many bookings, and their quoted totals summed: one query, so both come from the same rows. */
     @Query("""
-        SELECT COALESCE(SUM(b.totalAmountCents), 0) FROM Booking b
+        SELECT COUNT(b) AS bookings, COALESCE(SUM(b.totalAmountCents), 0) AS booked
+        FROM Booking b
         WHERE b.tenantId = :tenantId
           AND b.status IN :statuses
           AND b.eventDate BETWEEN :from AND :to
         """)
-    long sumTotalAmountCents(
+    Totals totalsBetween(
         @Param("tenantId") UUID tenantId,
         @Param("statuses") Collection<BookingStatus> statuses,
         @Param("from") LocalDate from,
         @Param("to") LocalDate to);
+
+    /** {@link #totalsBetween} per shoot month; a month without a booking is absent. */
+    @Query("""
+        SELECT EXTRACT(MONTH FROM b.eventDate) AS shootMonth,
+               COUNT(b) AS bookings, COALESCE(SUM(b.totalAmountCents), 0) AS booked
+        FROM Booking b
+        WHERE b.tenantId = :tenantId
+          AND b.status IN :statuses
+          AND b.eventDate BETWEEN :from AND :to
+        GROUP BY EXTRACT(MONTH FROM b.eventDate)
+        """)
+    List<MonthTotals> totalsByMonth(
+        @Param("tenantId") UUID tenantId,
+        @Param("statuses") Collection<BookingStatus> statuses,
+        @Param("from") LocalDate from,
+        @Param("to") LocalDate to);
+
+    /** {@link #totalsBetween} per package; the bookings without one share a null id. */
+    @Query("""
+        SELECT b.packageId AS id, COUNT(b) AS bookings, COALESCE(SUM(b.totalAmountCents), 0) AS booked
+        FROM Booking b
+        WHERE b.tenantId = :tenantId
+          AND b.status IN :statuses
+          AND b.eventDate BETWEEN :from AND :to
+        GROUP BY b.packageId
+        """)
+    List<KeyedTotals> totalsByPackage(
+        @Param("tenantId") UUID tenantId,
+        @Param("statuses") Collection<BookingStatus> statuses,
+        @Param("from") LocalDate from,
+        @Param("to") LocalDate to);
+
+    /** {@link #totalsBetween} per assigned photographer; unassigned bookings share a null id. */
+    @Query("""
+        SELECT b.assignedUserId AS id, COUNT(b) AS bookings, COALESCE(SUM(b.totalAmountCents), 0) AS booked
+        FROM Booking b
+        WHERE b.tenantId = :tenantId
+          AND b.status IN :statuses
+          AND b.eventDate BETWEEN :from AND :to
+        GROUP BY b.assignedUserId
+        """)
+    List<KeyedTotals> totalsByAssignee(
+        @Param("tenantId") UUID tenantId,
+        @Param("statuses") Collection<BookingStatus> statuses,
+        @Param("from") LocalDate from,
+        @Param("to") LocalDate to);
+
+    /** The years the tenant has a shoot in. */
+    @Query("""
+        SELECT DISTINCT EXTRACT(YEAR FROM b.eventDate) FROM Booking b
+        WHERE b.tenantId = :tenantId AND b.eventDate IS NOT NULL
+        """)
+    List<Integer> findShootYears(@Param("tenantId") UUID tenantId);
+
+    /** Which of these leads have a booking in one of the statuses. */
+    @Query("""
+        SELECT DISTINCT b.leadId FROM Booking b
+        WHERE b.tenantId = :tenantId AND b.leadId IN :leadIds AND b.status IN :statuses
+        """)
+    List<UUID> findLeadIdsBookedIn(
+        @Param("tenantId") UUID tenantId,
+        @Param("leadIds") Collection<UUID> leadIds,
+        @Param("statuses") Collection<BookingStatus> statuses);
+
+    /** Which of these portal requests have a booking in one of the statuses. */
+    @Query("""
+        SELECT DISTINCT b.inquiryId FROM Booking b
+        WHERE b.tenantId = :tenantId AND b.inquiryId IN :inquiryIds AND b.status IN :statuses
+        """)
+    List<UUID> findInquiryIdsBookedIn(
+        @Param("tenantId") UUID tenantId,
+        @Param("inquiryIds") Collection<UUID> inquiryIds,
+        @Param("statuses") Collection<BookingStatus> statuses);
+
+    interface Totals {
+        long getBookings();
+        long getBooked();
+    }
+
+    interface MonthTotals extends Totals {
+        int getShootMonth();
+    }
+
+    interface KeyedTotals extends Totals {
+        UUID getId();
+    }
 
     /*
      * ── What a signed-in customer owns ──────────────────────────────────────

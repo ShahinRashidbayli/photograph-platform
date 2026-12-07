@@ -5,10 +5,16 @@ import com.photographplatform.api.audit.dto.AuditLogResponse;
 import com.photographplatform.api.audit.repository.AuditLogRepository;
 import com.photographplatform.api.common.exception.NotFoundException;
 import com.photographplatform.api.common.security.SecurityUtils;
+import com.photographplatform.api.common.util.BusinessZone;
+import com.photographplatform.api.lead.domain.EnquirySource;
 import com.photographplatform.api.lead.domain.Lead;
+import com.photographplatform.api.lead.dto.LeadArrival;
 import com.photographplatform.api.lead.repository.LeadRepository;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.time.LocalDate;
+import java.time.Month;
+import java.time.Year;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Read-only views derived from lead data: the CSV export, the per-lead
- * activity timeline, and the phone numbers the client directory shows.
+ * activity timeline, the phone numbers the client directory shows, and the
+ * Enquiries the Reports screen counts.
  *
  * <p>Split out of {@link LeadService} because neither mutates a lead — they
  * exist to render lead data somewhere else (a spreadsheet, an audit panel) and
@@ -30,6 +37,8 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class LeadReportingService {
+
+    private static final String ZONE = BusinessZone.ID.getId();
 
     private final LeadRepository leadRepository;
     private final AuditLogRepository auditLogRepository;
@@ -110,6 +119,40 @@ public class LeadReportingService {
         }
         return leadRepository.findLatestPhones(SecurityUtils.requireCurrentTenantId(), normalizedEmails).stream()
             .collect(Collectors.toMap(LeadRepository.LatestPhone::getEmail, LeadRepository.LatestPhone::getPhone));
+    }
+
+    /*
+     * ── Enquiries, for the Reports screen ──────────────────────────────────
+     *
+     * A lead is one of the two kinds of Enquiry (GLOSSARY.md); the other is
+     * inquiry's portal request. The report asks each for its own, rather than
+     * reading this module's table itself. An Enquiry arrives on the studio's
+     * day, the Berlin one.
+     */
+
+    /** The years a lead arrived in, in no particular order. */
+    @Transactional(readOnly = true)
+    public List<Integer> enquiryYears(UUID tenantId) {
+        return leadRepository.findArrivalYears(tenantId, ZONE);
+    }
+
+    /** Every lead that arrived between {@code from} and {@code to}, both inclusive. */
+    @Transactional(readOnly = true)
+    public List<LeadArrival> enquiriesArrivedBetween(UUID tenantId, LocalDate from, LocalDate to) {
+        return leadRepository.findArrivals(tenantId, ZONE, from, to).stream()
+            .map(a -> new LeadArrival(a.getId(), EnquirySource.valueOf(a.getSource())))
+            .toList();
+    }
+
+    /** How many leads arrived in each month of {@code year}; a month without one is absent. */
+    @Transactional(readOnly = true)
+    public Map<Integer, Integer> enquiriesPerMonth(UUID tenantId, int year) {
+        Year y = Year.of(year);
+        return leadRepository
+            .countArrivalsByMonth(tenantId, ZONE, y.atDay(1), y.atMonth(Month.DECEMBER).atEndOfMonth())
+            .stream()
+            .collect(Collectors.toMap(
+                LeadRepository.MonthArrivals::getMonth, m -> Math.toIntExact(m.getArrived())));
     }
 
     private static AuditLogResponse toAuditResponse(AuditLog row) {

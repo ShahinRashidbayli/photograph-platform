@@ -4,17 +4,14 @@ import React from 'react';
 import { useTranslation } from '@/lib/i18n';
 import { UpgradeCard } from '@/components/UpgradeCard';
 import { asyncErrorText, type AsyncError } from '@/lib/async-error';
-import { Alert, Card, EmptyState, useColors } from '@/components/ui';
+import { Alert, Button, Card, EmptyState, useColors } from '@/components/ui';
 import { pageTitle } from '@/lib/design-tokens';
+import type { Change } from './analytics.data';
+import { Sparkline } from './analytics.charts';
 
 /**
- * The frame both report screens share: title, year picker, and the three
- * states they can be in before there is anything to draw.
- *
- * <p>Extracted because those states — locked, loading, empty — are where the
- * two pages would otherwise be identical, and where getting one of them subtly
- * different is most visible: a customer who sees "upgrade" on one report and a
- * blank page on the other learns nothing about why.
+ * The Reports frame: title, the days the figures cover, the year picker, and
+ * the three states the screen can be in before there is anything to draw.
  */
 export function ReportShell({
   title,
@@ -43,7 +40,7 @@ export function ReportShell({
   const c = useColors();
 
   return (
-    <div style={{ padding: '28px 28px 40px', maxWidth: 980, margin: '0 auto', color: c.text }}>
+    <div style={{ padding: '28px 28px 40px', maxWidth: 1080, margin: '0 auto', color: c.text }}>
       <div
         style={{
           display: 'flex',
@@ -115,7 +112,88 @@ export function ReportShell({
   );
 }
 
-/** A headline figure. The form for a single number that needs no comparison. */
+/** A change against last year as the screen shows it: the words, and which way it went. */
+export interface ChangeLabel {
+  text: string;
+  direction: 'up' | 'down' | 'flat' | 'new';
+}
+
+/**
+ * A change against last year, worded in the user's language: "+12% vs last
+ * year", "+4 pp vs last year", or "New" where last year had nothing. Null when
+ * there is nothing to compare with.
+ */
+export function useChangeLabel() {
+  const { t, format } = useTranslation();
+  return (change: Change): ChangeLabel | null => {
+    switch (change.kind) {
+      case 'none':
+        return null;
+      case 'new':
+        return { text: t('analytics.change.new'), direction: 'new' };
+      case 'ratio':
+      case 'points': {
+        const amount =
+          change.kind === 'ratio'
+            ? format.signedPercent(change.value)
+            : t('analytics.change.points', { points: format.signedNumber(change.value) });
+        // Rounded as shown: +0.3% is "0%", and a flat figure gets no arrow.
+        const shown = change.kind === 'ratio' ? Math.round(change.value * 100) : change.value;
+        return {
+          text: t('analytics.change.vsLastYear', { change: amount }),
+          direction: shown > 0 ? 'up' : shown < 0 ? 'down' : 'flat',
+        };
+      }
+    }
+  };
+}
+
+/**
+ * A headline figure with its change against last year and its trend
+ * (dataviz stat tile). The change is in muted ink whichever way it went: a
+ * year-on-year change is not a status, and web.md keeps colour for status
+ * alone. The arrow and the sign already say which way the figure moved.
+ */
+export function KpiTile({
+  label,
+  value,
+  change,
+  trend,
+  hint,
+}: {
+  label: string;
+  value: string;
+  change?: ChangeLabel | null;
+  /** One value a month, oldest first. */
+  trend?: number[];
+  hint?: string;
+}) {
+  const c = useColors();
+  return (
+    <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+      <div style={{ fontSize: '0.8rem', color: c.textMuted, marginBottom: 6 }}>{label}</div>
+      <div
+        style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 }}
+      >
+        {/* Proportional figures: tabular ones space a large number loosely. */}
+        <div style={{ fontSize: '1.6rem', fontWeight: 600, color: c.text, lineHeight: 1.1 }}>
+          {value}
+        </div>
+        {trend && <Sparkline values={trend} />}
+      </div>
+      {change && (
+        <div style={{ fontSize: '0.78rem', color: c.textMuted, marginTop: 6 }}>
+          {change.direction === 'up' && <span aria-hidden="true">▲ </span>}
+          {change.direction === 'down' && <span aria-hidden="true">▼ </span>}
+          {change.text}
+        </div>
+      )}
+      {hint && <div style={{ fontSize: '0.78rem', color: c.textSubtle, marginTop: 4 }}>{hint}</div>}
+    </div>
+  );
+}
+
+/** A figure that needs no comparison: the money row beneath the monthly chart. */
 export function StatTile({
   label,
   value,
@@ -129,20 +207,47 @@ export function StatTile({
 }) {
   const c = useColors();
   return (
-    <div style={{ flex: '1 1 160px', minWidth: 0 }}>
-      <div style={{ fontSize: '0.8rem', color: c.textMuted, marginBottom: 6 }}>{label}</div>
-      <div
-        style={{
-          fontSize: '1.5rem',
-          fontWeight: 600,
-          color: tone ?? c.text,
-          fontVariantNumeric: 'tabular-nums',
-          lineHeight: 1.15,
-        }}
-      >
+    <div style={{ flex: '1 1 150px', minWidth: 0 }}>
+      <div style={{ fontSize: '0.78rem', color: c.textMuted, marginBottom: 4 }}>{label}</div>
+      <div style={{ fontSize: '1.1rem', fontWeight: 600, color: tone ?? c.text, lineHeight: 1.2 }}>
         {value}
       </div>
-      {hint && <div style={{ fontSize: '0.78rem', color: c.textSubtle, marginTop: 4 }}>{hint}</div>}
+      {hint && <div style={{ fontSize: '0.75rem', color: c.textSubtle, marginTop: 3 }}>{hint}</div>}
+    </div>
+  );
+}
+
+/**
+ * Which series a chart shows, as a row of toggle buttons. Each is pressed or
+ * not, which is all a screen reader needs to say; the group names the choice.
+ */
+export function SeriesSwitch<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (_value: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+      {options.map((o) => {
+        const active = o.value === value;
+        return (
+          <Button
+            key={o.value}
+            size="sm"
+            variant={active ? 'secondary' : 'ghost'}
+            aria-pressed={active}
+            onClick={() => onChange(o.value)}
+          >
+            {o.label}
+          </Button>
+        );
+      })}
     </div>
   );
 }
@@ -151,15 +256,17 @@ export function StatTile({
 export function ChartCard({
   title,
   aside,
+  style,
   children,
 }: {
   title: string;
   aside?: React.ReactNode;
+  style?: React.CSSProperties;
   children: React.ReactNode;
 }) {
   const c = useColors();
   return (
-    <Card style={{ marginBottom: 16 }}>
+    <Card style={{ marginBottom: 16, ...style }}>
       <div
         style={{
           display: 'flex',
@@ -200,49 +307,63 @@ export function DataTable({
       <summary style={{ cursor: 'pointer', fontSize: '0.82rem', color: c.textMuted }}>
         {caption}
       </summary>
-      <div style={{ overflowX: 'auto', marginTop: 10 }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
-          <thead>
-            <tr>
-              {head.map((h) => (
-                <th
-                  key={h}
+      <div style={{ marginTop: 10 }}>
+        <FigureTable head={head} rows={rows} />
+      </div>
+    </details>
+  );
+}
+
+/** Figures in rows and columns, the first column naming each row. Numbers align to the right. */
+export function FigureTable({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
+  const c = useColors();
+  return (
+    <div style={{ overflowX: 'auto' }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+        <thead>
+          <tr>
+            {head.map((h, i) => (
+              <th
+                key={i}
+                scope="col"
+                style={{
+                  textAlign: i === 0 ? 'left' : 'right',
+                  padding: '6px 0 6px 12px',
+                  paddingLeft: i === 0 ? 0 : 12,
+                  color: c.textMuted,
+                  fontWeight: 600,
+                  borderBottom: `1px solid ${c.border}`,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={i}>
+              {row.map((cell, j) => (
+                <td
+                  key={j}
                   style={{
-                    textAlign: 'left',
-                    padding: '6px 10px 6px 0',
-                    color: c.textMuted,
-                    fontWeight: 600,
-                    borderBottom: `1px solid ${c.border}`,
+                    textAlign: j === 0 ? 'left' : 'right',
+                    padding: '6px 0 6px 12px',
+                    paddingLeft: j === 0 ? 0 : 12,
+                    color: j === 0 ? c.text : c.textMuted,
+                    borderBottom: `1px solid ${c.borderSoft}`,
+                    fontVariantNumeric: 'tabular-nums',
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {h}
-                </th>
+                  {cell}
+                </td>
               ))}
             </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, i) => (
-              <tr key={i}>
-                {row.map((cell, j) => (
-                  <td
-                    key={j}
-                    style={{
-                      padding: '6px 10px 6px 0',
-                      color: j === 0 ? c.text : c.textMuted,
-                      borderBottom: `1px solid ${c.borderSoft}`,
-                      fontVariantNumeric: 'tabular-nums',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {cell}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </details>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

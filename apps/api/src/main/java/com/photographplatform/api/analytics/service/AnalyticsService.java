@@ -3,19 +3,11 @@ package com.photographplatform.api.analytics.service;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.BookedCount;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.BookedShare;
-import com.photographplatform.api.analytics.dto.AnalyticsResponse.BookingSummary;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.EnquirySourceCode;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.EnquirySourceFigures;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.Figures;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.Money;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.MonthFigures;
-import com.photographplatform.api.analytics.dto.AnalyticsResponse.MonthlyAmount;
-import com.photographplatform.api.analytics.dto.AnalyticsResponse.MonthlyCount;
-import com.photographplatform.api.analytics.dto.AnalyticsResponse.PackageCount;
-import com.photographplatform.api.analytics.dto.AnalyticsResponse.PhotographerCount;
-import com.photographplatform.api.analytics.dto.AnalyticsResponse.RevenueSummary;
-import com.photographplatform.api.analytics.dto.AnalyticsResponse.StatusCount;
-import com.photographplatform.api.booking.domain.BookingStatus;
 import com.photographplatform.api.booking.dto.BillableBookings;
 import com.photographplatform.api.booking.dto.BillableBookingsFor;
 import com.photographplatform.api.booking.service.BookingQueryService;
@@ -33,7 +25,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -41,8 +32,6 @@ import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,9 +48,7 @@ import org.springframework.transaction.annotation.Transactional;
  * a Billable booking won ({@link BookingQueryService}); lead and inquiry say
  * when their Enquiries arrived ({@link LeadReportingService}, {@link
  * InquiryReportingService}). The report and the dashboard therefore count by
- * one rule, and a split here cannot drift from the figure it splits. The
- * exception is {@code bookings()}, the summary the old screens still read,
- * which keeps its own SQL until they go.
+ * one rule, and a split here cannot drift from the figure it splits.
  *
  * <p>The owners answer with aggregate queries rather than by loading entities.
  * A studio with three years of bookings is a few thousand rows, which is small
@@ -89,11 +76,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AnalyticsService {
 
-    /**
-     * Bound as a list parameter, so the old summary's queries take Billable
-     * from {@link BookingStatus#BILLABLE} instead of spelling their own list.
-     */
-    private static final List<String> BILLABLE = BookingStatus.namesOf(BookingStatus.BILLABLE);
     private static final int FIRST_YEAR = 1;
     private static final int LAST_YEAR = 9999;
     private static final BillableBookings NONE_BOOKED = new BillableBookings(0, 0);
@@ -102,9 +84,6 @@ public class AnalyticsService {
         .comparingInt(EnquirySourceFigures::enquiries).reversed()
         .thenComparing(f -> f.source().name());
 
-    private final JdbcTemplate jdbc;
-    /** Same connection; only for the queries that bind a status list. */
-    private final NamedParameterJdbcTemplate namedJdbc;
     private final SettlementPeriods settlementPeriods;
     private final BookingQueryService bookingQueryService;
     private final LeadReportingService leadReportingService;
@@ -113,15 +92,12 @@ public class AnalyticsService {
     private final Clock clock;
 
     public AnalyticsService(
-        JdbcTemplate jdbc,
         SettlementPeriods settlementPeriods,
         BookingQueryService bookingQueryService,
         LeadReportingService leadReportingService,
         InquiryReportingService inquiryReportingService,
         EntitlementService entitlementService,
         Clock clock) {
-        this.jdbc = jdbc;
-        this.namedJdbc = new NamedParameterJdbcTemplate(jdbc);
         this.settlementPeriods = settlementPeriods;
         this.bookingQueryService = bookingQueryService;
         this.leadReportingService = leadReportingService;
@@ -157,8 +133,6 @@ public class AnalyticsService {
         return new AnalyticsResponse(
             year,
             years,
-            invoicedAndCollected(thisYear),
-            bookings(tenantId, year),
             window.toResponse(),
             figures(tenantId, window.from(), window.to(), thisYear, enquiries),
             lastYear.figures(),
@@ -212,122 +186,6 @@ public class AnalyticsService {
         years.addAll(inquiryReportingService.enquiryYears(tenantId));
         return List.copyOf(years);
     }
-
-    /**
-     * Invoiced and Collected, as invoice's {@link SettlementPeriods} counts
-     * them (ADR-004 §3). This screen holds none of those rules: it used to sum
-     * invoice and payment rows itself, and so counted a payment in the month of
-     * the invoice it paid, which put January money into last year's report.
-     */
-    private RevenueSummary invoicedAndCollected(YearSettlement settled) {
-        List<MonthlyAmount> months = settled.months().stream()
-            .map(m -> new MonthlyAmount(m.month(), m.invoicedCents(), m.collectedCents()))
-            .toList();
-        return new RevenueSummary(
-            settled.invoicedCents(),
-            settled.collectedCents(),
-            settled.outstandingCents(),
-            settled.liveInvoiceCount(),
-            settled.averageLiveInvoiceCents(),
-            months);
-    }
-
-    private BookingSummary bookings(UUID tenantId, int year) {
-        List<Map<String, Object>> statusRows = jdbc.queryForList("""
-            SELECT status, COUNT(*) AS cnt
-            FROM bookings
-            WHERE tenant_id = ? AND EXTRACT(YEAR FROM event_date) = ?
-            GROUP BY status
-            ORDER BY cnt DESC
-            """, tenantId, year);
-        List<StatusCount> byStatus = statusRows.stream()
-            .map(r -> new StatusCount((String) r.get("status"), (int) num(r.get("cnt"))))
-            .toList();
-        int total = byStatus.stream().mapToInt(StatusCount::count).sum();
-
-        List<Map<String, Object>> monthRows = jdbc.queryForList("""
-            SELECT EXTRACT(MONTH FROM event_date)::int AS m, COUNT(*) AS cnt
-            FROM bookings
-            WHERE tenant_id = ? AND EXTRACT(YEAR FROM event_date) = ?
-            GROUP BY 1
-            """, tenantId, year);
-        Map<Integer, Integer> counts = new LinkedHashMap<>();
-        for (Map<String, Object> r : monthRows) {
-            counts.put((int) num(r.get("m")), (int) num(r.get("cnt")));
-        }
-        List<MonthlyCount> months = new ArrayList<>(12);
-        for (int m = 1; m <= 12; m++) {
-            months.add(new MonthlyCount(m, counts.getOrDefault(m, 0)));
-        }
-
-        // Only Billable bookings count in the package mix: the question this
-        // answers is "what sells", and neither an enquiry nobody has agreed to
-        // nor a package someone backed out of has sold.
-        Map<String, Object> billableInYear = Map.of("tenantId", tenantId, "year", year, "billable", BILLABLE);
-        List<PackageCount> topPackages = namedJdbc.queryForList("""
-            SELECT COALESCE(p.name, '—')                    AS name,
-                   COUNT(*)                                 AS cnt,
-                   COALESCE(SUM(b.total_amount_cents), 0)   AS revenue
-            FROM bookings b
-            LEFT JOIN packages p ON p.id = b.package_id AND p.tenant_id = b.tenant_id
-            WHERE b.tenant_id = :tenantId
-              AND EXTRACT(YEAR FROM b.event_date) = :year
-              AND b.status IN (:billable)
-            GROUP BY 1
-            ORDER BY cnt DESC, revenue DESC
-            LIMIT 5
-            """, billableInYear).stream()
-            .map(r -> new PackageCount(
-                (String) r.get("name"), (int) num(r.get("cnt")), num(r.get("revenue"))))
-            .toList();
-
-        // COUNT never returns NULL, but queryForObject's signature is nullable
-        // and unboxing it directly is an NPE waiting for a schema change.
-        int leadsReceived = (int) num(jdbc.queryForObject("""
-            SELECT COUNT(*) FROM leads
-            WHERE tenant_id = ? AND EXTRACT(YEAR FROM created_at) = ?
-            """, Long.class, tenantId, year));
-        // Through the foreign key, not by matching addresses: the same person
-        // may enquire twice, and counting emails would credit one booking to
-        // both enquiries.
-        int leadsConverted = (int) num(jdbc.queryForObject("""
-            SELECT COUNT(DISTINCT l.id)
-            FROM leads l
-            JOIN bookings b ON b.lead_id = l.id AND b.tenant_id = l.tenant_id
-            WHERE l.tenant_id = ? AND EXTRACT(YEAR FROM l.created_at) = ?
-            """, Long.class, tenantId, year));
-
-        // Only Billable bookings, for the same reason as the package mix: this
-        // answers "who did the work", and work that was never agreed or was
-        // backed out of was not done. Unassigned bookings keep their own row so
-        // the split still reconciles against the year.
-        List<PhotographerCount> byPhotographer = namedJdbc.queryForList("""
-            SELECT u.full_name                              AS name,
-                   u.email                                  AS email,
-                   COUNT(*)                                 AS cnt,
-                   COALESCE(SUM(b.total_amount_cents), 0)   AS revenue
-            FROM bookings b
-            LEFT JOIN users u ON u.id = b.assigned_user_id AND u.tenant_id = b.tenant_id
-            WHERE b.tenant_id = :tenantId
-              AND EXTRACT(YEAR FROM b.event_date) = :year
-              AND b.status IN (:billable)
-            GROUP BY u.full_name, u.email
-            ORDER BY cnt DESC, revenue DESC
-            """, billableInYear).stream()
-            .map(r -> {
-                String name = (String) r.get("name");
-                if (name == null || name.isBlank()) {
-                    name = (String) r.get("email");
-                }
-                return new PhotographerCount(name, (int) num(r.get("cnt")), num(r.get("revenue")));
-            })
-            .toList();
-
-        return new BookingSummary(
-            total, byStatus, months, topPackages, leadsReceived, leadsConverted, byPhotographer);
-    }
-
-    // ── the merged report ───────────────────────────────────────────────
 
     /**
      * One window's figures. Booked and the Billable count are booking's
@@ -424,10 +282,5 @@ public class AnalyticsService {
      */
     private static List<BookedShare> shares(List<BillableBookingsFor> split) {
         return split.stream().map(s -> new BookedShare(s.name(), s.count(), s.bookedCents())).toList();
-    }
-
-    /** Postgres hands back Long, Integer or BigDecimal depending on the aggregate. */
-    private static long num(Object value) {
-        return value == null ? 0L : ((Number) value).longValue();
     }
 }

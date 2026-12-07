@@ -223,6 +223,20 @@ export const getColors = (theme: Theme) => {
     neutralText: isDark ? '#D6D3D1' : '#57534E',
     neutralBorder: isDark ? 'rgba(168, 162, 158, 0.26)' : '#E2E0DD',
 
+    // ─── Chart series (this year against last) ─────────────────
+    // Reports compares two years, so its charts need two inks; they live here
+    // rather than in the chart component so the app keeps one source of
+    // colour. This year is the interface's own ink and last year a lighter
+    // step of it, so the screen stays colourless and colour keeps meaning
+    // status alone. The pair is a two-step ordinal ramp, checked with the
+    // dataviz validator against `surface` in both modes: monotone lightness,
+    // a visible step, one hue. Last year's step sits at 2.4–2.5:1 against the
+    // surface, so it is never the only cue: a legend names both years, the
+    // bars of a month keep a 2px gap, and every value is in the table each
+    // chart renders beneath it.
+    chartCurrent: isDark ? '#D6D3D1' : '#44403C',
+    chartPrevious: isDark ? '#57534E' : '#A8A29E',
+
     // ─── Elevation ─────────────────────────────────────────────
     // A four-step ramp, not a set of one-off shadows. Every step is two
     // layers: a tight *contact* shadow that pins the element to the surface

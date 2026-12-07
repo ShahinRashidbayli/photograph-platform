@@ -8,9 +8,6 @@ import com.photographplatform.api.analytics.dto.AnalyticsResponse.EnquirySourceF
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.Figures;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.Money;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.MonthFigures;
-import com.photographplatform.api.analytics.dto.AnalyticsResponse.PackageCount;
-import com.photographplatform.api.analytics.dto.AnalyticsResponse.PhotographerCount;
-import com.photographplatform.api.analytics.dto.AnalyticsResponse.RevenueSummary;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.Window;
 import com.photographplatform.api.analytics.dto.YearSummaryResponse;
 import com.photographplatform.api.analytics.service.AnalyticsService;
@@ -74,7 +71,6 @@ class AnalyticsServiceIT extends IntegrationTestBase {
     /** A day after {@link #YEAR}, so its report is of the whole year. */
     private static final LocalDate NEXT_SPRING = LocalDate.of(YEAR + 1, 3, 1);
 
-    @Autowired private AnalyticsService analyticsService;
     @Autowired private InvoiceService invoiceService;
     @Autowired private BookingQueryService bookingQueryService;
     @Autowired private LeadReportingService leadReportingService;
@@ -97,13 +93,13 @@ class AnalyticsServiceIT extends IntegrationTestBase {
         createBooking(fx, "ENQUIRY", 50_000);
         createBooking(fx, "CANCELLED", 30_000);
 
-        AnalyticsResponse report = asUser(fx, () -> analyticsService.forYear(YEAR));
+        AnalyticsResponse report = report(fx);
 
-        assertThat(report.bookings().topPackages())
-            .extracting(PackageCount::count, PackageCount::revenueCents)
+        assertThat(report.packages())
+            .extracting(BookedShare::billableBookings, BookedShare::bookedCents)
             .containsExactly(tuple(1, 100_000L));
-        assertThat(report.bookings().byPhotographer())
-            .extracting(PhotographerCount::count, PhotographerCount::revenueCents)
+        assertThat(report.photographers())
+            .extracting(BookedShare::billableBookings, BookedShare::bookedCents)
             .containsExactly(tuple(1, 100_000L));
     }
 
@@ -118,10 +114,10 @@ class AnalyticsServiceIT extends IntegrationTestBase {
         UUID sale = issueInvoice(fx, 150_000, berlin(YEAR, 6, 3, 11, 0));
         storno(fx, sale, berlin(YEAR, 6, 24, 16, 0));
 
-        RevenueSummary revenue = report(fx).revenue();
+        AnalyticsResponse report = report(fx);
 
-        assertThat(invoicedIn(revenue, 6)).isZero();
-        assertThat(revenue.invoicedCents()).isZero();
+        assertThat(invoicedIn(report, 6)).isZero();
+        assertThat(report.current().invoicedCents()).isZero();
     }
 
     /**
@@ -135,11 +131,11 @@ class AnalyticsServiceIT extends IntegrationTestBase {
         UUID march = issueInvoice(fx, 150_000, berlin(YEAR, 3, 10, 14, 0));
         storno(fx, march, berlin(YEAR, 4, 2, 9, 0));
 
-        RevenueSummary revenue = report(fx).revenue();
+        AnalyticsResponse report = report(fx);
 
-        assertThat(invoicedIn(revenue, 3)).isEqualTo(150_000L);
-        assertThat(invoicedIn(revenue, 4)).isEqualTo(-150_000L);
-        assertThat(revenue.invoicedCents()).isZero();
+        assertThat(invoicedIn(report, 3)).isEqualTo(150_000L);
+        assertThat(invoicedIn(report, 4)).isEqualTo(-150_000L);
+        assertThat(report.current().invoicedCents()).isZero();
     }
 
     /**
@@ -151,10 +147,10 @@ class AnalyticsServiceIT extends IntegrationTestBase {
         Fixture fx = createStudio();
         issueInvoice(fx, 120_000, berlin(YEAR, 4, 1, 0, 30));
 
-        RevenueSummary revenue = report(fx).revenue();
+        AnalyticsResponse report = report(fx);
 
-        assertThat(invoicedIn(revenue, 3)).isZero();
-        assertThat(invoicedIn(revenue, 4)).isEqualTo(120_000L);
+        assertThat(invoicedIn(report, 3)).isZero();
+        assertThat(invoicedIn(report, 4)).isEqualTo(120_000L);
     }
 
     /**
@@ -173,7 +169,7 @@ class AnalyticsServiceIT extends IntegrationTestBase {
         issueInvoice(fx, 33_300, berlin(YEAR, 12, 31, 23, 30));
         issueInvoice(fx, 77_700, berlin(YEAR + 1, 1, 1, 0, 30));
 
-        long invoiced = report(fx).revenue().invoicedCents();
+        long invoiced = report(fx).current().invoicedCents();
 
         // 2142.00 + 900.00 − 900.00 − 500.00 + 333.00
         assertThat(invoiced).isEqualTo(197_500L);
@@ -193,10 +189,10 @@ class AnalyticsServiceIT extends IntegrationTestBase {
         UUID reversed = issueInvoice(fx, 80_000, berlin(YEAR, 7, 2, 10, 0));
         storno(fx, reversed, berlin(YEAR, 7, 3, 10, 0));
 
-        RevenueSummary revenue = report(fx).revenue();
+        AnalyticsResponse report = report(fx);
 
-        assertThat(revenue.invoiceCount()).isEqualTo(1);
-        assertThat(revenue.averageInvoiceCents()).isEqualTo(200_000L);
+        assertThat(report.money().liveInvoices()).isEqualTo(1);
+        assertThat(report.money().averageInvoiceCents()).isEqualTo(200_000L);
     }
 
     /**
@@ -213,13 +209,13 @@ class AnalyticsServiceIT extends IntegrationTestBase {
         AnalyticsResponse decembersYear = report(fx, YEAR);
         AnalyticsResponse januarysYear = report(fx, YEAR + 1);
 
-        assertThat(invoicedIn(decembersYear.revenue(), 12)).isEqualTo(180_000L);
-        assertThat(collectedIn(decembersYear.revenue(), 12)).isZero();
-        assertThat(januarysYear.revenue().invoicedCents()).isZero();
-        assertThat(collectedIn(januarysYear.revenue(), 1)).isEqualTo(180_000L);
+        assertThat(invoicedIn(decembersYear, 12)).isEqualTo(180_000L);
+        assertThat(collectedIn(decembersYear, 12)).isZero();
+        assertThat(januarysYear.current().invoicedCents()).isZero();
+        assertThat(collectedIn(januarysYear, 1)).isEqualTo(180_000L);
         // Paid in full, so nothing on December's invoice is still owed, even
         // though its money is in the other year's Collected.
-        assertThat(decembersYear.revenue().outstandingCents()).isZero();
+        assertThat(decembersYear.money().outstandingCents()).isZero();
         // The year only a payment lives in is still one the picker offers.
         assertThat(decembersYear.availableYears()).containsExactly(YEAR + 1, YEAR);
     }
@@ -234,10 +230,10 @@ class AnalyticsServiceIT extends IntegrationTestBase {
         UUID march = issueInvoice(fx, 120_000, berlin(YEAR, 3, 20, 10, 0));
         pay(fx, march, 120_000, berlin(YEAR, 4, 1, 0, 30));
 
-        RevenueSummary revenue = report(fx).revenue();
+        AnalyticsResponse report = report(fx);
 
-        assertThat(collectedIn(revenue, 3)).isZero();
-        assertThat(collectedIn(revenue, 4)).isEqualTo(120_000L);
+        assertThat(collectedIn(report, 3)).isZero();
+        assertThat(collectedIn(report, 4)).isEqualTo(120_000L);
     }
 
     // ── the merged report ─────────────────────────────────────────────────
@@ -579,14 +575,14 @@ class AnalyticsServiceIT extends IntegrationTestBase {
         storno(fx, reversed, berlin(YEAR, 5, 20, 10, 0));
 
         YearSummaryResponse summary = summary(fx);
-        RevenueSummary revenue = report(fx).revenue();
+        AnalyticsResponse report = report(fx);
 
         // 1500.00 + 900.00 − 900.00
         assertThat(summary.invoicedCents()).isEqualTo(150_000L);
         // January's 500.00 for December's invoice, and March's 600.00
         assertThat(summary.collectedCents()).isEqualTo(110_000L);
-        assertThat(summary.invoicedCents()).isEqualTo(revenue.invoicedCents());
-        assertThat(summary.collectedCents()).isEqualTo(revenue.collectedCents());
+        assertThat(summary.invoicedCents()).isEqualTo(report.current().invoicedCents());
+        assertThat(summary.collectedCents()).isEqualTo(report.current().collectedCents());
     }
 
     /** Last year's work is not this year's: a new year opens at zero, not empty. */
@@ -724,12 +720,12 @@ class AnalyticsServiceIT extends IntegrationTestBase {
         return day.atTime(hour, minute).atZone(BERLIN);
     }
 
-    private static long invoicedIn(RevenueSummary revenue, int month) {
-        return revenue.months().get(month - 1).invoicedCents();
+    private static long invoicedIn(AnalyticsResponse report, int month) {
+        return report.months().get(month - 1).invoicedCents();
     }
 
-    private static long collectedIn(RevenueSummary revenue, int month) {
-        return revenue.months().get(month - 1).collectedCents();
+    private static long collectedIn(AnalyticsResponse report, int month) {
+        return report.months().get(month - 1).collectedCents();
     }
 
     private AnalyticsResponse report(Fixture fx) {
@@ -737,28 +733,26 @@ class AnalyticsServiceIT extends IntegrationTestBase {
     }
 
     /**
-     * The report, read over a database session in UTC, the zone a container
-     * runs in. The JDBC driver otherwise hands the session the JVM's zone, and
-     * on a laptop in Berlin that hides every month-boundary bug.
+     * A past year's report, as it stands the following spring: the whole
+     * year, compared with the whole year before.
      */
     private AnalyticsResponse report(Fixture fx, int year) {
-        return asUser(fx, () -> new TransactionTemplate(txManager).execute(tx -> {
-            jdbc.execute("SET LOCAL TIME ZONE 'UTC'");
-            return analyticsService.forYear(year);
-        }));
+        return reportOn(fx, year, LocalDate.of(year + 1, 3, 1));
     }
 
     /**
-     * The report as it stands late on {@code today} in Berlin, read over a UTC
-     * database session for the same reason as {@link #report(Fixture, int)}.
-     * Late, so that whatever happens on the day itself has happened.
+     * The report as it stands late on {@code today} in Berlin, read over a
+     * database session in UTC, the zone a container runs in. The JDBC driver
+     * otherwise hands the session the JVM's zone, and on a laptop in Berlin
+     * that hides every month-boundary bug. Late, so that whatever happens on
+     * the day itself has happened.
      *
      * @param year null for the year the screen opens on
      */
     private AnalyticsResponse reportOn(Fixture fx, Integer year, LocalDate today) {
         Clock clock = Clock.fixed(today.atTime(23, 59).atZone(BERLIN).toInstant(), BERLIN);
         AnalyticsService service = new AnalyticsService(
-            jdbc, settlementPeriods, bookingQueryService, leadReportingService, inquiryReportingService,
+            settlementPeriods, bookingQueryService, leadReportingService, inquiryReportingService,
             entitlementService, clock);
         return asUser(fx, () -> new TransactionTemplate(txManager).execute(tx -> {
             jdbc.execute("SET LOCAL TIME ZONE 'UTC'");
@@ -769,7 +763,7 @@ class AnalyticsServiceIT extends IntegrationTestBase {
     /**
      * The summary as it stands on 1 August of the test year in Berlin, so
      * {@link #YEAR} is "this year" whenever the suite runs. Read over a UTC
-     * database session for the same reason as {@link #report(Fixture, int)}.
+     * database session for the same reason as {@link #reportOn}.
      */
     private YearSummaryResponse summary(Fixture fx) {
         Clock august = Clock.fixed(berlin(YEAR, 8, 1, 12, 0).toInstant(), BERLIN);

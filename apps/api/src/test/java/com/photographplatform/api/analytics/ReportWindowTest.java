@@ -57,6 +57,17 @@ class ReportWindowTest {
         assertThat(window.previousTo()).isEqualTo(LocalDate.of(2027, 2, 28));
     }
 
+    /** The window decides this once; the report asks it rather than comparing years again. */
+    @Test
+    void onlyTheCurrentYearHasShootsStillAhead() {
+        assertThat(ReportWindow.of(2026, TODAY).stillToShoot())
+            .contains(new ReportWindow.Span(LocalDate.of(2026, 8, 15), LocalDate.of(2026, 12, 31)));
+        assertThat(ReportWindow.of(2024, TODAY).stillToShoot()).isEmpty();
+        assertThat(ReportWindow.of(2027, TODAY).stillToShoot()).isEmpty();
+        // On 31 December the year is whole, and nothing is left to shoot in it.
+        assertThat(ReportWindow.of(2026, LocalDate.of(2026, 12, 31)).stillToShoot()).isEmpty();
+    }
+
     @Test
     void onlyAWindowEndingOn31DecemberCoversItsWholeYear() {
         assertThat(ReportWindow.wholeYear(LocalDate.of(2026, 12, 31))).isTrue();

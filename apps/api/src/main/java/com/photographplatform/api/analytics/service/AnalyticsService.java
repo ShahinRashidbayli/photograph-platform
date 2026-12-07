@@ -4,6 +4,7 @@ import com.photographplatform.api.analytics.dto.AnalyticsResponse;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.BookedCount;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.BookedShare;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.BookingSummary;
+import com.photographplatform.api.analytics.dto.AnalyticsResponse.EnquirySourceCode;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.EnquirySourceFigures;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.Figures;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.Money;
@@ -14,16 +15,20 @@ import com.photographplatform.api.analytics.dto.AnalyticsResponse.PackageCount;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.PhotographerCount;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.RevenueSummary;
 import com.photographplatform.api.analytics.dto.AnalyticsResponse.StatusCount;
-import com.photographplatform.api.analytics.dto.AnalyticsResponse.Window;
 import com.photographplatform.api.booking.domain.BookingStatus;
 import com.photographplatform.api.booking.dto.BillableBookings;
+import com.photographplatform.api.booking.dto.BillableBookingsFor;
 import com.photographplatform.api.booking.service.BookingQueryService;
 import com.photographplatform.api.common.security.SecurityUtils;
 import com.photographplatform.api.common.util.BusinessZone;
 import com.photographplatform.api.entitlement.domain.Capability;
 import com.photographplatform.api.entitlement.service.EntitlementService;
+import com.photographplatform.api.inquiry.service.InquiryReportingService;
 import com.photographplatform.api.invoice.domain.YearSettlement;
 import com.photographplatform.api.invoice.service.SettlementPeriods;
+import com.photographplatform.api.lead.domain.EnquirySource;
+import com.photographplatform.api.lead.dto.LeadArrival;
+import com.photographplatform.api.lead.service.LeadReportingService;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -31,9 +36,11 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -45,17 +52,22 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Plan-gated on {@link Capability#ANALYTICS}. The gate is the first thing
  * this does, because everything after it reads the whole tenant's history.
  *
- * <p>Invoiced and Collected are not worked out here. Invoice owns which period
- * money counts in (ADR-004), so this asks {@link SettlementPeriods} and reads
- * neither the invoices nor the payments table; the SQL below is bookings and
- * Enquiries only ({@code leads} and {@code inquiry_requests}). Booked and the
- * Billable count of a window come from booking's own query, so the report and
- * the dashboard count them by one rule.
+ * <p>The report reads no table itself. Each figure is asked of the module that
+ * owns its rows, and this class only puts the answers side by side: invoice
+ * says which period money counts in ({@link SettlementPeriods}, ADR-004);
+ * booking counts bookings, and so holds which are Billable and which Enquiries
+ * a Billable booking won ({@link BookingQueryService}); lead and inquiry say
+ * when their Enquiries arrived ({@link LeadReportingService}, {@link
+ * InquiryReportingService}). The report and the dashboard therefore count by
+ * one rule, and a split here cannot drift from the figure it splits. The
+ * exception is {@code bookings()}, the summary the old screens still read,
+ * which keeps its own SQL until they go.
  *
- * <p>Written as aggregate SQL rather than by loading entities and summing them
- * in Java. A studio with three years of bookings is a few thousand rows, which
- * is small enough that either would work today and large enough that the
- * loading version would quietly become the slowest screen in the product.
+ * <p>The owners answer with aggregate queries rather than by loading entities.
+ * A studio with three years of bookings is a few thousand rows, which is small
+ * enough that either would work today and large enough that the loading
+ * version would quietly become the slowest screen in the product. Only the ids
+ * of one window's Enquiries cross over, for booking to say which were won.
  *
  * <h2>Every query filters on tenant_id explicitly</h2>
  * Not because RLS is absent — V11's policies cover these tables — but because
@@ -69,29 +81,34 @@ import org.springframework.transaction.annotation.Transactional;
  * version of this comment claimed: the repositories over RLS-protected tables
  * carry no tenant predicate at all and rely on the policy alone, which is a
  * coherent choice — the integration suite connects as {@code fotolio_app}, so
- * RLS is genuinely exercised there. The belt-and-braces here is kept because
- * these are hand-written aggregates rather than derived queries, and because
- * this screen is the one that reads a tenant's entire financial history.
+ * RLS is genuinely exercised there. The belt-and-braces is kept in every query
+ * behind this screen, in whichever module it lives, because these are
+ * hand-written aggregates rather than derived queries, and because this screen
+ * is the one that reads a tenant's entire financial history.
  */
 @Service
 public class AnalyticsService {
 
     /**
-     * Bound as a list parameter, so the queries below take Billable from
-     * {@link BookingStatus#BILLABLE} instead of spelling their own list.
+     * Bound as a list parameter, so the old summary's queries take Billable
+     * from {@link BookingStatus#BILLABLE} instead of spelling their own list.
      */
     private static final List<String> BILLABLE = BookingStatus.namesOf(BookingStatus.BILLABLE);
-    private static final List<String> NOT_HAPPENING = BookingStatus.namesOf(BookingStatus.NOT_HAPPENING);
-    /** Enquiries arrive at an instant; the studio's day is the Berlin one. */
-    private static final String ZONE = BusinessZone.ID.getId();
     private static final int FIRST_YEAR = 1;
     private static final int LAST_YEAR = 9999;
+    private static final BillableBookings NONE_BOOKED = new BillableBookings(0, 0);
+    /** Most first; the code only so ties come out the same every time. */
+    private static final Comparator<EnquirySourceFigures> MOST_ENQUIRIES_FIRST = Comparator
+        .comparingInt(EnquirySourceFigures::enquiries).reversed()
+        .thenComparing(f -> f.source().name());
 
     private final JdbcTemplate jdbc;
     /** Same connection; only for the queries that bind a status list. */
     private final NamedParameterJdbcTemplate namedJdbc;
     private final SettlementPeriods settlementPeriods;
     private final BookingQueryService bookingQueryService;
+    private final LeadReportingService leadReportingService;
+    private final InquiryReportingService inquiryReportingService;
     private final EntitlementService entitlementService;
     private final Clock clock;
 
@@ -99,12 +116,16 @@ public class AnalyticsService {
         JdbcTemplate jdbc,
         SettlementPeriods settlementPeriods,
         BookingQueryService bookingQueryService,
+        LeadReportingService leadReportingService,
+        InquiryReportingService inquiryReportingService,
         EntitlementService entitlementService,
         Clock clock) {
         this.jdbc = jdbc;
         this.namedJdbc = new NamedParameterJdbcTemplate(jdbc);
         this.settlementPeriods = settlementPeriods;
         this.bookingQueryService = bookingQueryService;
+        this.leadReportingService = leadReportingService;
+        this.inquiryReportingService = inquiryReportingService;
         this.entitlementService = entitlementService;
         this.clock = clock;
     }
@@ -130,27 +151,37 @@ public class AnalyticsService {
         // Each year's invoices are loaded once and shared by the figures that
         // read them; a window that ends before 31 December is cut off anew.
         YearSettlement thisYear = settlementPeriods.ofYear(tenantId, year);
-        YearSettlement lastYear = window.comparable() ? settlementPeriods.ofYear(tenantId, year - 1) : null;
         List<EnquirySourceFigures> enquiries = enquirySources(tenantId, window.from(), window.to());
+        LastYear lastYear = window.comparable() ? lastYear(tenantId, year - 1, window) : LastYear.NONE;
 
         return new AnalyticsResponse(
             year,
             years,
             invoicedAndCollected(thisYear),
             bookings(tenantId, year),
-            new Window(window.from(), window.to(), window.previousFrom(), window.previousTo()),
+            window.toResponse(),
             figures(tenantId, window.from(), window.to(), thisYear, enquiries),
-            window.comparable()
-                ? figures(tenantId, window.previousFrom(), window.previousTo(), lastYear,
-                    enquirySources(tenantId, window.previousFrom(), window.previousTo()))
-                : null,
-            year == today.getYear() ? stillToShoot(tenantId, today) : null,
+            lastYear.figures(),
+            window.stillToShoot().map(span -> stillToShoot(tenantId, span)).orElse(null),
             months(tenantId, year, thisYear),
-            window.comparable() ? months(tenantId, year - 1, lastYear) : null,
+            lastYear.months(),
             money(thisYear),
             enquiries,
-            packages(tenantId, window.from(), window.to()),
-            photographers(tenantId, window.from(), window.to()));
+            shares(bookingQueryService.billableByPackage(tenantId, window.from(), window.to())),
+            shares(bookingQueryService.billableByPhotographer(tenantId, window.from(), window.to())));
+    }
+
+    /** Last year's side of the report, read once; {@link #NONE} when nothing is compared. */
+    private record LastYear(Figures figures, List<MonthFigures> months) {
+        static final LastYear NONE = new LastYear(null, null);
+    }
+
+    private LastYear lastYear(UUID tenantId, int year, ReportWindow window) {
+        YearSettlement settled = settlementPeriods.ofYear(tenantId, year);
+        return new LastYear(
+            figures(tenantId, window.previousFrom(), window.previousTo(), settled,
+                enquirySources(tenantId, window.previousFrom(), window.previousTo())),
+            months(tenantId, year, settled));
     }
 
     /**
@@ -170,23 +201,15 @@ public class AnalyticsService {
 
     /**
      * Years the studio has anything Invoiced, Collected, booked or enquired
-     * in, newest first. The money years come from invoice, which owns which
-     * period money counts in; bookings and Enquiries are read here. A year
-     * whose only entry is an Enquiry still has a Win rate to show.
+     * in, newest first, each as its owner counts it. A year whose only entry
+     * is an Enquiry still has a Win rate to show.
      */
     private List<Integer> availableYears(UUID tenantId) {
         SortedSet<Integer> years = new TreeSet<>(Comparator.reverseOrder());
         years.addAll(settlementPeriods.years(tenantId));
-        years.addAll(jdbc.queryForList("""
-            SELECT DISTINCT EXTRACT(YEAR FROM event_date)::int AS y
-            FROM bookings
-            WHERE tenant_id = ? AND event_date IS NOT NULL
-            """, Integer.class, tenantId));
-        years.addAll(jdbc.queryForList("""
-            SELECT EXTRACT(YEAR FROM created_at AT TIME ZONE ?)::int FROM leads WHERE tenant_id = ?
-            UNION
-            SELECT EXTRACT(YEAR FROM created_at AT TIME ZONE ?)::int FROM inquiry_requests WHERE tenant_id = ?
-            """, Integer.class, ZONE, tenantId, ZONE, tenantId));
+        years.addAll(bookingQueryService.shootYears(tenantId));
+        years.addAll(leadReportingService.enquiryYears(tenantId));
+        years.addAll(inquiryReportingService.enquiryYears(tenantId));
         return List.copyOf(years);
     }
 
@@ -315,64 +338,49 @@ public class AnalyticsService {
         UUID tenantId, LocalDate from, LocalDate to, YearSettlement wholeYear, List<EnquirySourceFigures> enquiries) {
         BillableBookings billable = bookingQueryService.billableBetween(tenantId, from, to);
         YearSettlement settled = ReportWindow.wholeYear(to) ? wholeYear : settlementPeriods.ofYearThrough(tenantId, to);
-        int notHappening = (int) num(namedJdbc.queryForObject("""
-            SELECT COUNT(*) FROM bookings
-            WHERE tenant_id = :tenantId AND event_date BETWEEN :from AND :to AND status IN (:notHappening)
-            """, Map.of("tenantId", tenantId, "from", from, "to", to, "notHappening", NOT_HAPPENING), Long.class));
         return new Figures(
             billable.bookedCents(),
             settled.invoicedCents(),
             settled.collectedCents(),
             billable.count(),
-            notHappening,
+            bookingQueryService.notHappeningBetween(tenantId, from, to),
             enquiries.stream().mapToInt(EnquirySourceFigures::enquiries).sum(),
             enquiries.stream().mapToInt(EnquirySourceFigures::wonEnquiries).sum());
     }
 
     /** The current year's Billable bookings after today: booked, not yet shot. */
-    private BookedCount stillToShoot(UUID tenantId, LocalDate today) {
-        BillableBookings ahead = bookingQueryService.billableBetween(
-            tenantId, today.plusDays(1), LocalDate.of(today.getYear(), 12, 31));
+    private BookedCount stillToShoot(UUID tenantId, ReportWindow.Span rest) {
+        BillableBookings ahead = bookingQueryService.billableBetween(tenantId, rest.from(), rest.to());
         return new BookedCount(ahead.count(), ahead.bookedCents());
     }
 
     /**
-     * Enquiries per source. Two kinds of Enquiry are counted together: the
-     * anonymous ones ({@code leads}, from the public form or typed in) and a
-     * signed-in Customer's portal request ({@code inquiry_requests}), which
-     * the old Leads figure left out. An Enquiry is won through its foreign
-     * key to a Billable booking, never by matching addresses: the same person
-     * may enquire twice. A booking that was cancelled or declined wins
-     * nothing.
+     * Enquiries per source, biggest first. Two kinds of Enquiry are counted
+     * together: a lead (from the public form or typed in) and a signed-in
+     * Customer's portal request, which the old Leads figure left out. Booking
+     * says which were won: through the foreign key, by a Billable booking. A
+     * booking that was cancelled or declined wins nothing.
      */
     private List<EnquirySourceFigures> enquirySources(UUID tenantId, LocalDate from, LocalDate to) {
-        Map<String, Object> params = Map.of(
-            "tenantId", tenantId, "zone", ZONE, "from", from, "to", to, "billable", BILLABLE);
-        return namedJdbc.queryForList("""
-            SELECT source, COUNT(*) AS enquiries, COUNT(*) FILTER (WHERE won) AS won
-            FROM (
-                SELECT l.source AS source,
-                       EXISTS (SELECT 1 FROM bookings b
-                               WHERE b.tenant_id = l.tenant_id AND b.lead_id = l.id
-                                 AND b.status IN (:billable)) AS won
-                FROM leads l
-                WHERE l.tenant_id = :tenantId
-                  AND CAST(l.created_at AT TIME ZONE :zone AS date) BETWEEN :from AND :to
-                UNION ALL
-                SELECT CAST('PORTAL' AS varchar),
-                       EXISTS (SELECT 1 FROM bookings b
-                               WHERE b.tenant_id = i.tenant_id AND b.inquiry_id = i.id
-                                 AND b.status IN (:billable))
-                FROM inquiry_requests i
-                WHERE i.tenant_id = :tenantId
-                  AND CAST(i.created_at AT TIME ZONE :zone AS date) BETWEEN :from AND :to
-            ) e
-            GROUP BY source
-            ORDER BY enquiries DESC, source
-            """, params).stream()
-            .map(r -> new EnquirySourceFigures(
-                (String) r.get("source"), (int) num(r.get("enquiries")), (int) num(r.get("won"))))
-            .toList();
+        Map<EnquirySource, List<UUID>> leadsBySource = leadReportingService
+            .enquiriesArrivedBetween(tenantId, from, to).stream()
+            .collect(Collectors.groupingBy(
+                LeadArrival::source, Collectors.mapping(LeadArrival::id, Collectors.toList())));
+        Set<UUID> wonLeads = bookingQueryService.wonLeads(
+            tenantId, leadsBySource.values().stream().flatMap(List::stream).toList());
+        List<UUID> portal = inquiryReportingService.enquiriesArrivedBetween(tenantId, from, to);
+
+        List<EnquirySourceFigures> sources = new ArrayList<>();
+        leadsBySource.forEach((source, ids) -> sources.add(counted(EnquirySourceCode.of(source), ids, wonLeads)));
+        if (!portal.isEmpty()) {
+            sources.add(counted(EnquirySourceCode.PORTAL, portal, bookingQueryService.wonInquiries(tenantId, portal)));
+        }
+        sources.sort(MOST_ENQUIRIES_FIRST);
+        return sources;
+    }
+
+    private static EnquirySourceFigures counted(EnquirySourceCode source, List<UUID> arrived, Set<UUID> won) {
+        return new EnquirySourceFigures(source, arrived.size(), (int) arrived.stream().filter(won::contains).count());
     }
 
     /**
@@ -380,41 +388,20 @@ public class AnalyticsService {
      * Enquiries by arrival month, Invoiced and Collected as invoice puts them.
      */
     private List<MonthFigures> months(UUID tenantId, int year, YearSettlement settled) {
-        Map<String, Object> params = Map.of(
-            "tenantId", tenantId, "zone", ZONE, "billable", BILLABLE,
-            "from", LocalDate.of(year, 1, 1), "to", LocalDate.of(year, 12, 31));
-        Map<Integer, Map<String, Object>> bookingsByMonth = new LinkedHashMap<>();
-        namedJdbc.queryForList("""
-            SELECT EXTRACT(MONTH FROM event_date)::int AS m,
-                   COUNT(*) AS cnt,
-                   COALESCE(SUM(total_amount_cents), 0) AS booked
-            FROM bookings
-            WHERE tenant_id = :tenantId AND event_date BETWEEN :from AND :to AND status IN (:billable)
-            GROUP BY 1
-            """, params).forEach(r -> bookingsByMonth.put((int) num(r.get("m")), r));
-        Map<Integer, Integer> enquiriesByMonth = new LinkedHashMap<>();
-        namedJdbc.queryForList("""
-            SELECT EXTRACT(MONTH FROM created_at AT TIME ZONE :zone)::int AS m, COUNT(*) AS cnt
-            FROM (
-                SELECT created_at FROM leads
-                WHERE tenant_id = :tenantId AND CAST(created_at AT TIME ZONE :zone AS date) BETWEEN :from AND :to
-                UNION ALL
-                SELECT created_at FROM inquiry_requests
-                WHERE tenant_id = :tenantId AND CAST(created_at AT TIME ZONE :zone AS date) BETWEEN :from AND :to
-            ) e
-            GROUP BY 1
-            """, params).forEach(r -> enquiriesByMonth.put((int) num(r.get("m")), (int) num(r.get("cnt"))));
+        Map<Integer, BillableBookings> billable = bookingQueryService.billableByMonth(tenantId, year);
+        Map<Integer, Integer> leads = leadReportingService.enquiriesPerMonth(tenantId, year);
+        Map<Integer, Integer> portal = inquiryReportingService.enquiriesPerMonth(tenantId, year);
 
         List<MonthFigures> months = new ArrayList<>(12);
         for (YearSettlement.Month money : settled.months()) {
-            Map<String, Object> booked = bookingsByMonth.getOrDefault(money.month(), Map.of());
+            BillableBookings booked = billable.getOrDefault(money.month(), NONE_BOOKED);
             months.add(new MonthFigures(
                 money.month(),
-                num(booked.get("booked")),
+                booked.bookedCents(),
                 money.invoicedCents(),
                 money.collectedCents(),
-                (int) num(booked.get("cnt")),
-                enquiriesByMonth.getOrDefault(money.month(), 0)));
+                booked.count(),
+                leads.getOrDefault(money.month(), 0) + portal.getOrDefault(money.month(), 0)));
         }
         return months;
     }
@@ -429,47 +416,14 @@ public class AnalyticsService {
     }
 
     /**
-     * Billable bookings per package, biggest first. A booking without a
-     * package is one row with a null name, for the screen to name: the old
-     * figure sent the string "—", which no language reads.
+     * The window's Billable bookings per package or per photographer, as
+     * booking splits them. The bookings without one are a row with a null
+     * name, for the screen to name: the old figure sent the string "—", which
+     * no language reads. A photographer without a name is shown by their
+     * email, which is data and reads the same in any language.
      */
-    private List<BookedShare> packages(UUID tenantId, LocalDate from, LocalDate to) {
-        return namedJdbc.queryForList("""
-            SELECT p.name AS name, COUNT(*) AS cnt, COALESCE(SUM(b.total_amount_cents), 0) AS booked
-            FROM bookings b
-            LEFT JOIN packages p ON p.id = b.package_id AND p.tenant_id = b.tenant_id
-            WHERE b.tenant_id = :tenantId AND b.event_date BETWEEN :from AND :to AND b.status IN (:billable)
-            GROUP BY p.id, p.name
-            ORDER BY cnt DESC, booked DESC
-            """, Map.of("tenantId", tenantId, "from", from, "to", to, "billable", BILLABLE)).stream()
-            .map(r -> new BookedShare((String) r.get("name"), (int) num(r.get("cnt")), num(r.get("booked"))))
-            .toList();
-    }
-
-    /**
-     * Billable bookings per photographer, biggest first. Unassigned bookings
-     * are one row with a null name, so the split adds up to the window; a
-     * photographer without a name is shown by their email, which is data and
-     * reads the same in any language.
-     */
-    private List<BookedShare> photographers(UUID tenantId, LocalDate from, LocalDate to) {
-        return namedJdbc.queryForList("""
-            SELECT u.full_name AS name, u.email AS email,
-                   COUNT(*) AS cnt, COALESCE(SUM(b.total_amount_cents), 0) AS booked
-            FROM bookings b
-            LEFT JOIN users u ON u.id = b.assigned_user_id AND u.tenant_id = b.tenant_id
-            WHERE b.tenant_id = :tenantId AND b.event_date BETWEEN :from AND :to AND b.status IN (:billable)
-            GROUP BY u.id, u.full_name, u.email
-            ORDER BY cnt DESC, booked DESC
-            """, Map.of("tenantId", tenantId, "from", from, "to", to, "billable", BILLABLE)).stream()
-            .map(r -> {
-                String name = (String) r.get("name");
-                if (name == null || name.isBlank()) {
-                    name = (String) r.get("email");
-                }
-                return new BookedShare(name, (int) num(r.get("cnt")), num(r.get("booked")));
-            })
-            .toList();
+    private static List<BookedShare> shares(List<BillableBookingsFor> split) {
+        return split.stream().map(s -> new BookedShare(s.name(), s.count(), s.bookedCents())).toList();
     }
 
     /** Postgres hands back Long, Integer or BigDecimal depending on the aggregate. */

@@ -21,8 +21,10 @@ import com.photographplatform.api.booking.service.BookingQueryService;
 import com.photographplatform.api.common.config.TenantContext;
 import com.photographplatform.api.common.exception.PlanUpgradeRequiredException;
 import com.photographplatform.api.entitlement.service.EntitlementService;
+import com.photographplatform.api.inquiry.service.InquiryReportingService;
 import com.photographplatform.api.invoice.service.InvoiceService;
 import com.photographplatform.api.invoice.service.SettlementPeriods;
+import com.photographplatform.api.lead.service.LeadReportingService;
 import com.photographplatform.api.tenant.domain.Plan;
 import com.photographplatform.api.tenant.domain.Tenant;
 import com.photographplatform.api.tenant.repository.TenantRepository;
@@ -46,6 +48,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import static com.photographplatform.api.analytics.dto.AnalyticsResponse.EnquirySourceCode.FORM;
+import static com.photographplatform.api.analytics.dto.AnalyticsResponse.EnquirySourceCode.INSTAGRAM_BIO;
+import static com.photographplatform.api.analytics.dto.AnalyticsResponse.EnquirySourceCode.PORTAL;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
@@ -71,6 +76,8 @@ class AnalyticsServiceIT extends IntegrationTestBase {
     @Autowired private AnalyticsService analyticsService;
     @Autowired private InvoiceService invoiceService;
     @Autowired private BookingQueryService bookingQueryService;
+    @Autowired private LeadReportingService leadReportingService;
+    @Autowired private InquiryReportingService inquiryReportingService;
     @Autowired private SettlementPeriods settlementPeriods;
     @Autowired private EntitlementService entitlementService;
     @Autowired private TenantRepository tenantRepository;
@@ -278,7 +285,7 @@ class AnalyticsServiceIT extends IntegrationTestBase {
         assertThat(report.previous().enquiries()).isEqualTo(1);
         assertThat(report.enquirySources())
             .extracting(EnquirySourceFigures::source, EnquirySourceFigures::enquiries)
-            .containsExactly(tuple("FORM", 1), tuple("INSTAGRAM_BIO", 1), tuple("PORTAL", 1));
+            .containsExactly(tuple(FORM, 1), tuple(INSTAGRAM_BIO, 1), tuple(PORTAL, 1));
         assertThat(report.months().get(0).enquiries()).isEqualTo(1);
         assertThat(report.months().get(11).enquiries()).isEqualTo(1);
     }
@@ -308,7 +315,7 @@ class AnalyticsServiceIT extends IntegrationTestBase {
         assertThat(report.enquirySources())
             .extracting(EnquirySourceFigures::source, EnquirySourceFigures::enquiries,
                 EnquirySourceFigures::wonEnquiries)
-            .containsExactly(tuple("FORM", 4, 1), tuple("PORTAL", 1, 1));
+            .containsExactly(tuple(FORM, 4, 1), tuple(PORTAL, 1, 1));
     }
 
     /**
@@ -749,7 +756,8 @@ class AnalyticsServiceIT extends IntegrationTestBase {
     private AnalyticsResponse reportOn(Fixture fx, Integer year, LocalDate today) {
         Clock clock = Clock.fixed(today.atTime(23, 59).atZone(BERLIN).toInstant(), BERLIN);
         AnalyticsService service = new AnalyticsService(
-            jdbc, settlementPeriods, bookingQueryService, entitlementService, clock);
+            jdbc, settlementPeriods, bookingQueryService, leadReportingService, inquiryReportingService,
+            entitlementService, clock);
         return asUser(fx, () -> new TransactionTemplate(txManager).execute(tx -> {
             jdbc.execute("SET LOCAL TIME ZONE 'UTC'");
             return service.forYear(year);

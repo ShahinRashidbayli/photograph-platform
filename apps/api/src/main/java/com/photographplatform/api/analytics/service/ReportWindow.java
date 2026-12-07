@@ -1,7 +1,9 @@
 package com.photographplatform.api.analytics.service;
 
+import com.photographplatform.api.analytics.dto.AnalyticsResponse.Window;
 import java.time.LocalDate;
 import java.time.Month;
+import java.util.Optional;
 
 /**
  * The days a report's figures cover, and the days they are compared with.
@@ -37,6 +39,25 @@ public record ReportWindow(LocalDate from, LocalDate to, LocalDate previousFrom,
         return previousFrom != null;
     }
 
+    /**
+     * The rest of the year after the window: shoots booked but not yet shot.
+     * Only the current year has one. A past or later year is whole, and so is
+     * the current one on 31 December, when nothing is left.
+     */
+    public Optional<Span> stillToShoot() {
+        return wholeYear(to) ? Optional.empty() : Optional.of(new Span(to.plusDays(1), lastDayOf(to.getYear())));
+    }
+
+    /**
+     * The window as the API sends it. A separate type on purpose: this record
+     * holds the rule, and {@link #comparable} and {@link #stillToShoot} are
+     * the server's to answer, not for the screen to work out again from four
+     * dates. The one place the two meet is here, next to the fields.
+     */
+    public Window toResponse() {
+        return new Window(from, to, previousFrom, previousTo);
+    }
+
     /** Whether the window covers its whole calendar year. */
     public static boolean wholeYear(LocalDate to) {
         return to.equals(lastDayOf(to.getYear()));
@@ -44,5 +65,9 @@ public record ReportWindow(LocalDate from, LocalDate to, LocalDate previousFrom,
 
     private static LocalDate lastDayOf(int year) {
         return LocalDate.of(year, Month.DECEMBER, 31);
+    }
+
+    /** A span of days, both ends inclusive. */
+    public record Span(LocalDate from, LocalDate to) {
     }
 }

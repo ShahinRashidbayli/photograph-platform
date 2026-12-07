@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from '@/lib/i18n';
 import { lpDisplay, lpSans } from '@/app/_landing/fonts';
-import { occasionKey } from '@/app/(dashboard)/bookings/customer.portal';
+import { occasionKey } from '@/lib/occasion';
 import type { PublicGalleryPayload, DeliveryPhoto } from './page';
 
 /**

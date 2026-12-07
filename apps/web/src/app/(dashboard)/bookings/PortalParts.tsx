@@ -9,7 +9,8 @@ import {
   toneToVisual,
 } from '@/lib/booking-status';
 import type { getColors } from '@/lib/design-tokens';
-import { moneyText, occasionKey, type Step } from './customer.portal';
+import { occasionKey } from '@/lib/occasion';
+import { moneyText, type Step } from './customer.portal';
 import { getPortalStyles, linkButton, pill, stepBar, stepText } from './customer.styles';
 
 type Colors = ReturnType<typeof getColors>;

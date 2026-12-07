@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { renderWithProviders } from '@/test-utils/render';
 import GalleryView from './GalleryView';
 import type { DeliveryPhoto, PublicGalleryPayload } from './page';
@@ -96,5 +96,17 @@ describe('GalleryView', () => {
     );
 
     expect(screen.getByText(/Studio Berg/)).toHaveTextContent('Babybauch · November 6, 2026');
+  });
+
+  it('opens a photo as a dialog that Escape closes', () => {
+    renderWithProviders(<GalleryView data={gallery} subdomain="studio-berg" token="tok" />, {
+      lang: 'en',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open IMG_2.jpg' }));
+    expect(screen.getByRole('dialog', { name: 'IMG_2.jpg' })).toHaveAttribute('aria-modal', 'true');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

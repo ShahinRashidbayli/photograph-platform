@@ -220,7 +220,16 @@ export default function GalleryView({
       )}
 
       {active && (
-        <div className="gv-lightbox" onClick={() => setActive(null)}>
+        // A dialog to assistive tech: without the role a screen reader heard the
+        // overlay's photo appended after the whole grid, with nothing saying the
+        // page behind it was no longer the one in use.
+        <div
+          className="gv-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label={photoAlt(active)}
+          onClick={() => setActive(null)}
+        >
           <button
             type="button"
             className="gv-lightbox-close"

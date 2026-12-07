@@ -30,7 +30,7 @@ import { Workflow } from './_landing/Workflow';
  * docs/PRICING.md keeps its badge, and nothing the product does not do (client
  * favourites, for one) is pictured or promised.
  */
-export default function LandingPage({ today }: { today?: string }) {
+export default function LandingPage({ today }: { today: string }) {
   const { t } = useTranslation();
   const sample = useMemo(() => buildSample(parseDay(today)), [today]);
   return (

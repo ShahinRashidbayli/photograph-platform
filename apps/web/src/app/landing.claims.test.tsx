@@ -25,6 +25,10 @@ import { STOCK } from './_landing/stock';
  * </ol>
  */
 
+// The server's day, as `page.tsx` passes it: one fixed day keeps every date on
+// the page the same from run to run.
+const TODAY = '2026-12-07';
+
 // jsdom has no matchMedia; components on the page may ask it about the viewport.
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
@@ -56,7 +60,7 @@ const rowOf = (label: string) => screen.getByText(label).closest('li') as HTMLEl
 describe('pricing advertises only what is built', () => {
   beforeEach(() => {
     asLocale('en');
-    render(<LandingPage />);
+    render(<LandingPage today={TODAY} />);
   });
 
   it('carries no badge on shipped rows', () => {
@@ -107,7 +111,7 @@ describe('pricing advertises only what is built', () => {
 describe('nothing unbuilt is promised', () => {
   it.each(['en', 'de'] as const)('never mentions client favourites (%s)', (lang) => {
     asLocale(lang);
-    const { container } = render(<LandingPage />);
+    const { container } = render(<LandingPage today={TODAY} />);
     expect(container.textContent).not.toMatch(/favou?rit|favorisier/i);
   });
 
@@ -116,7 +120,7 @@ describe('nothing unbuilt is promised', () => {
   // blanket "legally binding" for a simple electronic signature.
   it.each(['en', 'de'] as const)('makes no unbacked claims (%s)', (lang) => {
     asLocale(lang);
-    const { container } = render(<LandingPage />);
+    const { container } = render(<LandingPage today={TODAY} />);
     expect(container.textContent).not.toMatch(
       /most popular|am beliebtesten|made in germany|legally binding|rechtsverbindlich/i
     );
@@ -128,7 +132,7 @@ describe('the page carries no photo credits', () => {
   // which every page links to — not as a line of names and URLs on the page.
   it('names no photographer or licence', () => {
     asLocale('de');
-    const { container } = render(<LandingPage />);
+    const { container } = render(<LandingPage today={TODAY} />);
     expect(container.textContent).not.toMatch(/CC BY|Unsplash License|Ximonic/);
   });
 });
@@ -136,7 +140,7 @@ describe('the page carries no photo credits', () => {
 describe('the sample booking tells one story', () => {
   it('counts the same delivered photos in the hero, the gallery and the workflow', () => {
     asLocale('en');
-    const { container } = render(<LandingPage />);
+    const { container } = render(<LandingPage today={TODAY} />);
     const counts = [...(container.textContent ?? '').matchAll(/([\d,]+) photos/g)].map((m) => m[1]);
     expect(counts.length).toBeGreaterThanOrEqual(3);
     expect(new Set(counts).size).toBe(1);
@@ -145,7 +149,7 @@ describe('the sample booking tells one story', () => {
 
   it('describes the gallery photographs in the page language', () => {
     asLocale('de');
-    render(<LandingPage />);
+    render(<LandingPage today={TODAY} />);
     expect(screen.getByAltText('Die beiden Eheringe in den Händen der Braut')).toBeInTheDocument();
   });
 });
@@ -153,7 +157,7 @@ describe('the sample booking tells one story', () => {
 describe('FAQ', () => {
   it('answers the trial question without JavaScript-only widgets', () => {
     asLocale('en');
-    const { container } = render(<LandingPage />);
+    const { container } = render(<LandingPage today={TODAY} />);
     const summary = screen.getByText('Do I need a credit card for the trial?');
     expect(summary.tagName).toBe('SUMMARY');
     expect(container.querySelectorAll('#faq details')).toHaveLength(5);
@@ -164,7 +168,7 @@ describe('FAQ', () => {
 describe('money follows the locale', () => {
   it('writes the symbol before the digits in English', () => {
     asLocale('en');
-    const { container } = render(<LandingPage />);
+    const { container } = render(<LandingPage today={TODAY} />);
     // Yearly is the default, so the first figure is Starter's yearly price.
     expect(screen.getAllByText('€')[0].nextSibling).toHaveTextContent(PLAN_TIERS[0].yearly);
     // "€1.240" in English is €1.24 — the bug hand-typed amounts produced.
@@ -173,14 +177,14 @@ describe('money follows the locale', () => {
 
   it('writes the symbol after the digits in German, with the VAT basis beside it', () => {
     asLocale('de');
-    render(<LandingPage />);
+    render(<LandingPage today={TODAY} />);
     expect(screen.getAllByText('€')[0].previousSibling).toHaveTextContent(PLAN_TIERS[0].yearly);
     expect(screen.getByText('Alle Preise zzgl. gesetzlicher MwSt.')).toBeInTheDocument();
   });
 
   it('opens on yearly, with the monthly price struck through and the yearly total', () => {
     asLocale('en');
-    const { container } = render(<LandingPage />);
+    const { container } = render(<LandingPage today={TODAY} />);
 
     expect(screen.getByRole('radio', { name: 'Yearly' })).toHaveAttribute('aria-checked', 'true');
     for (const plan of PLAN_TIERS) {
@@ -193,7 +197,7 @@ describe('money follows the locale', () => {
 
   it('writes the German saving and total with the symbol after the digits', () => {
     asLocale('de');
-    render(<LandingPage />);
+    render(<LandingPage today={TODAY} />);
     expect(screen.getByText('19 €').tagName).toBe('S');
     expect(screen.getAllByText('19 €')[0].parentElement).toHaveTextContent('statt 19 €');
     expect(screen.getByText('Jährlich abgerechnet · 192 €')).toBeInTheDocument();
@@ -201,7 +205,7 @@ describe('money follows the locale', () => {
 
   it('switches every plan to its monthly price, with no saving or total', async () => {
     asLocale('en');
-    const { container } = render(<LandingPage />);
+    const { container } = render(<LandingPage today={TODAY} />);
     await userEvent.click(screen.getByRole('radio', { name: 'Monthly' }));
 
     for (const plan of PLAN_TIERS) {
@@ -216,7 +220,7 @@ describe('money follows the locale', () => {
   it('makes no "months free" claim', () => {
     for (const lang of ['en', 'de'] as const) {
       asLocale(lang);
-      const { container, unmount } = render(<LandingPage />);
+      const { container, unmount } = render(<LandingPage today={TODAY} />);
       expect(container.textContent).not.toMatch(/months free|Monate gratis/i);
       unmount();
     }
@@ -224,7 +228,7 @@ describe('money follows the locale', () => {
 
   it('carries monthly to registration once monthly is picked', async () => {
     asLocale('en');
-    render(<LandingPage />);
+    render(<LandingPage today={TODAY} />);
     await userEvent.click(screen.getByRole('radio', { name: 'Monthly' }));
     expect(screen.getByRole('link', { name: 'Choose Pro' })).toHaveAttribute(
       'href',
@@ -234,7 +238,7 @@ describe('money follows the locale', () => {
 
   it('switches the period with the arrow keys and keeps one tab stop', async () => {
     asLocale('en');
-    render(<LandingPage />);
+    render(<LandingPage today={TODAY} />);
     const monthly = screen.getByRole('radio', { name: /monthly/i });
     const yearly = screen.getByRole('radio', { name: /yearly/i });
     expect([monthly.tabIndex, yearly.tabIndex]).toEqual([-1, 0]);
@@ -254,7 +258,7 @@ describe('money follows the locale', () => {
 describe('product tabs', () => {
   beforeEach(() => {
     asLocale('en');
-    render(<LandingPage />);
+    render(<LandingPage today={TODAY} />);
   });
 
   it('shows the screen that belongs to the selected feature', async () => {
@@ -297,7 +301,7 @@ describe('the sample data', () => {
   // is given (the server's, so the client hydrates the same text).
   it('counts the dates from the day the page is given', () => {
     asLocale('en');
-    const { container } = render(<LandingPage today="2026-12-07" />);
+    const { container } = render(<LandingPage today={TODAY} />);
     const hero = container.querySelector('.lp-hero-band') as HTMLElement;
     // The wedding: the Saturday three weeks back, its gallery delivered.
     expect(within(hero).getByText('November 14, 2026')).toBeInTheDocument();
@@ -312,7 +316,7 @@ describe('the sample data', () => {
   // to read, under a tab saying the hottest are at the top.
   it('ranks the enquiries hottest first in three bands of one ink', () => {
     asLocale('en');
-    render(<LandingPage today="2026-12-07" />);
+    render(<LandingPage today={TODAY} />);
     const rows = within(screen.getByRole('tabpanel')).getAllByRole('row').slice(1);
     const chips = rows.map((row) => row.querySelector('.lp-chip') as HTMLElement);
     expect(chips.map((c) => c.textContent)).toEqual(['92', '74', '61', '34']);
@@ -336,7 +340,7 @@ describe('the English page speaks English', () => {
   // The German-market list had German titles over English sentences.
   it('names the German rules in English', () => {
     asLocale('en');
-    const { container } = render(<LandingPage />);
+    const { container } = render(<LandingPage today={TODAY} />);
     const germany = container.querySelector('.lp-germany') as HTMLElement;
     const faq = container.querySelector('#faq') as HTMLElement;
     for (const block of [germany, faq]) {
@@ -351,7 +355,7 @@ describe('the hero', () => {
   // another kind.
   it.each(['en', 'de'] as const)('states every fact as a number (%s)', (lang) => {
     asLocale(lang);
-    const { container } = render(<LandingPage />);
+    const { container } = render(<LandingPage today={TODAY} />);
     const values = [...container.querySelectorAll('.lp-hero-facts dd')].map((dd) => dd.textContent);
     expect(values).toHaveLength(4);
     for (const v of values) expect(v).toMatch(/^\d/);
@@ -362,7 +366,7 @@ describe('the hero', () => {
   // first render and there is nothing to pause.
   it('renders the result card finished, with no loop to pause', () => {
     asLocale('en');
-    render(<LandingPage />);
+    render(<LandingPage today={TODAY} />);
     for (const step of ['Enquiry received', 'Contract signed', 'Deposit', 'Gallery delivered']) {
       expect(screen.getAllByText(step).length).toBeGreaterThan(0);
     }
@@ -374,14 +378,14 @@ describe('the hero', () => {
   // previews, where the feature is money.
   it.each(['en', 'de'] as const)('shows no amounts of money (%s)', (lang) => {
     asLocale(lang);
-    const { container } = render(<LandingPage />);
+    const { container } = render(<LandingPage today={TODAY} />);
     const hero = container.querySelector('.lp-hero-band') as HTMLElement;
     expect(hero.textContent).not.toMatch(/€/);
   });
 
   it('pictures the client’s booking page in the page language', () => {
     asLocale('de');
-    const { container } = render(<LandingPage />);
+    const { container } = render(<LandingPage today={TODAY} />);
     const hero = container.querySelector('.lp-hero-band') as HTMLElement;
     expect(within(hero).getByText('Shooting anfragen')).toBeInTheDocument();
     expect(within(hero).getByText('Anfrage senden')).toBeInTheDocument();
@@ -403,7 +407,7 @@ describe('the nav and the theme', () => {
   const renderAs = (theme: Theme) => {
     asLocale('en');
     asTheme(theme);
-    return render(<LandingPage />);
+    return render(<LandingPage today={TODAY} />);
   };
   const heroOf = () => screen.getByRole('region', { name: /run the business/i });
   /**

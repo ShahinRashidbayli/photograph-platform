@@ -81,8 +81,8 @@ const inMonths = (d: Date, months: number, day: number) =>
 const saturdayOnOrBefore = (d: Date) => addDays(d, -((d.getDay() + 1) % 7));
 
 /** `YYYY-MM-DD` as local midnight; anything else is today. */
-export function parseDay(day: string | undefined): Date {
-  const m = day?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+export function parseDay(day: string): Date {
+  const m = day.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   const now = new Date();
   return m
     ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))

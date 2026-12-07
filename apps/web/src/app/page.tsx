@@ -51,8 +51,10 @@ export const metadata: Metadata = {
 };
 
 // The previews' sample dates count from today (`_landing/mock.ts`). The page is
-// prerendered, so it is rebuilt once a day to keep "today" current, and the
-// day travels to the client as a prop: counting from the browser's clock would
+// prerendered and regenerated in the background by the first request a day
+// after the last build, so "today" can lag by up to two days on a quiet day
+// (`mock.test.ts` keeps the dates' story true with that margin). The day
+// travels to the client as a prop: counting from the browser's clock would
 // hydrate different text from this HTML.
 export const revalidate = 86400;
 

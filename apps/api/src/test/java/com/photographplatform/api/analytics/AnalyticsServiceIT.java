@@ -50,6 +50,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import static com.photographplatform.api.analytics.dto.AnalyticsResponse.EnquirySourceCode.FORM;
 import static com.photographplatform.api.analytics.dto.AnalyticsResponse.EnquirySourceCode.INSTAGRAM_BIO;
+import static com.photographplatform.api.analytics.dto.AnalyticsResponse.EnquirySourceCode.INSTAGRAM_DM;
 import static com.photographplatform.api.analytics.dto.AnalyticsResponse.EnquirySourceCode.PORTAL;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -275,17 +276,18 @@ class AnalyticsServiceIT extends IntegrationTestBase {
         Fixture fx = createStudio();
         createLead(fx, "FORM", berlin(YEAR, 1, 1, 0, 30));
         createLead(fx, "INSTAGRAM_BIO", berlin(YEAR, 12, 31, 23, 30));
+        createLead(fx, "INSTAGRAM_DM", berlin(YEAR, 6, 2, 9, 0));
         createLead(fx, "FORM", berlin(YEAR + 1, 1, 1, 0, 30));
         createLead(fx, "MANUAL", berlin(YEAR - 1, 12, 31, 23, 30));
         createPortalEnquiry(fx, berlin(YEAR, 5, 4, 10, 0));
 
         AnalyticsResponse report = reportOn(fx, YEAR, NEXT_SPRING);
 
-        assertThat(report.current().enquiries()).isEqualTo(3);
+        assertThat(report.current().enquiries()).isEqualTo(4);
         assertThat(report.previous().enquiries()).isEqualTo(1);
         assertThat(report.enquirySources())
             .extracting(EnquirySourceFigures::source, EnquirySourceFigures::enquiries)
-            .containsExactly(tuple(FORM, 1), tuple(INSTAGRAM_BIO, 1), tuple(PORTAL, 1));
+            .containsExactly(tuple(FORM, 1), tuple(INSTAGRAM_BIO, 1), tuple(INSTAGRAM_DM, 1), tuple(PORTAL, 1));
         assertThat(report.months().get(0).enquiries()).isEqualTo(1);
         assertThat(report.months().get(11).enquiries()).isEqualTo(1);
     }

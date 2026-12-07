@@ -179,6 +179,16 @@ describe('ReportsPage', () => {
     }
   });
 
+  /** The words and their order come from the dictionaries, so a translator can move them. */
+  it('names the money chart and the year it is compared with in the page language', async () => {
+    fake(thisYear());
+    renderWithProviders(<ReportsPage />, { lang: 'de' });
+
+    expect(
+      await screen.findByRole('img', { name: 'Gebucht 2026 gegenüber Gebucht 2025' })
+    ).toBeInTheDocument();
+  });
+
   it('names a booking without a package and sums the packages past five into one row', async () => {
     fake(thisYear());
     renderWithProviders(<ReportsPage />, { lang: 'en' });

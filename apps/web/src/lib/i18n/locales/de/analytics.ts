@@ -38,6 +38,9 @@ export const analytics: Record<keyof EnAnalytics, string> = {
   'analytics.change.points': '{points} Pp.',
   'analytics.change.new': 'Neu',
 
+  'analytics.seriesYear': '{series} {year}',
+  'analytics.seriesAgainst': '{current} gegenüber {previous}',
+
   'analytics.money.title': 'Finanzen nach Monat',
   'analytics.money.show': 'Angezeigte Kennzahl',
   'analytics.outstanding': 'Noch offen',

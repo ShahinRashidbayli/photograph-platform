@@ -2,6 +2,7 @@
 
 import React, { useId, useState } from 'react';
 import { useColors } from '@/components/ui';
+import { useTranslation } from '@/lib/i18n';
 
 /**
  * The chart forms the Reports screen needs, and nothing else.
@@ -78,6 +79,7 @@ export function ColumnChart({
   height?: number;
 }) {
   const c = useColors();
+  const { t } = useTranslation();
   const [hover, setHover] = useState<number | null>(null);
   const labelId = useId();
   const compare = previousLabel !== undefined;
@@ -247,7 +249,9 @@ export function ColumnChart({
       </div>
 
       <span id={labelId} style={SR_ONLY}>
-        {compare ? `${seriesLabel}, ${previousLabel}` : seriesLabel}
+        {compare
+          ? t('analytics.seriesAgainst', { current: seriesLabel, previous: previousLabel })
+          : seriesLabel}
       </span>
     </div>
   );

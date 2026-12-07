@@ -212,8 +212,14 @@ function Report({ data }: { data: Analytics }) {
         </div>
         <ColumnChart
           columns={columns(pickMoney)}
-          seriesLabel={`${moneyLabel[moneySeries]} ${thisYear}`}
-          previousLabel={lastYear && `${moneyLabel[moneySeries]} ${lastYear}`}
+          seriesLabel={t('analytics.seriesYear', {
+            series: moneyLabel[moneySeries],
+            year: thisYear,
+          })}
+          previousLabel={
+            lastYear &&
+            t('analytics.seriesYear', { series: moneyLabel[moneySeries], year: lastYear })
+          }
           format={(v) => format.eur(v)}
           tickFormat={(v) => format.eurCompact(v)}
         />

@@ -32,13 +32,15 @@ export const landing: Record<keyof EnLanding, string> = {
   'landing.hero.ctaPrimary': '14 Tage kostenlos testen',
   'landing.hero.ctaSecondary': 'Produkt ansehen',
   'landing.hero.artAria':
-    'Die Buchungsseite von Studio Berg mit einer ausgefüllten Hochzeitsanfrage, dazu eine Karte, was daraus wurde',
+    'Die Buchungsseite eines Fotostudios mit einer ausgefüllten Hochzeitsanfrage, dazu eine Karte, was daraus wurde',
   'landing.hero.stepEnquiry': 'Anfrage eingegangen',
   'landing.hero.stepContract': 'Vertrag signiert',
   'landing.hero.stepDeposit': 'Anzahlung',
   'landing.hero.depositReceived': 'erhalten',
   'landing.hero.stepGallery': 'Galerie ausgeliefert',
   'landing.book.tagline': 'Hochzeits- & Familienfotografie',
+  'landing.mock.studioName': 'Ihr Studio',
+  'landing.mock.studioHost': 'ihr-studio.fotolio.app',
   'landing.book.messageValue': 'Standesamt am Vormittag, danach Gartenfeier mit etwa 60 Gästen.',
 
   // ── Beispieldaten ────────────────────────────────────────────────────────
@@ -66,8 +68,8 @@ export const landing: Record<keyof EnLanding, string> = {
   'landing.facts.fee': 'Transaktionsgebühr ab dem Pro-Tarif',
   'landing.facts.retentionValue': '2 Jahre',
   'landing.facts.retention': 'bleiben Galerien im Studio-Tarif online',
-  'landing.facts.invoicesValue': 'GoBD',
-  'landing.facts.invoices': 'konforme Rechnungen, auch nach §\u00a019 UStG',
+  'landing.facts.linkValue': '1 Link',
+  'landing.facts.link': 'pro Galerie — Ihre Kunden brauchen kein Konto',
 
   // ── Produkt ──────────────────────────────────────────────────────────────
   'landing.product.title': 'Alles zu einem Shooting, auf einer Seite.',
@@ -114,7 +116,7 @@ export const landing: Record<keyof EnLanding, string> = {
   'landing.product.statusDraft': 'Entwurf',
   'landing.product.sendForSignature': 'Zur Unterschrift senden',
   'landing.product.pdf': 'PDF',
-  'landing.product.paymentsSummary': 'Juli: {amount} eingegangen',
+  'landing.product.paymentsSummary': 'Diesen Monat: {amount} eingegangen',
   'landing.product.payDepositSepa': 'Anzahlung · SEPA',
   'landing.product.payBalance': 'Restbetrag',
   'landing.product.payFullCard': 'Gesamt · Karte',
@@ -128,7 +130,7 @@ export const landing: Record<keyof EnLanding, string> = {
   'landing.product.newInvoice': 'Neue Rechnung',
 
   // ── Galerien ─────────────────────────────────────────────────────────────
-  'landing.gallery.title': 'Private Galerien statt WeTransfer-Links.',
+  'landing.gallery.title': 'Liefern Sie jedes Shooting in einer privaten Galerie aus.',
   'landing.gallery.lede':
     'Ihre Kunden öffnen ihre Bilder über einen Link, den Sie steuern, und laden sie einzeln oder als Ganzes herunter.',
   'landing.gallery.aria': 'Eine Kundengalerie in der Ansicht des Kunden',
@@ -136,12 +138,11 @@ export const landing: Record<keyof EnLanding, string> = {
   'landing.gallery.alt.rings': 'Die beiden Eheringe in den Händen der Braut',
   'landing.gallery.alt.brideBouquet': 'Die Braut mit ihrem Strauß im Garten',
   'landing.gallery.alt.dress': 'Seine Hand auf dem Rücken ihres Kleides',
-  'landing.gallery.alt.shoes': 'Ihre Schuhe, wartend auf dem Sessel',
+  'landing.gallery.alt.boutonniere': 'Sein Anstecker kommt ans Revers, kurz vor der Trauung',
   'landing.gallery.alt.bouquet': 'Hand in Hand neben dem Brautstrauß',
   'landing.gallery.alt.veil': 'Unter dem Schleier, im Torbogen',
   'landing.gallery.alt.steps': 'Ihre Schuhe auf dem Holzsteg',
   'landing.gallery.alt.forest': 'Den Waldweg entlang, davon',
-  'landing.gallery.byline': 'Hochzeits- und Familienfotografie Studio Berg',
   'landing.gallery.meta': '{count} Fotos · Online bis {date}',
   'landing.gallery.downloadAll': 'Alle herunterladen',
   'landing.gallery.linkTitle': 'Ein Link, kein Konto',

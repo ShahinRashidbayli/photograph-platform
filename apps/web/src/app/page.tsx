@@ -50,6 +50,12 @@ export const metadata: Metadata = {
   },
 };
 
+// The previews' sample dates count from today (`_landing/mock.ts`). The page is
+// prerendered, so it is rebuilt once a day to keep "today" current, and the
+// day travels to the client as a prop: counting from the browser's clock would
+// hydrate different text from this HTML.
+export const revalidate = 86400;
+
 export default function Page() {
-  return <LandingPage />;
+  return <LandingPage today={new Date().toISOString().slice(0, 10)} />;
 }

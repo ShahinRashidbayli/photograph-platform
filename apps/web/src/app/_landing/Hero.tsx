@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Icon } from '@/components/Icon';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
-import { SAMPLE } from './mock';
+import { useSample } from './mock';
 import { STOCK, STOCK_THUMB } from './stock';
 import { FACTS } from './FormatsBand';
 
@@ -43,24 +43,25 @@ const STEP_GAP_MS = 450;
  */
 export function Hero() {
   const { t, format } = useTranslation();
+  const { booking } = useSample();
 
   const cardSteps = [
     { label: t('landing.hero.stepEnquiry'), value: t('landing.flow.enquiryData') },
     {
       label: t('landing.hero.stepContract'),
-      value: `✓ ${format.dayMonth(SAMPLE.contractSigned)}`,
+      value: `✓ ${format.dayMonth(booking.contractSigned)}`,
     },
     { label: t('landing.hero.stepDeposit'), value: `✓ ${t('landing.hero.depositReceived')}` },
     {
       label: t('landing.hero.stepGallery'),
-      value: t('landing.mock.photos', { count: format.number(SAMPLE.galleryPhotos) }),
+      value: t('landing.mock.photos', { count: format.number(booking.galleryPhotos) }),
     },
   ];
 
   const fields: { labelKey: TranslationKey; value: string; wide?: boolean; select?: boolean }[] = [
     { labelKey: 'request.name', value: 'Lena Hoffmann' },
     { labelKey: 'request.email', value: 'lena@example.com' },
-    { labelKey: 'request.date', value: format.dayMonthYearLong(SAMPLE.weddingDate) },
+    { labelKey: 'request.date', value: format.dayMonthYearLong(booking.weddingDate) },
     { labelKey: 'request.type', value: t('leadEvent.WEDDING'), select: true },
     { labelKey: 'request.message', value: t('landing.book.messageValue'), wide: true },
   ];
@@ -125,7 +126,7 @@ export function Hero() {
               <span className="lp-browser-dot" />
               <span className="lp-browser-dot" />
               <span className="lp-browser-dot" />
-              <span className="lp-browser-url">studio-berg.fotolio.app</span>
+              <span className="lp-browser-url">{t('landing.mock.studioHost')}</span>
             </div>
             <div className="lp-site-cover">
               <Image
@@ -135,7 +136,7 @@ export function Hero() {
                 sizes="(max-width: 860px) 100vw, 620px"
                 className="lp-site-cover-img"
               />
-              <p className="lp-site-name">Studio Berg</p>
+              <p className="lp-site-name">{t('landing.mock.studioName')}</p>
               <p className="lp-site-tagline">{t('landing.book.tagline')}</p>
             </div>
             <div className="lp-site-form">
@@ -161,7 +162,7 @@ export function Hero() {
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontWeight: 600 }}>Lena &amp; Kaan</div>
                 <div className="lp-ui-muted" style={{ fontSize: '0.8rem' }}>
-                  {t('landing.mock.type.wedding')} · {format.dayMonth(SAMPLE.weddingDate)}
+                  {t('landing.mock.type.wedding')} · {format.dayMonth(booking.weddingDate)}
                 </div>
               </div>
             </div>

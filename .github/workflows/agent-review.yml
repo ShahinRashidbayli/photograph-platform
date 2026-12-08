@@ -209,9 +209,11 @@ jobs:
           # call and tool call to Braintrust as a span, so a failed review can
           # be read from the inside. noSandbox() hands this env to `claude`.
           # It cannot fail the run: an export error is only logged, and the
-          # flush on exit is short. Off when the secret is missing (fork PRs,
-          # a fresh clone), so nothing here is required.
+          # flush on exit is short. Off when the secret is missing (a fresh
+          # clone), so nothing here is required.
           CLAUDE_CODE_ENABLE_TELEMETRY: ${{ secrets.BRAINTRUST_API_KEY != '' && '1' || '' }}
+          # The trace spans sit behind this beta flag; without it Claude Code
+          # exports only metrics and events. Inert while telemetry is off.
           CLAUDE_CODE_ENHANCED_TELEMETRY_BETA: "1"
           OTEL_TRACES_EXPORTER: otlp
           OTEL_METRICS_EXPORTER: none
@@ -221,8 +223,10 @@ jobs:
           # the US data plane sets vars.BRAINTRUST_API_URL to
           # https://api.braintrust.dev.
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ vars.BRAINTRUST_API_URL || 'https://api-eu.braintrust.dev' }}/otel
-          # The key lives only in this OTEL_* variable: Claude Code passes no
-          # OTEL_* variable to the agent's Bash tool, so the agent never sees it.
+          # The agent can read this key, as it can CLAUDE_CODE_OAUTH_TOKEN.
+          # Claude Code passes no OTEL_* variable to its Bash tool, but the
+          # agent can still read its parent's environment. The defence is the
+          # one in WHAT IT NEEDS: who can reach the agent.
           OTEL_EXPORTER_OTLP_HEADERS: Authorization=Bearer ${{ secrets.BRAINTRUST_API_KEY }},x-bt-parent=project_name:Fotolio
           # Which PR and which run a trace belongs to.
           OTEL_RESOURCE_ATTRIBUTES: github.pr=${{ github.event.pull_request.number }},github.run_id=${{ github.run_id }}

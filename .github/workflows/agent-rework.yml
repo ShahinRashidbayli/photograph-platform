@@ -111,8 +111,13 @@ jobs:
           set -euo pipefail
           gh pr view "$PR_NUMBER" --json body,comments > /tmp/pr.json
 
+          # Every source below takes only what people with write access
+          # wrote. Anyone can type a factory marker into a public PR, and a
+          # forged verdict or findings review would write the agent's input.
+
           # 1. The latest verdict. Everything after it is an answer to it.
-          jq '[.comments[] | select(.body | contains("<!-- factory:verdict -->"))] | last' \
+          jq '[.comments[] | select((.authorAssociation | IN("OWNER", "MEMBER", "COLLABORATOR"))
+              and (.body | contains("<!-- factory:verdict -->")))] | last' \
             /tmp/pr.json > /tmp/verdict.json
           if [ "$(jq -r 'type' /tmp/verdict.json)" != "object" ]; then
             echo "::error::This PR has no review verdict to rework. Label it agent:review first."
@@ -121,11 +126,13 @@ jobs:
           since="$(jq -r '.createdAt' /tmp/verdict.json)"
 
           # 2. The findings it left: the inline comments of the review that
-          #    review.ts posts right after its verdict.
+          #    review.ts posts right after its verdict, marked
+          #    `<!-- factory:findings -->`.
           gh api --paginate "repos/$GH_REPO/pulls/$PR_NUMBER/reviews" | jq -s 'add' > /tmp/reviews.json
           gh api --paginate "repos/$GH_REPO/pulls/$PR_NUMBER/comments" | jq -s 'add' > /tmp/line-comments.json
           review_id="$(jq --arg since "$since" '[.[] | select(.submitted_at >= $since
-              and (.body | startswith("The findings this review left for you")))] | first | .id // 0' \
+              and (.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))
+              and (.body | contains("<!-- factory:findings -->")))] | first | .id // 0' \
             /tmp/reviews.json)"
 
           # 3. The answers: comments after the verdict, on the PR, on a line
@@ -344,12 +351,14 @@ jobs:
               echo ""
               echo "---"
               echo ""
-              # The questions stay unmarked: the next rework run reads them
-              # with your answers. "Done" is a status line.
+              # The questions are not a status line: the next rework run
+              # reads them with your answers. Their own marker ends the
+              # review's streak of automatic rounds, as a stopped verdict
+              # does. "Done" is a status line.
               if [ "$outcome" = "fixed" ]; then
                 echo "$footer <!-- factory:status -->"
               else
-                echo "$footer"
+                echo "$footer <!-- factory:rework-stopped -->"
               fi
             } > /tmp/rework-comment.md
             if [ "$outcome" = "fixed" ]; then

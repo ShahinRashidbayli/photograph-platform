@@ -39,4 +39,9 @@ export const reviewSchema = z
         "With needsHuman: one entry per decision a person has to make, each answerable in one comment. Empty otherwise."
       ),
   })
+  // Not in the JSON Schema the prompt prints, but checked on parse, and a
+  // failed parse goes back to the agent as a retry.
+  .refine((review) => !review.needsHuman || review.questions.length > 0, {
+    message: "needsHuman is true, so questions needs at least one entry.",
+  })
   .describe("The review's inline comments and its hand-off.");

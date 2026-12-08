@@ -53,6 +53,7 @@ const comments = found.filter(({ path: file, line }) => {
 writeJson("review-comments.json", {
   commit_id: git("rev-parse", "HEAD").trim(),
   event: "COMMENT",
-  body: "The findings this review left for you, on their lines. The verdict is in its own comment.",
+  // The marker is how agent-rework.yml finds these comments.
+  body: "The findings this review left for you, on their lines. The verdict is in its own comment. <!-- factory:findings -->",
   comments: comments.map((comment) => ({ ...comment, side: "RIGHT" })),
 });

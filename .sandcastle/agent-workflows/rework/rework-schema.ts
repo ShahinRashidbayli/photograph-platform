@@ -22,4 +22,9 @@ export const reworkSchema = z
         "With needs-a-human: one entry per decision a person has to make, each answerable in one comment. Empty with fixed."
       ),
   })
+  // Checked on parse, as in review-schema.ts.
+  .refine(
+    (rework) => rework.outcome !== "needs-a-human" || rework.questions.length > 0,
+    { message: "outcome is needs-a-human, so questions needs at least one entry." }
+  )
   .describe("How the rework run ended.");

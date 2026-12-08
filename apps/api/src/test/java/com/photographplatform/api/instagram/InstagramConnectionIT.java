@@ -73,7 +73,7 @@ class InstagramConnectionIT extends IntegrationTestBase {
     @Test
     void aStudioCannotWriteAConnectionForAnotherStudio() {
         assertThatThrownBy(() -> as(studioA, () -> connect(studioB, "1784002", "token-b")))
-            .isInstanceOf(Exception.class);
+            .hasStackTraceContaining("row-level security policy");
         assertThat(countAcrossTenants("SELECT count(*) FROM instagram_connections")).isZero();
     }
 
@@ -163,7 +163,7 @@ class InstagramConnectionIT extends IntegrationTestBase {
     @Test
     void aStudioCannotClaimAMessageForAnotherStudio() {
         assertThatThrownBy(() -> as(studioA, () -> processedMessages.tryClaim(studioB, "mid.1")))
-            .isInstanceOf(Exception.class);
+            .hasStackTraceContaining("row-level security policy");
         assertThat(countAcrossTenants("SELECT count(*) FROM processed_instagram_messages")).isZero();
     }
 

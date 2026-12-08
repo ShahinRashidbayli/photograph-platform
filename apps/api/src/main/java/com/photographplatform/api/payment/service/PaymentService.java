@@ -211,7 +211,9 @@ public class PaymentService {
             PaymentIntentCreateParams.Builder params = PaymentIntentCreateParams.builder()
                 .setAmount(outstanding)
                 .setCurrency(Normalize.lower(invoice.getCurrency()))
-                .addPaymentMethodType(req.method() == PaymentMethod.CARD ? "card" : "sepa_debit")
+                .addAllowedPaymentMethodType(req.method() == PaymentMethod.CARD
+                    ? PaymentIntentCreateParams.AllowedPaymentMethodType.CARD
+                    : PaymentIntentCreateParams.AllowedPaymentMethodType.SEPA_DEBIT)
                 .setReceiptEmail(invoice.getBuyerEmail())
                 .setDescription("Rechnung " + invoice.getInvoiceNumber())
                 .putMetadata("tenant_id", tenantId.toString())

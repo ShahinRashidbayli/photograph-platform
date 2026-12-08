@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
-import { SAMPLE } from './mock';
+import { useSample } from './mock';
 import { STOCK, type StockPhoto } from './stock';
 
 /** Alt text goes through the dictionaries: a screen reader on the German page reads German. */
@@ -26,6 +26,7 @@ const GRID: { photo: StockPhoto; altKey: TranslationKey }[] = [
  */
 export function GalleryShowcase() {
   const { t, format } = useTranslation();
+  const { booking } = useSample();
 
   return (
     <section
@@ -35,13 +36,11 @@ export function GalleryShowcase() {
       aria-labelledby="lp-gallery-title"
     >
       <div className="lp-wrap">
-        <div className="lp-head-row">
-          <h2 id="lp-gallery-title" className="lp-h2" style={{ maxWidth: 640 }}>
+        <div className="lp-head">
+          <h2 id="lp-gallery-title" className="lp-h2">
             {t('landing.gallery.title')}
           </h2>
-          <p className="lp-lede" style={{ margin: 0, maxWidth: 420, fontSize: '1.1rem' }}>
-            {t('landing.gallery.lede')}
-          </p>
+          <p className="lp-lede">{t('landing.gallery.lede')}</p>
         </div>
 
         <figure
@@ -72,8 +71,8 @@ export function GalleryShowcase() {
             <div className="lp-gallery-toolbar">
               <span className="lp-num">
                 {t('landing.gallery.meta', {
-                  count: format.number(SAMPLE.galleryPhotos),
-                  date: format.dayMonthYearLong(SAMPLE.galleryOnlineUntil),
+                  count: format.number(booking.galleryPhotos),
+                  date: format.dayMonthYearLong(booking.galleryOnlineUntil),
                 })}
               </span>
               <span className="lp-gallery-download" aria-hidden="true">

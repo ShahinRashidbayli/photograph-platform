@@ -23,13 +23,16 @@ const FORMATS: { labelKey: TranslationKey; photo: StockPhoto; focus?: string }[]
 /**
  * Facts, not marketing figures: each number is a property of the product or a
  * plan (docs/PRICING.md), never a count of customers or bookings. Shown in the
- * hero, under its buttons.
+ * hero, under its buttons. All four are a number and its unit: the fourth was
+ * "GoBD", an acronym in a row of figures, which read as a fact of another
+ * kind. GoBD is still on the page, in the product tabs and the German-market
+ * list.
  */
 export const FACTS: { valueKey: TranslationKey; labelKey: TranslationKey }[] = [
   { valueKey: 'landing.facts.trialValue', labelKey: 'landing.facts.trial' },
   { valueKey: 'landing.facts.feeValue', labelKey: 'landing.facts.fee' },
   { valueKey: 'landing.facts.retentionValue', labelKey: 'landing.facts.retention' },
-  { valueKey: 'landing.facts.invoicesValue', labelKey: 'landing.facts.invoices' },
+  { valueKey: 'landing.facts.linkValue', labelKey: 'landing.facts.link' },
 ];
 
 /**
@@ -49,7 +52,7 @@ export function FormatsBand() {
       aria-labelledby="lp-formats-title"
     >
       <div className="lp-wrap">
-        <h2 id="lp-formats-title" className="lp-h2" style={{ maxWidth: 640 }}>
+        <h2 id="lp-formats-title" className="lp-h2 lp-head-center">
           {t('landing.formats.title')}
         </h2>
         <ul className="lp-formats-grid">

@@ -56,6 +56,9 @@ name: Agent — Review A Pull Request
 #     the steps that push and post. The real defence is who can reach the
 #     agent — same-repo PRs only, and a label only a collaborator can apply.
 #   secrets.GITHUB_TOKEN — supplied by Actions, used only for the checkout.
+#   secrets.BRAINTRUST_API_KEY — optional. With it, the agent's run is traced
+#     to the Braintrust project `Fotolio`; without it, nothing is
+#     sent. vars.BRAINTRUST_API_URL — optional, for an org outside the EU.
 #   The `agent:review` label. A fresh clone of this repository does not have
 #     it, and no workflow can create the label that starts it. Create it once:
 #       gh label create "agent:review" --color 5319E7 \
@@ -202,6 +205,37 @@ jobs:
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           OUTPUT_DIR: ${{ runner.temp }}
+          # Tracing: Claude Code's own OpenTelemetry export sends each model
+          # call and tool call to Braintrust as a span, so a failed review can
+          # be read from the inside. noSandbox() hands this env to `claude`.
+          # It cannot fail the run: an export error is only logged, and the
+          # flush on exit is short. Off when the secret is missing (a fresh
+          # clone), so nothing here is required.
+          CLAUDE_CODE_ENABLE_TELEMETRY: ${{ secrets.BRAINTRUST_API_KEY != '' && '1' || '' }}
+          # The trace spans sit behind this beta flag; without it Claude Code
+          # exports only metrics and events. Inert while telemetry is off.
+          CLAUDE_CODE_ENHANCED_TELEMETRY_BETA: "1"
+          OTEL_TRACES_EXPORTER: otlp
+          OTEL_METRICS_EXPORTER: none
+          OTEL_LOGS_EXPORTER: none
+          OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+          # The region is fixed when the Braintrust org is created. An org on
+          # the US data plane sets vars.BRAINTRUST_API_URL to
+          # https://api.braintrust.dev.
+          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ vars.BRAINTRUST_API_URL || 'https://api-eu.braintrust.dev' }}/otel
+          # The agent can read this key, as it can CLAUDE_CODE_OAUTH_TOKEN.
+          # Claude Code passes no OTEL_* variable to its Bash tool, but the
+          # agent can still read its parent's environment. The defence is the
+          # one in WHAT IT NEEDS: who can reach the agent.
+          OTEL_EXPORTER_OTLP_HEADERS: Authorization=Bearer ${{ secrets.BRAINTRUST_API_KEY }},x-bt-parent=project_name:Fotolio
+          # Which PR and which run a trace belongs to.
+          OTEL_RESOURCE_ATTRIBUTES: github.pr=${{ github.event.pull_request.number }},github.run_id=${{ github.run_id }}
+          # Prompts, the agent's replies and each tool's input (the Bash
+          # command, the file path). Not tool output, where secrets show up:
+          # OTEL_LOG_TOOL_CONTENT stays unset until the export masks them.
+          OTEL_LOG_USER_PROMPTS: "1"
+          OTEL_LOG_ASSISTANT_RESPONSES: "1"
+          OTEL_LOG_TOOL_DETAILS: "1"
         run: npx tsx .sandcastle/agent-workflows/review/review.ts
 
       - name: Push the review's fixes

@@ -40,6 +40,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -153,6 +154,17 @@ class InstagramConnectionServiceTest {
         assertThat(old.getStatus()).isEqualTo(InstagramConnectionStatus.CONNECTED);
         assertThat(old.getAccessToken()).isEqualTo("fresh-token");
         verify(connections).saveAndFlush(old);
+    }
+
+    @Test
+    void twoFirstCallbacksAtOnceAreAConflictNotAServerError() {
+        when(meta.exchangeCode(anyString(), anyString())).thenReturn(new MetaCredential("1784001", "token"));
+        when(connections.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("insert failed",
+            new RuntimeException("duplicate key violates unique constraint \"uq_instagram_connections_tenant\"")));
+
+        assertThatThrownBy(() -> service.completeConnection("code", stateFromStart(), IP))
+            .isInstanceOf(ConflictException.class);
+        verify(auditService, never()).log(anyString(), anyString(), any(), any(), any(), any());
     }
 
     @Test

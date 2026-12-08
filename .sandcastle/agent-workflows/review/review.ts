@@ -25,8 +25,8 @@ const result = await runWithExtraction({
     BRANCH: required("BRANCH"),
     BASE_REF,
   },
-  output: sandcastle.Output.object({ tag: "comments", schema: reviewSchema }),
-  extractionPrompt: extractionPrompt("comments", reviewSchema),
+  output: sandcastle.Output.object({ tag: "review", schema: reviewSchema }),
+  extractionPrompt: extractionPrompt("review", reviewSchema),
 });
 
 const git = (...args: string[]): string =>
@@ -34,7 +34,15 @@ const git = (...args: string[]): string =>
 
 // The diff after the agent's commits: the comments land on that.
 const hunks = diffLines(git("diff", `origin/${BASE_REF}...HEAD`));
-const { comments: found }: z.infer<typeof reviewSchema> = result.output;
+const {
+  comments: found,
+  needsHuman,
+  questions,
+}: z.infer<typeof reviewSchema> = result.output;
+
+// The workflow reads this on a CHANGES REQUESTED to pick the next label:
+// needs-a-human, or agent:fix-review-findings for the rework run.
+writeJson("review-handoff.json", { needsHuman, questions });
 const comments = found.filter(({ path: file, line }) => {
   if (hunks.get(file)?.has(line)) return true;
   console.error(`Dropping the comment on ${file}:${line}: not in the diff.`);
@@ -45,6 +53,7 @@ const comments = found.filter(({ path: file, line }) => {
 writeJson("review-comments.json", {
   commit_id: git("rev-parse", "HEAD").trim(),
   event: "COMMENT",
-  body: "The findings this review left for you, on their lines. The verdict is in its own comment.",
+  // The marker is how agent-rework.yml finds these comments.
+  body: "The findings this review left for you, on their lines. The verdict is in its own comment. <!-- factory:findings -->",
   comments: comments.map((comment) => ({ ...comment, side: "RIGHT" })),
 });

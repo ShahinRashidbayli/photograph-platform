@@ -124,7 +124,7 @@ on the server — React Query is client-only.
 - Unit: `*.test.ts(x)` next to the file. API-backed component: `*.msw.test.tsx` using
   `test-utils/msw.ts` + `test-utils/render.tsx` (provides QueryClient + locale).
 - Moving a screen onto hooks: a `<surface>.msw.test.tsx` that pins the behaviour kept, plus
-  one test per bug fixed — and run that test against the old file (`git show main:<path>`)
+  one test per bug fixed — and run that test against the old file (`git show origin/<release branch>:<path>`)
   to prove it fails there.
 - A test that `jest.mock`s a whole hooks module must spread `jest.requireActual(...)`, or
   every export added later breaks it (see `dashboard-key-warnings.test.tsx`).

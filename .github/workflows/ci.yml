@@ -322,15 +322,17 @@ jobs:
   # critical advisory the pull request adds (tools/quality/osv-gate.mjs). The
   # advisories already on main are counted and named in the code-quality
   # report, and one published overnight lands on both sides, so this check is
-  # never red for something the pull request did not bring in. On main it
-  # scans once, for the report's baseline.
+  # never red for something the pull request did not bring in. On a release
+  # branch or main it scans once, for the report's baseline.
   #
   # Resolving pom.xml fetches parent POMs from the repositories the POM names,
   # so a pull request's POM decides where this job connects. It holds a
   # read-only token and no secrets, and runs nothing it downloads.
   osv:
     name: Dependency scan
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    if: >-
+      github.event_name == 'pull_request'
+      || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')
     runs-on: ubuntu-latest
     env:
       OSV_VERSION: v2.7.1
@@ -339,7 +341,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # The merge commit and its first parent: the main it lands on.
+          # The merge commit and its first parent: the branch it lands on.
           fetch-depth: 2
 
       - uses: actions/setup-node@v7
@@ -452,11 +454,12 @@ jobs:
     # image build that waits.
     #
     # Note the trade-off: a Dockerfile broken on a feature branch is now
-    # caught when it lands on develop/main rather than on the branch itself.
+    # caught when it lands on a release branch or main rather than on the
+    # branch itself.
     # `workflow_dispatch` is the escape hatch for checking it earlier.
     if: >-
       github.event_name == 'push'
-      && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+      && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
     steps:
       - uses: actions/checkout@v7
 
@@ -545,17 +548,23 @@ jobs:
     name: Code quality report
     needs: [test-api, test-web, osv]
     # Not on feature-branch pushes: the pull request run covers those, and a
-    # second report per push would say the same thing twice. On main it
-    # records the baseline. `!cancelled()` so a failed test job still gets a
-    # report, with "—" where its numbers would be.
+    # second report per push would say the same thing twice. On a release
+    # branch or main it records the baseline. `!cancelled()` so a failed test
+    # job still gets a report, with "—" where its numbers would be.
     if: >-
       !cancelled()
-      && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+      && (github.event_name == 'pull_request'
+        || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      actions: read # main's baseline is an artifact of another run
+      actions: read # the base branch's baseline is an artifact of another run
       security-events: read # code scanning alerts, for the security rows
+    # The branch a pull request lands on (the current release branch, or main
+    # for a release or hotfix PR), or the branch pushed to. "main" in the file
+    # and option names below (main.json, --codeql-main) means this branch.
+    env:
+      BASE_BRANCH: ${{ github.base_ref || github.ref_name }}
     steps:
       - uses: actions/checkout@v7
 
@@ -605,15 +614,15 @@ jobs:
       # CodeQL runs outside this workflow (default setup). On a pull request it
       # analyses the head commit, under refs/pull/N/head, not the merge commit
       # this run checked out, and it may still be at it: wait up to five
-      # minutes for every language main was analysed in. Alerts from an older
-      # push would be the wrong answer; past the wait the row shows "—" and the
-      # CodeQL check on the pull request has it.
+      # minutes for every language the base branch was analysed in. Alerts
+      # from an older push would be the wrong answer; past the wait the row
+      # shows "—" and the CodeQL check on the pull request has it.
       #
       # That analysis covers only the code the pull request changes, so
-      # collect.mjs counts main's open alerts plus the ones the pull request
-      # adds. main.json holds every alert main has had, fixed ones too: a
-      # branch cut before a fix still carries the alert, and it is main's, not
-      # something to describe.
+      # collect.mjs counts the base branch's open alerts plus the ones the
+      # pull request adds. main.json holds every alert the base branch has
+      # had, fixed ones too: a branch cut before a fix still carries the alert,
+      # and it is the base branch's, not something to describe.
       - name: Code scanning alerts (CodeQL)
         continue-on-error: true
         env:
@@ -625,9 +634,9 @@ jobs:
           mkdir -p "$dir"
           api="repos/$GITHUB_REPOSITORY/code-scanning"
           alerts() { gh api --paginate --slurp "$api/alerts?per_page=100&$1"; }
-          alerts "ref=refs/heads/main" > "$dir/main.json"
+          alerts "ref=refs/heads/$BASE_BRANCH" > "$dir/main.json"
           [ -n "$PR" ] || exit 0
-          want=$(gh api "$api/analyses?ref=refs/heads/main&per_page=30" \
+          want=$(gh api "$api/analyses?ref=refs/heads/$BASE_BRANCH&per_page=30" \
             --jq '.[0].commit_sha as $sha | [.[] | select(.commit_sha == $sha) | .category] | unique | length')
           for _ in $(seq 1 20); do
             have=$(gh api "$api/analyses?ref=refs/pull/$PR/head&per_page=30" \
@@ -645,7 +654,7 @@ jobs:
       #
       # This step and the next measure, they do not gate: a tool that crashes
       # (knip failing to load a changed Next config, say) costs its own rows,
-      # which show "—", not the whole report and main's baseline with it.
+      # which show "—", not the whole report and the baseline with it.
       - name: Duplication (jscpd)
         continue-on-error: true
         run: |
@@ -677,13 +686,13 @@ jobs:
             --codeql-main $RUNNER_TEMP/quality/codeql/main.json \
             ${PR:+--codeql-pr $RUNNER_TEMP/quality/codeql/pr.json}
 
-      - name: Fetch main's baseline
+      - name: Fetch the base branch's baseline
         if: github.event_name == 'pull_request'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main \
+          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch "$BASE_BRANCH" \
             --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId')
           if [ -n "$run_id" ]; then
             gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name quality-metrics --dir $RUNNER_TEMP/quality/base
@@ -692,7 +701,8 @@ jobs:
       - name: Write the report
         run: |
           node tools/quality/report.mjs --head $RUNNER_TEMP/quality/metrics.json \
-            --base $RUNNER_TEMP/quality/base/metrics.json --out $RUNNER_TEMP/quality/report.md
+            --base $RUNNER_TEMP/quality/base/metrics.json --base-name "$BASE_BRANCH" \
+            --out $RUNNER_TEMP/quality/report.md
           cat $RUNNER_TEMP/quality/report.md >> "$GITHUB_STEP_SUMMARY"
 
       # metrics.json is the baseline the next pull request compares with;

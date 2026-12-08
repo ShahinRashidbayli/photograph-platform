@@ -46,6 +46,20 @@ name: Agent — Review A Pull Request
 #   not approved. A failing verdict is for a human to read, and the merge is
 #   still a human's.
 #
+# THEN THE HAND-OFF
+#   On a CHANGES REQUESTED, the very last step labels the PR for whoever
+#   fixes what the review left. The agent says whether any of it needs a
+#   human first (a product or legal decision, no ticket, `.github/` or
+#   `.sandcastle/`, a choice no standard makes, anything it would have to
+#   assume). If so: `needs-a-human`, and its questions go in the verdict.
+#   You answer in a comment and label `agent:fix-review-findings` yourself.
+#   If not: the review puts `agent:fix-review-findings` on, and
+#   agent-rework.yml fixes it and hands back here. Two automatic rounds in a
+#   row at most: the third CHANGES REQUESTED stops at `needs-a-human`. The
+#   count is the verdicts carrying `<!-- factory:auto-rework -->` since the
+#   last stop, a stopped verdict or a rework run's `factory:rework-stopped`
+#   questions, so a label you put on after a stop starts it again at zero.
+#
 # WHAT IT NEEDS
 #   secrets.CLAUDE_CODE_OAUTH_TOKEN — the agent's auth token.
 #   secrets.FACTORY_PAT — the factory's one token. Only the steps that call
@@ -120,6 +134,8 @@ jobs:
             --description "An agent run failed here. Its comment says how to retry" || true
           gh pr edit "$PR_NUMBER" --remove-label "agent:review" || true
           gh pr edit "$PR_NUMBER" --remove-label "agent:blocked" || true
+          # A fresh verdict decides the hand-off again.
+          gh pr edit "$PR_NUMBER" --remove-label "needs-a-human" || true
           gh pr edit "$PR_NUMBER" --add-label "agent:in-progress"
 
       - name: Checkout the pull request
@@ -295,6 +311,55 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "number=${url##*/}" >> "$GITHUB_OUTPUT"
 
+      - name: Decide the hand-off
+        # Only the decision, written into the verdict before it is posted.
+        # The label goes on in the last step. No hand-off after a rejected
+        # push: the PR is blocked, and a person picks between two branches.
+        id: handoff
+        if: steps.push.outputs.fallback != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: |
+          set -euo pipefail
+          verdict=/tmp/review-verdict.md
+          if ! grep -qE '^## (Standards|Spec): CHANGES REQUESTED' "$verdict"; then
+            echo "Nothing requested, so nothing to hand off."
+            exit 0
+          fi
+          # Automatic rounds in a row: the earlier verdicts and rework stops,
+          # newest first, up to the first that was not an automatic hand-off.
+          # Only comments by people with write access count: anyone can type
+          # a marker into a public PR.
+          streak="$(gh pr view "$PR_NUMBER" --json comments --jq '
+            [.comments[]
+              | select((.authorAssociation | IN("OWNER", "MEMBER", "COLLABORATOR"))
+                  and (.body | contains("<!-- factory:verdict -->") or contains("<!-- factory:rework-stopped -->")))
+              | .body | contains("<!-- factory:verdict -->") and contains("<!-- factory:auto-rework -->")]
+            | reverse | (index(false) // length)')"
+          handoff="$RUNNER_TEMP/review-handoff.json"
+          if [ "$(jq -r '.needsHuman' "$handoff")" = "true" ]; then
+            label="needs-a-human"
+            {
+              echo ""
+              echo "**Waiting for a human.** Answer in a comment, then label \`agent:fix-review-findings\`:"
+              echo ""
+              jq -r '.questions[] | "- " + .' "$handoff"
+            } >> "$verdict"
+          elif [ "$streak" -lt 2 ]; then
+            label="agent:fix-review-findings"
+            {
+              echo ""
+              echo "**Handed to the rework run**, automatic round $((streak + 1)) of 2. <!-- factory:auto-rework -->"
+            } >> "$verdict"
+          else
+            label="needs-a-human"
+            {
+              echo ""
+              echo "**Waiting for a human.** Two automatic rework rounds did not settle this. Answer in a comment, then label \`agent:fix-review-findings\`."
+            } >> "$verdict"
+          fi
+          echo "label=$label" >> "$GITHUB_OUTPUT"
+
       - name: Post the verdict on the pull request
         if: always()
         env:
@@ -319,6 +384,8 @@ jobs:
             echo ""
             echo "Reviewed by the review workflow — [logs](${RUN_URL}). This run"
             echo "saw the diff, the standards and the ticket, and nothing else."
+            # How the next review and agent-rework.yml find the verdicts.
+            echo "<!-- factory:verdict -->"
           } >> /tmp/review-verdict.md
           # Uploads the agent's screenshots and swaps each /tmp/evidence path
           # in the body for its URL. nullglob: none means no --attach.
@@ -375,3 +442,18 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}
         run: gh pr edit "$PR_NUMBER" --remove-label "agent:in-progress" || true
+
+      - name: Hand off the findings
+        # Last, after in-progress is off: `agent:fix-review-findings` starts
+        # the rework run at once, and it puts its own in-progress on, which
+        # the step above must not take off again.
+        if: success() && steps.handoff.outputs.label != ''
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          LABEL: ${{ steps.handoff.outputs.label }}
+        run: |
+          gh label create "agent:fix-review-findings" --color 5319E7 \
+            --description "Ask the rework run to fix what the review left" || true
+          gh label create "needs-a-human" --color D93F0B \
+            --description "The factory stopped here" || true
+          gh pr edit "$PR_NUMBER" --add-label "$LABEL"

@@ -1,8 +1,13 @@
 #!/usr/bin/env node
-// Turns this run's metrics.json, and main's when there is one, into the
-// Markdown the pull request comment and the job summary show.
+// Turns this run's metrics.json, and the base branch's when there is one,
+// into the Markdown the pull request comment and the job summary show.
 //
-//   node tools/quality/report.mjs --head metrics.json [--base main.json] --out report.md
+//   node tools/quality/report.mjs --head metrics.json [--base base.json] \
+//     [--base-name release/1.1.0] --out report.md
+//
+// --base-name is the branch the pull request lands on: the current release
+// branch, or main for a release or hotfix PR. It only names that branch in
+// the text.
 //
 // Report only. Nothing here exits non-zero on a worse number: the plan is to
 // watch the numbers for a while before deciding which of them should gate.
@@ -13,8 +18,14 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
 const { values: args } = parseArgs({
-  options: { head: { type: 'string' }, base: { type: 'string' }, out: { type: 'string' } },
+  options: {
+    head: { type: 'string' },
+    base: { type: 'string' },
+    'base-name': { type: 'string', default: 'main' },
+    out: { type: 'string' },
+  },
 });
+const BASE = args['base-name'];
 
 // The comment job finds its earlier comment by this first line, and edits it
 // instead of adding a new one on every push.
@@ -41,7 +52,7 @@ const ROWS = [
 const head = JSON.parse(readFileSync(args.head, 'utf8'));
 const stored =
   args.base && existsSync(args.base) ? JSON.parse(readFileSync(args.base, 'utf8')) : null;
-// main as this same run read it (collect.mjs: security rows only) wins over the
+// The base branch as this same run read it (collect.mjs: security rows only) wins over the
 // stored baseline, which can be days old.
 const sameRun = head.sameRunBase ?? null;
 const baseFor = (key) => sameRun?.metrics[key] ?? stored?.metrics[key];
@@ -50,11 +61,11 @@ const base = stored || sameRun;
 const out = [MARKER, '### Code quality', ''];
 out.push(
   stored
-    ? `Compared with \`main\` at ${shortSha(stored.commit)}. Report only: nothing here fails the build.`
-    : 'No baseline from `main` yet, so there is nothing to compare with; the first run on `main` after this report lands records one. Report only: nothing here fails the build.'
+    ? `Compared with \`${BASE}\` at ${shortSha(stored.commit)}. Report only: nothing here fails the build.`
+    : `No baseline from \`${BASE}\` yet, so there is nothing to compare with; the first run on \`${BASE}\` after this report lands records one. Report only: nothing here fails the build.`
 );
 out.push('');
-out.push(base ? '| | Metric | main | this PR | Δ |' : '| | Metric | this PR |');
+out.push(base ? `| | Metric | ${BASE} | this PR | Δ |` : '| | Metric | this PR |');
 out.push(base ? '|---|---|---:|---:|---:|' : '|---|---|---:|');
 
 let lastGroup = '';
@@ -105,15 +116,15 @@ if (base) {
 if (sameRun) {
   out.push(
     '',
-    `Security rows compare with \`main\` at ${shortSha(sameRun.commit)} as this run read it, ` +
-      'so an advisory published since the last run on `main` counts on both sides.'
+    `Security rows compare with \`${BASE}\` at ${shortSha(sameRun.commit)} as this run read it, ` +
+      `so an advisory published since the last run on \`${BASE}\` counts on both sides.`
   );
 }
 
 out.push(
   '',
-  '<sub>Security: CodeQL analyses only the code a pull request changes, so its column is the alerts open on `main` plus the ones it adds; a fix counts once it is on `main`. ' +
-    'Alerts already on `main` are counted and never described, because the repository is public. ' +
+  `<sub>Security: CodeQL analyses only the code a pull request changes, so its column is the alerts open on \`${BASE}\` plus the ones it adds; a fix counts once it is on \`${BASE}\`. ` +
+    `Alerts already on \`${BASE}\` are counted and never described, because the repository is public. ` +
     'Dependency advisories: OSV-Scanner; a high or critical one this pull request adds fails the Dependency scan check. ' +
     'Duplication: jscpd, imports left out. Dead code: knip (TypeScript), PMD (Java). ' +
     'Coverage: JaCoCo, Jest. Rules: `tools/quality/`, `apps/api/pmd-ruleset.xml`.</sub>'

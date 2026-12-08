@@ -1918,6 +1918,316 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   }
 }
 
+/* ── Public gallery (app/g/[subdomain]/[token]) ──────────────────────────
+ * The client's gallery, drawn the way the landing page pictures it
+ * (`_landing/GalleryShowcase`): the first photo as a cover under the gallery's
+ * name in the display face, then the count, the expiry and "download all"
+ * above a 4:5 grid. The colours are the landing previews' `--pv-*` values and
+ * follow the theme the same way, keyed on `html[data-theme]` (set before
+ * paint), not the store. It used to be a fixed near-black page with a bold
+ * sans title — a different product from the one the landing promises, and the
+ * gallery is the page a client spends longest on. Change one, change both. */
+.gv-root {
+  --gv-bg: #ffffff;
+  --gv-cell: #f3efe9;
+  --gv-text: #1c1917;
+  --gv-muted: #6e6660;
+  --gv-line: #e6e0d7;
+  --gv-on-text: #ffffff;
+  --gv-gutter: clamp(16px, 3vw, 32px);
+  min-height: 100vh;
+  background: var(--gv-bg);
+  color: var(--gv-text);
+  font-family:
+    var(--font-lp),
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  line-height: 1.5;
+}
+html[data-theme='dark'] .gv-root {
+  --gv-bg: #1c1a17;
+  --gv-cell: #211e1b;
+  --gv-text: #f3efe9;
+  --gv-muted: #9d958b;
+  --gv-line: #2f2b27;
+  --gv-on-text: #1c1917;
+}
+.gv-cover {
+  position: relative;
+  box-sizing: border-box;
+  /* The landing's proportion: a band, so the first row of photos is on the
+     first screen too. */
+  min-height: clamp(260px, 30vw, 440px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 48px 24px;
+  overflow: hidden;
+  /* The ground under the photo while it loads, and the whole cover when the
+     gallery has no photos yet: the white type needs a dark room either way. */
+  background: #1c1a17;
+  color: #ffffff;
+}
+.gv-cover-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* A portrait cropped to a wide band keeps its upper half, where faces are. */
+  object-position: center 40%;
+}
+.gv-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(12, 11, 10, 0.4);
+}
+.gv-cover > :not(img) {
+  position: relative;
+  z-index: 1;
+}
+.gv-cover-title {
+  font-family: var(--font-lp-display), Georgia, serif;
+  font-weight: 500;
+  font-size: clamp(2.4rem, 5.4vw, 4.6rem);
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  margin: 0;
+  text-wrap: balance;
+}
+.gv-cover-byline {
+  margin: 18px 0 0;
+  font-size: 1rem;
+  color: rgba(255, 255, 255, 0.92);
+}
+.gv-body {
+  max-width: 1376px;
+  margin: 0 auto;
+  padding: 28px var(--gv-gutter) 56px;
+}
+.gv-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+  font-size: 0.95rem;
+  color: var(--gv-muted);
+}
+.gv-meta {
+  margin: 0;
+}
+.gv-watermark {
+  margin: 0 auto 0 0;
+  font-size: 0.85rem;
+}
+.gv-download-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--gv-text);
+  border-radius: 4px;
+  padding: 11px 28px;
+  font-weight: 600;
+  color: var(--gv-text);
+  text-decoration: none;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+@media (hover: hover) {
+  .gv-download-all:hover {
+    background: var(--gv-text);
+    color: var(--gv-on-text);
+  }
+}
+.gv-download-all:focus-visible {
+  outline: 2px solid var(--gv-text);
+  outline-offset: 3px;
+}
+.gv-grid {
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.gv-cell {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: var(--gv-cell);
+}
+.gv-open {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.gv-open:focus-visible {
+  outline: 3px solid var(--gv-text);
+  outline-offset: -3px;
+}
+.gv-open img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  outline: 1px solid var(--gv-line);
+  outline-offset: -1px;
+  transition: scale 300ms cubic-bezier(0.2, 0, 0, 1);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .gv-cell:hover .gv-open img {
+    scale: 1.03;
+  }
+}
+.gv-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--gv-muted);
+  font-size: 0.85rem;
+}
+/* Photo-by-photo download sits on the photo. Where there is a pointer it shows
+   on hover or focus, so the grid reads as the landing's clean wall of photos;
+   on touch there is no hover to find it with, so it stays. */
+.gv-photo-download {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  border: 0;
+  border-radius: 4px;
+  padding: 7px 12px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1c1917;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gv-photo-download:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .gv-photo-download {
+    opacity: 0;
+    transition: opacity 150ms ease;
+  }
+  .gv-cell:hover .gv-photo-download,
+  .gv-cell:focus-within .gv-photo-download,
+  .gv-photo-download[aria-busy='true'] {
+    opacity: 1;
+  }
+}
+.gv-empty {
+  text-align: center;
+  color: var(--gv-muted);
+  padding: 56px 0 24px;
+}
+.gv-empty-title {
+  margin: 0;
+  color: var(--gv-text);
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+.gv-empty-sub {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+}
+.gv-footer {
+  text-align: center;
+  color: var(--gv-muted);
+  font-size: 0.82rem;
+  padding: 0 24px 40px;
+}
+.gv-footer strong {
+  color: var(--gv-text);
+  font-weight: 600;
+}
+/* The lightbox is a dark room in both themes: a photograph is judged on black. */
+.gv-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  background: rgba(12, 11, 10, 0.94);
+}
+.gv-lightbox-img {
+  max-width: 92vw;
+  max-height: 82vh;
+  object-fit: contain;
+}
+.gv-lightbox-empty {
+  color: #ffffff;
+}
+.gv-lightbox-close {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: #ffffff;
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.gv-lightbox-download {
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 4px;
+  padding: 9px 22px;
+  background: transparent;
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gv-lightbox-close:focus-visible,
+.gv-lightbox-download:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+@media (max-width: 1100px) {
+  .gv-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .gv-body {
+    padding-top: 20px;
+  }
+  .gv-toolbar {
+    justify-content: flex-start;
+  }
+  .gv-watermark {
+    flex-basis: 100%;
+  }
+  .gv-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ui-press:not(:disabled):active,
   .lp-btn:active {

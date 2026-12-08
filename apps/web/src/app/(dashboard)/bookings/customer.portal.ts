@@ -2,7 +2,6 @@ import type { Booking, Invoice } from '@/types/api';
 import type { Contract } from '@/hooks/useContracts';
 import type { CustomerGallery } from '@/hooks/useGalleries';
 import type { CustomerInquiryRequest } from '@/hooks/useInquiryRequests';
-import type { TranslationKey } from '@/lib/i18n';
 import { isNotHappening } from '@/lib/booking-status';
 import { parseApiDate } from '@/lib/date';
 
@@ -188,23 +187,6 @@ export function openRequests(requests: CustomerInquiryRequest[]): CustomerInquir
 }
 
 // ─── Words ─────────────────────────────────────────────────────────────────
-
-/**
- * The client's own request form stores its occasion as a code; a booking the
- * studio typed in carries free text. The code is translated, free text shown
- * as written.
- */
-const OCCASION_KEY: Record<string, TranslationKey> = {
-  HOCHZEIT: 'requestSession.type.HOCHZEIT',
-  PORTRAIT: 'requestSession.type.PORTRAIT',
-  FAMILIE: 'requestSession.type.FAMILIE',
-  EVENT: 'requestSession.type.EVENT',
-  ANDERES: 'requestSession.type.ANDERES',
-};
-
-export function occasionKey(eventType: string | null | undefined): TranslationKey | null {
-  return eventType ? (OCCASION_KEY[eventType] ?? null) : null;
-}
 
 /** The name to greet: a first name when we have one, nothing rather than an email. */
 export function greetingName(fullName: string | null | undefined): string | null {

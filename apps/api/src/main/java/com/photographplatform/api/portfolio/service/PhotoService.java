@@ -3,7 +3,9 @@ package com.photographplatform.api.portfolio.service;
 import com.photographplatform.api.common.repository.QueryLimits;
 import com.photographplatform.api.common.config.TenantContext;
 import com.photographplatform.api.common.exception.NotFoundException;
+import com.photographplatform.api.common.media.ImageSignature;
 import com.photographplatform.api.common.media.ImageUploadType;
+import com.photographplatform.api.common.media.RejectedUploadException;
 import com.photographplatform.api.common.media.UploadLimits;
 import com.photographplatform.api.common.security.SecurityUtils;
 import com.photographplatform.api.portfolio.config.R2Properties;
@@ -13,6 +15,7 @@ import com.photographplatform.api.portfolio.dto.InitiateUploadRequest;
 import com.photographplatform.api.portfolio.dto.InitiateUploadResponse;
 import com.photographplatform.api.portfolio.dto.PhotoResponse;
 import com.photographplatform.api.portfolio.repository.PhotoRepository;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -95,11 +98,27 @@ public class PhotoService {
      * and that made every storage figure self-reported: the client could upload
      * one thing and declare another, with nothing able to contradict it. It is
      * now fixed at initiate-time, where it is signed into the upload URL.
+     *
+     * <p>The bytes are checked here, too. The URL was signed for the type the
+     * browser guessed from the extension, and storage keeps whatever arrives
+     * under it: a text file renamed {@code .jpg} used to be accepted and
+     * published as a broken image. An upload that is not an image, or that never
+     * arrived, loses its row and its object and is answered 422; the client
+     * starts a new upload rather than retrying this one.
      */
-    @Transactional
+    @Transactional(noRollbackFor = RejectedUploadException.class)
     public PhotoResponse completeUpload(UUID photoId, CompleteUploadRequest req) {
         Photo photo = photoRepository.findById(photoId)
             .orElseThrow(() -> new NotFoundException("Photo not found: " + photoId));
+        try {
+            ImageSignature.requireImage(
+                storage().readHead(photo.getR2Key(), ImageSignature.HEADER_BYTES));
+        } catch (RejectedUploadException ex) {
+            // Committed despite the exception (noRollbackFor), and thrown before
+            // the thumbnail is started.
+            remove(photo);
+            throw ex;
+        }
 
         if (req.width() != null) {
             photo.setWidth(req.width());
@@ -145,14 +164,29 @@ public class PhotoService {
         return toResponse(photoRepository.save(photo));
     }
 
+    /** Deletes the photo, and its original and thumbnail once the delete has committed. */
     @Transactional
     public void delete(UUID photoId) {
-        photoRepository.deleteById(photoId);
+        Photo photo = photoRepository.findById(photoId)
+            .orElseThrow(() -> new NotFoundException("Photo not found: " + photoId));
+        remove(photo);
+    }
+
+    private void remove(Photo photo) {
+        // Captured before the delete; null when the thumbnail was never made,
+        // which the storage layer filters out.
+        List<String> keys = Arrays.asList(photo.getR2Key(), photo.getThumbnailKey());
+        photoRepository.delete(photo);
+        StorageCleanup.deleteFilesAfterCommit(keys, r2StorageService, "photo " + photo.getId());
+    }
+
+    private R2StorageService storage() {
+        return r2StorageService
+            .orElseThrow(() -> new IllegalStateException("R2 storage not configured"));
     }
 
     private PhotoResponse toResponse(Photo photo) {
-        R2StorageService storage = r2StorageService
-            .orElseThrow(() -> new IllegalStateException("R2 storage not configured"));
+        R2StorageService storage = storage();
         String viewUrl = storage.generateDownloadUrl(photo.getR2Key());
         String thumbnailUrl = photo.getThumbnailKey() != null
             ? storage.generateDownloadUrl(photo.getThumbnailKey())

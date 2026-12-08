@@ -19,6 +19,25 @@ apps/web. A red check is a finding.
 Every finding you leave unfixed becomes an inline comment on its file and
 line. You will be asked for them as structured output.
 
+## Who fixes what you leave
+
+On a CHANGES REQUESTED, the workflow hands what you left to the rework run,
+an agent like you, unless something needs a human first. A finding needs a
+human when:
+
+- it needs a product, legal (GDPR) or pricing decision, or settles an open
+  question in an ADR;
+- there is no spec: the pull request names no ticket it closes;
+- it is in `.github/` or `.sandcastle/`, which no agent may edit;
+- more than one fix is valid and no standard picks between them;
+- you are unsure, or fixing it means assuming anything the diff, the
+  standards and the ticket do not say.
+
+One such finding is enough: the whole pull request then waits for a human,
+and the rework run fixes the rest along with the answers. You will be asked
+for this as structured output too, with each decision written as a question
+a person can answer in one comment.
+
 Write your verdict on the branch, after your fixes, to /tmp/review-verdict.md:
 
     ## Standards: PASS | CHANGES REQUESTED

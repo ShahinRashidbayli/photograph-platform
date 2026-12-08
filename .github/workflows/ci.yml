@@ -592,21 +592,21 @@ jobs:
       # counted as unused TypeScript files.
       - name: Fetch the API reports
         continue-on-error: true
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: api-analysis-reports
           path: ${{ runner.temp }}/quality/api
 
       - name: Fetch the web coverage
         continue-on-error: true
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: web-coverage
           path: ${{ runner.temp }}/quality/web
 
       - name: Fetch the dependency scans
         continue-on-error: true
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: osv-scans
           path: ${{ runner.temp }}/quality/osv
@@ -734,7 +734,7 @@ jobs:
     permissions:
       pull-requests: write
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: quality-metrics
           path: report

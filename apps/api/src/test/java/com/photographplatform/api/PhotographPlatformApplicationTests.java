@@ -15,8 +15,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
     "spring.jpa.hibernate.ddl-auto=none",
     "spring.flyway.enabled=false",
     "spring.autoconfigure.exclude=" +
-        "org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration," +
-        "org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration",
+        "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration," +
+        "org.springframework.boot.data.redis.autoconfigure.DataRedisRepositoriesAutoConfiguration",
     // jwt + cors values come from test/resources/application.yml
     "app.jwt.access-token-expiry-ms=86400000",
     "app.jwt.refresh-token-expiry-ms=2592000000",

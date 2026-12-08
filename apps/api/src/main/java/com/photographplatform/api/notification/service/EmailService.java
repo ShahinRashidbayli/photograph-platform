@@ -1,7 +1,5 @@
 package com.photographplatform.api.notification.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.photographplatform.api.common.outbox.Outbox;
 import com.photographplatform.api.common.outbox.OutboxEntry;
 import com.photographplatform.api.notification.dto.EmailMessage;
@@ -13,6 +11,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientResponseException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Façade every caller uses for transactional email.
@@ -126,7 +126,7 @@ public class EmailService {
     private String toJson(Map<String, Object> payload) {
         try {
             return objectMapper.writeValueAsString(payload);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("Email params are not serialisable", e);
         }
     }

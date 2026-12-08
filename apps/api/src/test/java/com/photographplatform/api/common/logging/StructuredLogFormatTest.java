@@ -4,8 +4,6 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.LoggingEvent;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +12,8 @@ import org.slf4j.event.KeyValuePair;
 import org.springframework.boot.logging.logback.StructuredLogEncoder;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.StandardEnvironment;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -46,11 +46,11 @@ class StructuredLogFormatTest {
 
         JsonNode line = new ObjectMapper().readTree(new String(encoder.encode(event), StandardCharsets.UTF_8));
 
-        assertThat(line.path("level").asText()).isEqualTo("INFO");
-        assertThat(line.path("message").asText()).isEqualTo("Outbox job j-1 queued");
-        assertThat(line.path(LogFields.REQUEST_ID).asText()).isEqualTo("r-1");
-        assertThat(line.path(LogFields.TENANT_ID).asText()).isEqualTo("t-1");
-        assertThat(line.path(LogFields.OUTBOX_KIND).asText()).isEqualTo("LEAD_NOTIFICATION");
+        assertThat(line.path("level").asString()).isEqualTo("INFO");
+        assertThat(line.path("message").asString()).isEqualTo("Outbox job j-1 queued");
+        assertThat(line.path(LogFields.REQUEST_ID).asString()).isEqualTo("r-1");
+        assertThat(line.path(LogFields.TENANT_ID).asString()).isEqualTo("t-1");
+        assertThat(line.path(LogFields.OUTBOX_KIND).asString()).isEqualTo("LEAD_NOTIFICATION");
         // A number stays a number, so `@duration_ms:>=1000` compares rather than matches text.
         assertThat(line.path(LogFields.DURATION_MS).isNumber()).isTrue();
     }

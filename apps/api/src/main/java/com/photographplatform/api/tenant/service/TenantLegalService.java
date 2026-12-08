@@ -51,14 +51,20 @@ public class TenantLegalService {
     @Transactional(readOnly = true)
     public TenantLegalResponse forTenant(Tenant tenant) {
         return isComplete(tenant)
-            ? toResponse(tenant)
+            ? toResponse(tenant, tenant.effectiveLegalResponsible(), tenant.effectivePrivacyContactEmail())
             : TenantLegalResponse.unpublished(tenant.getSubdomain());
     }
 
-    /** The signed-in photographer reading their own details back into Settings. */
+    /**
+     * The signed-in photographer reading their own details back into Settings.
+     *
+     * <p>Stored values only, never the public fallbacks: whatever the editor
+     * loads it saves back, and a fallback saved as a value stops following its
+     * source (#114). The editor shows the fallback as a placeholder instead.
+     */
     @Transactional(readOnly = true)
     public TenantLegalResponse getOwn() {
-        return toResponse(requireOwnTenant());
+        return toStoredResponse(requireOwnTenant());
     }
 
     @Transactional
@@ -87,7 +93,7 @@ public class TenantLegalService {
         auditService.log("TENANT_LEGAL_UPDATED", "TENANT", saved.getId(),
             saved.getId(), SecurityUtils.requireCurrentUserId(), ipAddress);
 
-        return toResponse(saved);
+        return toStoredResponse(saved);
     }
 
     /**
@@ -111,7 +117,12 @@ public class TenantLegalService {
             .orElseThrow(() -> new NotFoundException("Tenant not found: " + tenantId));
     }
 
-    private static TenantLegalResponse toResponse(Tenant t) {
+    private static TenantLegalResponse toStoredResponse(Tenant t) {
+        return toResponse(t, t.getLegalResponsible(), t.getPrivacyContactEmail());
+    }
+
+    private static TenantLegalResponse toResponse(
+            Tenant t, String legalResponsible, String privacyContactEmail) {
         return new TenantLegalResponse(
             t.getSubdomain(),
             t.getLegalName(),
@@ -123,8 +134,8 @@ public class TenantLegalService {
             t.getLegalPhone(),
             t.getLegalVatId(),
             t.getLegalRegister(),
-            t.getLegalResponsible(),
-            t.getPrivacyContactEmail(),
+            legalResponsible,
+            privacyContactEmail,
             isComplete(t)
         );
     }

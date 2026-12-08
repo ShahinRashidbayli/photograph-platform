@@ -1,7 +1,8 @@
 import { z } from "zod/v4";
 
-// The findings the review left unfixed. The workflow posts each one as an
-// inline comment on the pull request, on its file and line.
+// The findings the review left unfixed, which the workflow posts as inline
+// comments on their file and line, and whether what is left needs a human
+// before the rework run may touch it.
 export const reviewSchema = z
   .strictObject({
     comments: z
@@ -27,5 +28,15 @@ export const reviewSchema = z
         })
       )
       .describe("One entry per finding you left unfixed. Empty is fine."),
+    needsHuman: z
+      .boolean()
+      .describe(
+        'True when any finding you left needs a human first, by the list under "Who fixes what you leave". When in doubt, true.'
+      ),
+    questions: z
+      .array(z.string().min(1))
+      .describe(
+        "With needsHuman: one entry per decision a person has to make, each answerable in one comment. Empty otherwise."
+      ),
   })
-  .describe("The review's inline comments.");
+  .describe("The review's inline comments and its hand-off.");

@@ -89,17 +89,21 @@ Reference implementations to copy:
 
 - Code, comments, commits: English. UI: German + English.
 - Comments explain *why* (constraints, past bugs), not what. Match the existing density.
-- Branch off `main` (`feat/…`, `fix/…`); never commit to `main` directly.
+- Branches: work lands on the current release branch, `release/X.Y.Z`, which is the
+  default branch. Branch off it (`feat/…`, `fix/…`) and open the PR against it. `main` is
+  production: only `release/*` and `hotfix/X.Y.Z` PRs merge into it, and each merge runs
+  `release.yml` (tag, next release branch). Rulesets guard both, with no bypass.
 
 ## Security findings (public repo)
 
 Issues, PRs, review comments, commits, `docs/BUGS.md`, CI logs and artifacts are all
 public. Where a security finding may be written depends on where the flaw lives:
 
-- **Already on `main`** (an open CodeQL alert, a flaw you notice while working): it goes
-  into a draft repository security advisory, or to the maintainer. In public it is a
-  count at most, and its fix PR is described as plain hardening.
-- **Introduced by the change you are making** (not on `main`): fix it in that change;
+- **Already merged**, on `main` or the release branch (an open CodeQL alert, a flaw you
+  notice while working): it goes into a draft repository security advisory, or to the
+  maintainer. In public it is a count at most, and its fix PR is described as plain
+  hardening.
+- **Introduced by the change you are making** (not merged yet): fix it in that change;
   a comment may name it in general terms.
 - **Dependency advisories** (GHSA/CVE ids): already public, name them.
 - **A leaked secret**: the maintainer rotates it, never you. In public say only that one

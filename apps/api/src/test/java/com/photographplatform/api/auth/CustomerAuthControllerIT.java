@@ -15,7 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -168,14 +168,14 @@ class CustomerAuthControllerIT extends IntegrationTestBase {
         // attempt, so junk input cannot burn a real customer's code for them.
         //
         // 422, not 400: GlobalExceptionHandler answers every
-        // MethodArgumentNotValidException with UNPROCESSABLE_ENTITY and
+        // MethodArgumentNotValidException with UNPROCESSABLE_CONTENT and
         // code=VALIDATION_FAILED, uniformly across the API. The endpoint was
         // never the odd one out here — this expectation was.
         ResponseEntity<String> resp = rest.postForEntity(
             "/api/auth/customer/login-code/verify",
             new CustomerLoginCodeVerifyRequest("someone@example.com", "anna-foto", "abc"),
             String.class);
-        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         assertThat(resp.getBody()).contains("VALIDATION_FAILED");
     }
 

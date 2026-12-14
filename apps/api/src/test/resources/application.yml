@@ -39,6 +39,12 @@ spring:
       host: localhost
       port: 6370  # overridden by EmbeddedRedis in tests
 
+  # Mirrors src/main/resources/application.yml: it decides which error a
+  # request with a missing primitive gets, which the tests assert on.
+  jackson:
+    deserialization:
+      fail-on-null-for-primitives: false
+
 server:
   # Mirrors src/main/resources/application.yml. Required here, not optional:
   # this file REPLACES the production one (see the header above), so without

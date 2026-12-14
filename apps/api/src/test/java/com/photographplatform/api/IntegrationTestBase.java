@@ -12,6 +12,8 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.cookie.StandardCookieSpec;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
 import org.apache.hc.core5.http.io.SocketConfig;
@@ -20,8 +22,9 @@ import com.photographplatform.api.notification.service.EmailService;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.http.HttpHeaders;
@@ -39,6 +42,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureTestRestTemplate
 public abstract class IntegrationTestBase {
 
     /**
@@ -224,7 +228,7 @@ public abstract class IntegrationTestBase {
     @Autowired(required = false)
     private TestRestTemplate testRestTemplate;
 
-    @Value("${spring.http.client.read-timeout:10s}")
+    @Value("${spring.http.clients.read-timeout:10s}")
     private Duration testClientReadTimeout;
 
     /**
@@ -250,13 +254,15 @@ public abstract class IntegrationTestBase {
      * what is asserted changes: a test client wants the first response, never
      * a second attempt at it.
      *
-     * <p>Only the {@code HttpClient} is replaced. Cookie policy, redirect
-     * handling and authentication live in the {@code RequestConfig} that
-     * {@code TestRestTemplate}'s own request factory re-applies to every
-     * request in {@code createHttpContext}, so the semantics these tests were
-     * written against are untouched. The socket timeout is rebuilt from the
-     * same property Spring Boot used, so a server that stops answering still
-     * fails the test instead of hanging it.
+     * <p>Only the {@code HttpClient} is replaced, so it has to carry the
+     * request semantics these tests were written against: cookies ignored and
+     * authentication off. Spring Boot 3's {@code TestRestTemplate} applied
+     * exactly that per request; since Boot 4 it lives on the {@code HttpClient}
+     * being replaced here, and the client's own default would keep every
+     * {@code Set-Cookie} — the auth and XSRF cookies included — and send it
+     * with every later request on the context's shared template. The socket
+     * timeout is rebuilt from the same property Spring Boot uses, so a server
+     * that stops answering still fails the test instead of hanging it.
      */
     @BeforeEach
     void disableTestClientRetries() {
@@ -271,6 +277,10 @@ public abstract class IntegrationTestBase {
             httpComponents.setHttpClient(HttpClients.custom()
                 .setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create()
                     .setDefaultSocketConfig(socketConfig)
+                    .build())
+                .setDefaultRequestConfig(RequestConfig.custom()
+                    .setCookieSpec(StandardCookieSpec.IGNORE)
+                    .setAuthenticationEnabled(false)
                     .build())
                 .disableAutomaticRetries()
                 .build());
@@ -299,7 +309,7 @@ public abstract class IntegrationTestBase {
         when(redisTemplate.hasKey(anyString())).thenReturn(false);
         when(redisTemplate.opsForValue()).thenReturn(ops);
         when(ops.increment(anyString())).thenReturn(1L);
-        when(redisTemplate.expire(anyString(), any())).thenReturn(true);
+        when(redisTemplate.expire(anyString(), any(Duration.class))).thenReturn(true);
     }
 
     /**

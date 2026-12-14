@@ -46,8 +46,9 @@ public class TenantContextFilter extends OncePerRequestFilter {
         FilterChain chain
     ) throws ServletException, IOException {
         String tenantId = TenantContext.getTenant();
+        Authentication auth = authenticatedCaller();
 
-        if (isAuthenticated() && (tenantId == null || tenantId.isBlank())) {
+        if (auth != null && (tenantId == null || tenantId.isBlank())) {
             // Authenticated but no tenant — refuse rather than running a query
             // against an indeterminate schema.
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Tenant context missing");
@@ -55,9 +56,7 @@ public class TenantContextFilter extends OncePerRequestFilter {
         }
 
         String tenant = tenantId == null || tenantId.isBlank() ? null : tenantId;
-        String userId = isAuthenticated()
-            ? SecurityContextHolder.getContext().getAuthentication().getName()
-            : null;
+        String userId = auth != null ? auth.getName() : null;
         if (tenant != null) {
             request.setAttribute(RequestLoggingFilter.TENANT_ID_ATTRIBUTE, tenant);
         }
@@ -72,10 +71,16 @@ public class TenantContextFilter extends OncePerRequestFilter {
         }
     }
 
-    private boolean isAuthenticated() {
+    /**
+     * The request's authentication, or {@code null} when the caller is
+     * anonymous. Returned rather than tested so the caller holds the instance
+     * it checked: Spring Security 7 marks {@code getAuthentication()}
+     * {@code @Nullable}, so a second lookup is not known to be non-null.
+     */
+    private static Authentication authenticatedCaller() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         return auth != null
             && auth.isAuthenticated()
-            && !(auth instanceof AnonymousAuthenticationToken);
+            && !(auth instanceof AnonymousAuthenticationToken) ? auth : null;
     }
 }

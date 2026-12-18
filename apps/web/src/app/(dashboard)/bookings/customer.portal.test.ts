@@ -2,7 +2,6 @@ import {
   daysUntil,
   greetingName,
   icsFor,
-  occasionKey,
   openRequests,
   splitShoots,
   stepsFor,
@@ -231,11 +230,6 @@ describe('openRequests', () => {
 });
 
 describe('words', () => {
-  it('translates the request form codes and leaves free text alone', () => {
-    expect(occasionKey('HOCHZEIT')).toBe('requestSession.type.HOCHZEIT');
-    expect(occasionKey('Firmenfeier')).toBeNull();
-  });
-
   it('greets by first name, never by an email address', () => {
     expect(greetingName('Anna Schneider')).toBe('Anna');
     expect(greetingName('anna@example.test')).toBeNull();

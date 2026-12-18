@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
 import { SAMPLE } from './mock';
+import { DownloadIcon } from './parts';
 import { STOCK, type StockPhoto } from './stock';
 
 /** Alt text goes through the dictionaries: a screen reader on the German page reads German. */
@@ -76,18 +77,11 @@ export function GalleryShowcase() {
                   date: format.dayMonthYearLong(SAMPLE.galleryOnlineUntil),
                 })}
               </span>
+              {/* The real button's icon (app/g/ GalleryView). This was a
+                  chevron, which pictures a menu: "download all" is one ZIP link. */}
               <span className="lp-gallery-download" aria-hidden="true">
                 {t('landing.gallery.downloadAll')}
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                >
-                  <path d="M6 9l6 6 6-6" />
-                </svg>
+                <DownloadIcon />
               </span>
             </div>
             <ul className="lp-gallery-grid">

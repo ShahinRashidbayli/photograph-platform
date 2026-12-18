@@ -121,7 +121,7 @@ const BOTH: Pair[] = [
   ['pv-muted', 'pv-panel', TEXT, 'a preview'],
   ['pv-muted', 'pv-bg', TEXT, 'a preview'],
   ['pv-on-text', 'pv-text', TEXT, 'a preview’s filled button'],
-  ...['green', 'amber', 'blue', 'grey'].map((tone): Pair => [
+  ...['green', 'amber', 'grey'].map((tone): Pair => [
     `pv-${tone}`,
     `pv-${tone}-bg`,
     TEXT,

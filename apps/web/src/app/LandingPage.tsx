@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo } from 'react';
 import { useTranslation } from '@/lib/i18n';
 import { Closing } from './_landing/Closing';
 import { Faq } from './_landing/Faq';
@@ -7,6 +8,7 @@ import { FormatsBand } from './_landing/FormatsBand';
 import { lpFontClasses } from './_landing/fonts';
 import { GalleryShowcase } from './_landing/GalleryShowcase';
 import { Hero } from './_landing/Hero';
+import { buildSample, parseDay, SampleProvider } from './_landing/mock';
 import { Nav } from './_landing/Nav';
 import { Pricing } from './_landing/Pricing';
 import { ProductTabs } from './_landing/ProductTabs';
@@ -28,24 +30,27 @@ import { Workflow } from './_landing/Workflow';
  * docs/PRICING.md keeps its badge, and nothing the product does not do (client
  * favourites, for one) is pictured or promised.
  */
-export default function LandingPage() {
+export default function LandingPage({ today }: { today?: string }) {
   const { t } = useTranslation();
+  const sample = useMemo(() => buildSample(parseDay(today)), [today]);
   return (
-    <div className={`lp-root ${lpFontClasses}`}>
-      <a href="#main" className="lp-skip">
-        {t('landing.aria.skip')}
-      </a>
-      <Nav />
-      <main id="main">
-        <Hero />
-        <FormatsBand />
-        <ProductTabs />
-        <GalleryShowcase />
-        <Workflow />
-        <Pricing />
-        <Faq />
-      </main>
-      <Closing />
-    </div>
+    <SampleProvider value={sample}>
+      <div className={`lp-root ${lpFontClasses}`}>
+        <a href="#main" className="lp-skip">
+          {t('landing.aria.skip')}
+        </a>
+        <Nav />
+        <main id="main">
+          <Hero />
+          <FormatsBand />
+          <ProductTabs />
+          <GalleryShowcase />
+          <Workflow />
+          <Pricing />
+          <Faq />
+        </main>
+        <Closing />
+      </div>
+    </SampleProvider>
   );
 }

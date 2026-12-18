@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
-import { SAMPLE } from './mock';
+import { useSample } from './mock';
 import { STOCK, type StockPhoto } from './stock';
 
 /** Alt text goes through the dictionaries: a screen reader on the German page reads German. */
@@ -10,7 +10,7 @@ const GRID: { photo: StockPhoto; altKey: TranslationKey }[] = [
   { photo: STOCK.rings, altKey: 'landing.gallery.alt.rings' },
   { photo: STOCK.brideBouquet, altKey: 'landing.gallery.alt.brideBouquet' },
   { photo: STOCK.dress, altKey: 'landing.gallery.alt.dress' },
-  { photo: STOCK.shoes, altKey: 'landing.gallery.alt.shoes' },
+  { photo: STOCK.boutonniere, altKey: 'landing.gallery.alt.boutonniere' },
   { photo: STOCK.bouquet, altKey: 'landing.gallery.alt.bouquet' },
   { photo: STOCK.veil, altKey: 'landing.gallery.alt.veil' },
   { photo: STOCK.steps, altKey: 'landing.gallery.alt.steps' },
@@ -26,6 +26,7 @@ const GRID: { photo: StockPhoto; altKey: TranslationKey }[] = [
  */
 export function GalleryShowcase() {
   const { t, format } = useTranslation();
+  const { booking } = useSample();
 
   return (
     <section
@@ -35,13 +36,11 @@ export function GalleryShowcase() {
       aria-labelledby="lp-gallery-title"
     >
       <div className="lp-wrap">
-        <div className="lp-head-row">
-          <h2 id="lp-gallery-title" className="lp-h2" style={{ maxWidth: 640 }}>
+        <div className="lp-head">
+          <h2 id="lp-gallery-title" className="lp-h2">
             {t('landing.gallery.title')}
           </h2>
-          <p className="lp-lede" style={{ margin: 0, maxWidth: 420, fontSize: '1.1rem' }}>
-            {t('landing.gallery.lede')}
-          </p>
+          <p className="lp-lede">{t('landing.gallery.lede')}</p>
         </div>
 
         <figure
@@ -53,7 +52,7 @@ export function GalleryShowcase() {
             <span className="lp-browser-dot" />
             <span className="lp-browser-dot" />
             <span className="lp-browser-dot" />
-            <span className="lp-browser-url">studio-berg.fotolio.app/g/lena-kaan</span>
+            <span className="lp-browser-url">{t('landing.mock.studioHost')}/g/lena-kaan</span>
           </div>
           <div className="lp-cover">
             <Image
@@ -65,15 +64,16 @@ export function GalleryShowcase() {
             />
             <p className="lp-cover-title">{t('landing.gallery.coverTitle')}</p>
             <p className="lp-cover-byline">
-              {t('landing.gallery.byline')}&nbsp;&nbsp;|&nbsp;&nbsp;<u>studio-berg.fotolio.app</u>
+              {t('landing.book.tagline')}&nbsp;&nbsp;|&nbsp;&nbsp;
+              <u>{t('landing.mock.studioHost')}</u>
             </p>
           </div>
           <div className="lp-gallery-body">
             <div className="lp-gallery-toolbar">
               <span className="lp-num">
                 {t('landing.gallery.meta', {
-                  count: format.number(SAMPLE.galleryPhotos),
-                  date: format.dayMonthYearLong(SAMPLE.galleryOnlineUntil),
+                  count: format.number(booking.galleryPhotos),
+                  date: format.dayMonthYearLong(booking.galleryOnlineUntil),
                 })}
               </span>
               <span className="lp-gallery-download" aria-hidden="true">

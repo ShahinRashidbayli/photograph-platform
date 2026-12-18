@@ -2,7 +2,7 @@
 
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
-import { CONTRACTS, INVOICES, LEADS, PAYMENTS, PAYMENTS_RECEIVED_CENTS } from './mock';
+import { useSample, type ChipTone, type Sample } from './mock';
 import { Chip } from './parts';
 
 type TabId = 'leads' | 'contracts' | 'payments' | 'invoices';
@@ -26,8 +26,14 @@ const TABS: { id: TabId; titleKey: TranslationKey; textKey: TranslationKey }[] =
   },
 ];
 
-/** Score pills shade by band, so the list reads hottest-first at a glance. */
-const scoreTone = (score: number) => (score >= 80 ? 'solid' : score >= 50 ? 'blue' : 'grey');
+/**
+ * Three bands, one ink getting lighter: filled, outlined, grey — the app's own
+ * high / medium / low. The middle band used to be blue, the one hue on a
+ * colourless screen, so 74 read as a different kind of thing, not as less
+ * than 92.
+ */
+const scoreTone = (score: number): ChipTone =>
+  score >= 80 ? 'solid' : score >= 50 ? 'outline' : 'grey';
 
 /**
  * Four features, each with the screen it lives on. A vertical tablist (WAI-ARIA
@@ -36,6 +42,7 @@ const scoreTone = (score: number) => (score >= 80 ? 'solid' : score >= 50 ? 'blu
  */
 export function ProductTabs() {
   const { t, format } = useTranslation();
+  const { leads, contracts, payments, paymentsReceivedCents, invoices } = useSample();
   const [active, setActive] = useState<TabId>('leads');
   const tabRefs = useRef<Record<TabId, HTMLButtonElement | null>>({
     leads: null,
@@ -67,7 +74,7 @@ export function ProductTabs() {
 
   const activeTab = TABS.find((tab) => tab.id === active) ?? TABS[0];
 
-  const budget = (b: (typeof LEADS)[number]['budget']) =>
+  const budget = (b: Sample['leads'][number]['budget']) =>
     b.fromCents
       ? `${format.eur(b.fromCents)}–${format.eur(b.toCents)}`
       : t('landing.product.budgetUpTo', { amount: format.eur(b.toCents) });
@@ -80,7 +87,7 @@ export function ProductTabs() {
       aria-labelledby="lp-product-title"
     >
       <div className="lp-wrap">
-        <div style={{ maxWidth: 720 }}>
+        <div className="lp-head">
           <h2 id="lp-product-title" className="lp-h2">
             {t('landing.product.title')}
           </h2>
@@ -161,8 +168,10 @@ export function ProductTabs() {
                       </tr>
                     </thead>
                     <tbody>
-                      {LEADS.map((lead) => (
-                        <tr key={lead.name}>
+                      {/* The first row is the one open, so the actions under
+                          the table have a row to act on. */}
+                      {leads.map((lead, i) => (
+                        <tr key={lead.name} data-selected={i === 0 || undefined}>
                           <td className="lp-strong">{lead.name}</td>
                           <td>{t(lead.typeKey)}</td>
                           <td className="lp-hide-sm">
@@ -208,7 +217,7 @@ export function ProductTabs() {
                       </tr>
                     </thead>
                     <tbody>
-                      {CONTRACTS.map((c) => (
+                      {contracts.map((c) => (
                         <tr key={c.name}>
                           <td className="lp-strong">{c.name}</td>
                           <td>{t(c.contractKey)}</td>
@@ -235,7 +244,7 @@ export function ProductTabs() {
                     <div className="lp-ui-title">{t('landing.product.paymentsTitle')}</div>
                     <div className="lp-ui-muted lp-num">
                       {t('landing.product.paymentsSummary', {
-                        amount: format.eur(PAYMENTS_RECEIVED_CENTS),
+                        amount: format.eur(paymentsReceivedCents),
                       })}
                     </div>
                   </div>
@@ -255,7 +264,7 @@ export function ProductTabs() {
                       </tr>
                     </thead>
                     <tbody>
-                      {PAYMENTS.map((p) => (
+                      {payments.map((p) => (
                         <tr key={`${p.name}-${p.typeKey}`}>
                           <td className="lp-strong">{p.name}</td>
                           <td className="lp-hide-sm">{t(p.typeKey)}</td>
@@ -300,7 +309,7 @@ export function ProductTabs() {
                       </tr>
                     </thead>
                     <tbody>
-                      {INVOICES.map((inv) => (
+                      {invoices.map((inv) => (
                         <tr key={inv.number}>
                           <td className="lp-mono lp-hide-sm" style={{ fontSize: '0.78rem' }}>
                             {inv.number}

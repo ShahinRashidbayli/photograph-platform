@@ -9,7 +9,7 @@ import type { TranslationKey } from '@/lib/i18n';
  * The previews are pictures of the product, not claims about anyone's numbers.
  */
 
-export type ChipTone = 'green' | 'amber' | 'blue' | 'grey';
+export type ChipTone = 'green' | 'amber' | 'grey';
 
 const d = (month: number, day: number) => new Date(2026, month - 1, day);
 

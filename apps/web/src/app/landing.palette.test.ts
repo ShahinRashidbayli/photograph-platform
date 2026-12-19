@@ -101,12 +101,7 @@ const PAIRS: Pair[] = [
   ['olive', 'surface', TEXT, 'the recommended plan’s flag'],
   ['on-olive', 'olive', TEXT, 'the olive button'],
   ['bg', 'text', TEXT, 'an ink button inside a picture'],
-  ...['green', 'amber', 'blue', 'grey'].map((tone): Pair => [
-    tone,
-    `${tone}-bg`,
-    TEXT,
-    'a status chip',
-  ]),
+  ...['green', 'amber', 'grey'].map((tone): Pair => [tone, `${tone}-bg`, TEXT, 'a status chip']),
 ];
 
 describe.each([

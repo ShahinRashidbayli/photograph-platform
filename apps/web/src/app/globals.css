@@ -306,8 +306,6 @@ textarea::placeholder {
   --lp-green: #44522a;
   --lp-amber-bg: #f4ead5;
   --lp-amber: #77510f;
-  --lp-blue-bg: #e6e9ee;
-  --lp-blue: #3b4e6b;
   --lp-grey-bg: #eeece7;
   --lp-grey: #5e5c57;
   --lp-shadow: 0 1px 1px rgba(23, 23, 21, 0.03), 0 18px 40px -24px rgba(23, 23, 21, 0.22);
@@ -344,8 +342,6 @@ html[data-theme='dark'] .lp-root {
   --lp-green: #c9d2a3;
   --lp-amber-bg: rgba(226, 170, 80, 0.14);
   --lp-amber: #e8c27f;
-  --lp-blue-bg: rgba(130, 160, 205, 0.16);
-  --lp-blue: #b4c4dc;
   --lp-grey-bg: rgba(241, 240, 236, 0.08);
   --lp-grey: #bdbbb4;
   --lp-shadow: 0 1px 1px rgba(0, 0, 0, 0.3), 0 18px 40px -24px rgba(0, 0, 0, 0.7);
@@ -578,10 +574,6 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
 .lp-chip-amber {
   background: var(--lp-amber-bg);
   color: var(--lp-amber);
-}
-.lp-chip-blue {
-  background: var(--lp-blue-bg);
-  color: var(--lp-blue);
 }
 .lp-chip-grey {
   background: var(--lp-grey-bg);

@@ -9,7 +9,7 @@ import type { TranslationKey } from '@/lib/i18n';
  * The previews are pictures of the product, not claims about anyone's numbers.
  */
 
-export type ChipTone = 'green' | 'amber' | 'blue' | 'grey' | 'solid';
+export type ChipTone = 'green' | 'amber' | 'blue' | 'grey';
 
 const d = (month: number, day: number) => new Date(2026, month - 1, day);
 
@@ -17,35 +17,30 @@ export const LEADS: {
   name: string;
   typeKey: TranslationKey;
   date: Date | null;
-  budget: { fromCents?: number; toCents: number };
   score: number;
 }[] = [
   {
     name: 'Sarah M.',
     typeKey: 'landing.mock.type.wedding',
     date: d(9, 20),
-    budget: { fromCents: 250_000, toCents: 350_000 },
     score: 92,
   },
   {
     name: 'Tom K.',
     typeKey: 'landing.mock.type.portrait',
     date: d(8, 4),
-    budget: { fromCents: 30_000, toCents: 50_000 },
     score: 61,
   },
   {
     name: 'Jonas B.',
     typeKey: 'landing.mock.type.family',
     date: null,
-    budget: { toCents: 30_000 },
     score: 34,
   },
   {
     name: 'Studio Weiß GmbH',
     typeKey: 'landing.mock.type.business',
     date: d(8, 12),
-    budget: { toCents: 120_000 },
     score: 74,
   },
 ];
@@ -163,13 +158,13 @@ export const INVOICES: {
   },
 ];
 
-/** The dates the hero card and the workflow cite. */
+/** The one booking the hero and the five steps follow. */
 export const SAMPLE = {
   weddingDate: d(7, 12),
   contractSigned: d(5, 2),
   depositCents: 48_000,
-  // One booking told three times (hero card, gallery, workflow): one count,
-  // or the page contradicts itself.
+  // Told twice (the gallery step's figure and the gallery it pictures): one
+  // count, or the page contradicts itself.
   galleryPhotos: 248,
   /** The shoot slot the client picked — the "Booking" step's data. */
   shootAt: new Date(2026, 6, 12, 14, 0),

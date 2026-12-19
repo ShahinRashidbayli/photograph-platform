@@ -16,6 +16,7 @@ export const landing = {
   'landing.aria.openMenu': 'Open menu',
   'landing.aria.closeMenu': 'Close menu',
   'landing.aria.billingPeriod': 'Billing period',
+  'landing.aria.steps': 'Steps',
   'landing.nav.product': 'Product',
   'landing.nav.galleries': 'Galleries',
   'landing.nav.workflow': 'Workflow',
@@ -23,6 +24,8 @@ export const landing = {
   'landing.nav.faq': 'FAQ',
   'landing.nav.signIn': 'Sign in',
   'landing.nav.getStarted': 'Start free trial',
+  // The phone bar's menu button, as a word: an icon alone read as decoration.
+  'landing.nav.menu': 'Menu',
   // The footer link goes to /customer/auth/login — a client signing in, not a
   // photographer directory, which does not exist.
   'landing.nav.clientSignIn': 'Client sign-in',
@@ -35,13 +38,7 @@ export const landing = {
     'Fotolio takes every shoot from the first enquiry to the delivered gallery — so you stay behind the camera.',
   'landing.hero.ctaPrimary': 'Start 14-day free trial',
   'landing.hero.ctaSecondary': 'See the product',
-  'landing.hero.artAria':
-    'Studio Berg’s booking page with a wedding enquiry filled in, and a card showing what became of it',
-  'landing.hero.stepEnquiry': 'Enquiry received',
-  'landing.hero.stepContract': 'Contract signed',
-  'landing.hero.stepDeposit': 'Deposit',
-  'landing.hero.depositReceived': 'received',
-  'landing.hero.stepGallery': 'Gallery delivered',
+  'landing.hero.artAria': 'Studio Berg’s booking page with a wedding enquiry filled in',
   // The studio's booking page in the hero. Its labels are the real form's
   // `request.*` keys (leads.ts); only the sample content lives here.
   'landing.book.tagline': 'Wedding & family photography',
@@ -50,37 +47,14 @@ export const landing = {
 
   // ── Sample data shared by the previews ───────────────────────────────────
   'landing.mock.nav.leads': 'Leads',
-  'landing.mock.nav.contracts': 'Contracts',
   'landing.mock.type.wedding': 'Wedding',
   'landing.mock.type.portrait': 'Portrait',
   'landing.mock.type.business': 'Business',
   'landing.mock.type.family': 'Family',
-  'landing.mock.photos': '{count} photos',
 
-  // ── Formats band ─────────────────────────────────────────────────────────
-  'landing.formats.title': 'One studio for every kind of shoot.',
-  'landing.formats.wedding': 'Wedding',
-  'landing.formats.portrait': 'Portrait',
-  'landing.formats.family': 'Family',
-  'landing.formats.newborn': 'Newborn',
-  'landing.formats.business': 'Business',
-  'landing.formats.couples': 'Couples',
-  'landing.formats.event': 'Event',
-  'landing.formats.reportage': 'Reportage',
-  'landing.facts.trialValue': '14 days',
-  'landing.facts.trial': 'free trial, no credit card',
-  'landing.facts.feeValue': '0 %',
-  'landing.facts.fee': 'transaction fee from the Pro plan',
-  'landing.facts.retentionValue': '2 years',
-  'landing.facts.retention': 'galleries stay online on the Studio plan',
-  'landing.facts.invoicesValue': 'GoBD',
-  'landing.facts.invoices': 'compliant invoices, also under §\u00a019 UStG',
-
-  // ── Product tabs ─────────────────────────────────────────────────────────
-  'landing.product.title': 'Everything about a shoot, on one page.',
+  // ── The screens in each step ─────────────────────────────────────────────
   'landing.product.lede':
     'Date, contract, payment and gallery sit together — not across five tabs and three inboxes.',
-  'landing.product.tabsAria': 'Features',
   'landing.product.leadsTitle': 'Enquiries, scored',
   'landing.product.leadsText':
     'Every enquiry gets a score the moment it arrives. The ones worth answering today are at the top.',
@@ -91,24 +65,10 @@ export const landing = {
   'landing.product.paymentsText': 'Deposit and balance by card or SEPA, reconciled for you.',
   'landing.product.invoicesTitle': 'Invoices to GoBD',
   'landing.product.invoicesText': 'Numbered in sequence, straight from the booking.',
-  'landing.product.colName': 'Name',
-  'landing.product.colClient': 'Client',
-  'landing.product.colOccasion': 'Occasion',
-  'landing.product.colDate': 'Date',
-  'landing.product.colBudget': 'Budget',
-  'landing.product.colScore': 'Score',
-  'landing.product.colContract': 'Contract',
-  'landing.product.colType': 'Type',
-  'landing.product.colAmount': 'Amount',
-  'landing.product.colStatus': 'Status',
-  'landing.product.colNumber': 'No.',
   'landing.product.filterActive': 'Active {count}',
   'landing.product.filterBooked': 'Booked {count}',
   'landing.product.filterAll': 'All {count}',
-  'landing.product.filterOpen': 'Open {count}',
-  'landing.product.filterSigned': 'Signed {count}',
   'landing.product.dateOpen': 'open',
-  'landing.product.budgetUpTo': 'up to {amount}',
   'landing.product.convert': 'Convert to booking',
   'landing.product.reply': 'Reply',
   'landing.product.contractWedding': 'Wedding coverage',
@@ -118,8 +78,6 @@ export const landing = {
   'landing.product.statusSigned': 'Signed',
   'landing.product.statusSent': 'Sent',
   'landing.product.statusDraft': 'Draft',
-  'landing.product.sendForSignature': 'Send for signature',
-  'landing.product.pdf': 'PDF',
   'landing.product.paymentsSummary': '{amount} received in July',
   'landing.product.payDepositSepa': 'Deposit · SEPA',
   'landing.product.payBalance': 'Balance',
@@ -128,13 +86,11 @@ export const landing = {
   'landing.product.statusReceived': 'Received',
   'landing.product.statusDue': 'Due {date}',
   'landing.product.statusOpen': 'Open',
-  'landing.product.recordPayment': 'Record payment',
   'landing.product.statusPartlyPaid': 'Partly paid',
   'landing.product.statusPaid': 'Paid',
   'landing.product.newInvoice': 'New invoice',
 
   // ── Galleries ────────────────────────────────────────────────────────────
-  'landing.gallery.title': 'Private galleries instead of WeTransfer links.',
   'landing.gallery.lede':
     'Your clients open their pictures through a link you control, and download them one by one or all at once.',
   'landing.gallery.aria': 'A client gallery as the client sees it',
@@ -146,36 +102,46 @@ export const landing = {
   'landing.gallery.alt.bouquet': 'Hand in hand beside the bouquet',
   'landing.gallery.alt.veil': 'Under the veil, in the doorway',
   'landing.gallery.alt.steps': 'Their shoes on the boardwalk',
-  'landing.gallery.alt.forest': 'Walking away down the forest path',
-  'landing.gallery.byline': 'Wedding and family photography Studio Berg',
   'landing.gallery.meta': '{count} photos · Online until {date}',
   'landing.gallery.downloadAll': 'Download all',
   'landing.gallery.linkTitle': 'One link, no account',
-  'landing.gallery.linkText': 'Your clients open the gallery directly.',
-  'landing.gallery.zipTitle': 'One by one or as a ZIP',
-  'landing.gallery.zipText': 'Every picture on its own, or the whole set at once.',
   'landing.gallery.retentionTitle': 'Online as long as your plan says',
-  'landing.gallery.retentionText': '60 days · 1 year · 2 years',
 
-  // ── Workflow ─────────────────────────────────────────────────────────────
+  // ── The five steps ───────────────────────────────────────────────────────
   'landing.flow.title': 'From enquiry to gallery, in five steps.',
   'landing.flow.enquiryTitle': 'Enquiry',
-  'landing.flow.enquiryText': 'Arrives from your portfolio and gets scored.',
   'landing.flow.enquiryData': 'Score 92',
   'landing.flow.bookingTitle': 'Booking',
-  'landing.flow.bookingText': 'The client picks a slot in your calendar.',
   // Labelled as the shoot: the steps run left to right, and a bare July date
   // before a May signature read as the timeline running backwards.
   'landing.flow.bookingData': 'shoot {date}',
   'landing.flow.contractTitle': 'Contract',
-  'landing.flow.contractText': 'Sent and signed online.',
   'landing.flow.contractData': 'signed {date}',
   'landing.flow.paymentTitle': 'Payment',
-  'landing.flow.paymentText': 'Deposit and balance by card or SEPA.',
   'landing.flow.paymentData': '{amount} received',
   'landing.flow.galleryTitle': 'Gallery',
-  'landing.flow.galleryText': 'The pictures in a private gallery.',
   'landing.flow.galleryData': '{count} photos delivered',
+
+  // ── The five steps as chapters ───────────────────────────────────────────
+  // Each heading is two halves, the second set in italic.
+  'landing.story.enquiryHead': 'The good enquiries ',
+  'landing.story.enquiryHeadEm': 'first.',
+  'landing.story.bookingHead': 'The date books ',
+  'landing.story.bookingHeadEm': 'itself.',
+  'landing.story.bookingText':
+    'Your free times are on your booking page. What gets booked is in your calendar — with the client, the occasion and everything that follows.',
+  'landing.story.contractHead': 'Signed, ',
+  'landing.story.contractHeadEm': 'no printer.',
+  'landing.story.paymentHead': 'Paid, ',
+  'landing.story.paymentHeadEm': 'and on the books.',
+  'landing.story.galleryHead': 'Pictures that ',
+  'landing.story.galleryHeadEm': 'arrive.',
+  'landing.story.calendarAria': 'Calendar, {month}',
+  'landing.story.month': 'Month',
+  'landing.story.week': 'Week',
+  'landing.story.justBooked': 'Just booked',
+  'landing.client.title': 'For your clients: ',
+  'landing.client.titleEm': 'one link, no account.',
   'landing.de.title': 'Built for the German market.',
   'landing.de.dsgvoTitle': 'DSGVO-konform',
   'landing.de.dsgvoText': 'Retention limits and deletion built in.',
@@ -198,7 +164,7 @@ export const landing = {
   'landing.pricing.insteadOf': 'instead of',
   'landing.pricing.billedMonthly': 'Billed monthly',
   // Not "Most popular": with no customers yet that is a figure nobody can
-  // show, which is exactly what the facts band refuses to print.
+  // show.
   'landing.pricing.recommended': 'Recommended',
   'landing.pricing.choose': 'Choose {plan}',
   // Sits with the prices, not in the footnote: German price-indication law

@@ -8,6 +8,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -154,6 +155,27 @@ class R2StorageServiceIT {
         storage.uploadBytes(key, "image/jpeg", payload);
 
         assertThat(get(storage.generateDownloadUrl(key))).isEqualTo(payload);
+    }
+
+    /**
+     * What completing an upload reads to check the bytes are an image: only
+     * the head of the object, all of a short one, and "nothing" — not an error
+     * — when the browser's PUT never landed.
+     */
+    @Test
+    void readHeadReturnsOnlyTheLeadingBytesOrEmptyWhenTheObjectIsMissing() {
+        byte[] payload = new byte[100];
+        for (int i = 0; i < payload.length; i++) {
+            payload[i] = (byte) i;
+        }
+        storage.uploadBytes("tenant-a/photos/head.jpg", "image/jpeg", payload);
+        storage.uploadBytes("tenant-a/photos/short.jpg", "image/jpeg", new byte[] {1, 2, 3});
+
+        assertThat(storage.readHead("tenant-a/photos/head.jpg", 32))
+            .hasValueSatisfying(head -> assertThat(head).isEqualTo(Arrays.copyOf(payload, 32)));
+        assertThat(storage.readHead("tenant-a/photos/short.jpg", 32))
+            .hasValueSatisfying(head -> assertThat(head).containsExactly(1, 2, 3));
+        assertThat(storage.readHead("tenant-a/photos/never-uploaded.jpg", 32)).isEmpty();
     }
 
     private static int put(String url, String contentType, byte[] body) throws IOException {

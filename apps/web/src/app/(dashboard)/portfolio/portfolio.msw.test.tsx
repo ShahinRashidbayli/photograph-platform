@@ -77,6 +77,20 @@ describe('PortfolioAdminPage', () => {
     expect(screen.queryByText(/status code/)).not.toBeInTheDocument();
   });
 
+  // The API accepts AVIF; the picker used to hide those files from the photographer.
+  it('offers every image type the API accepts in the file picker', async () => {
+    fakeApi([]);
+    const { container } = renderWithProviders(<PortfolioAdminPage />, { lang: 'en' });
+
+    const input = container.querySelector('input[type="file"]');
+    expect(input?.getAttribute('accept')?.split(',')).toEqual([
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'image/avif',
+    ]);
+  });
+
   it('offers "Uncategorised" for photos filed under a category that no longer exists', async () => {
     fakeApi([photo('p1', { categoryId: 'deleted-long-ago' })]);
     const user = setupUser();

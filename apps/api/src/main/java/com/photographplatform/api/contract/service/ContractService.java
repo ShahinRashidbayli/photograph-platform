@@ -166,7 +166,9 @@ public class ContractService {
      * <p>Refuses when the photographer has not filled in their statutory
      * identity. A contract naming no party is not a contract, and the legal
      * details were collected in Settings precisely so this could be answered
-     * without asking again — see the tenant legal work (V33).
+     * without asking again — see the tenant legal work (V33). Refuses as well
+     * while the text still carries {@link ContractDraftTemplate#ISSUER_PLACEHOLDER}:
+     * the Settings may have been filled in after the draft was written.
      *
      * @param personalNote the photographer's optional personal note; null for none
      */
@@ -187,6 +189,16 @@ public class ContractService {
         if (issuerName == null) {
             throw new ConflictException(
                 "Add your legal details in Settings first — a contract has to say who is offering it");
+        }
+        // The legal name being set now does not mean the text names anyone: the
+        // draft was frozen into prose when it was created, possibly before
+        // Settings were filled in. Refused rather than patched in: the body is
+        // what the photographer reviewed and what the signature hashes, and
+        // rewriting it on the way out would send a text nobody has read.
+        if (contract.getBody().contains(ContractDraftTemplate.ISSUER_PLACEHOLDER)) {
+            throw new ConflictException(
+                "Replace \"" + ContractDraftTemplate.ISSUER_PLACEHOLDER + "\" in the contract text with "
+                    + "your name before sending — a contract has to say who is offering it");
         }
 
         Instant sentAt = clock.instant();

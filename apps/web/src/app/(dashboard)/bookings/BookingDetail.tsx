@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { asyncErrorText, type AsyncError } from '@/lib/async-error';
 import { getInitials } from '@/lib/avatar';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
 import {
@@ -125,7 +126,8 @@ export function BookingDetail({
 
   const [showCreateInvoice, setShowCreateInvoice] = useState(false);
   const [recordOpen, setRecordOpen] = useState(false);
-  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const closeRecord = useCallback(() => setRecordOpen(false), []);
+  const [paymentError, setPaymentError] = useState<AsyncError | null>(null);
 
   const days = daysFromToday(booking.eventDate, ctx.today);
   const shootDone = booking.status === 'COMPLETED' || (booking.status !== 'ENQUIRY' && days < 0);
@@ -144,8 +146,9 @@ export function BookingDetail({
   const uncollected = uncollectedCents(booking);
   const percent = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
   const paymentVisual = toneToVisual(getPaymentStateMeta(booking.paymentState).tone, c);
-  // Money the studio holds for the client: a payment on an invoice that was
-  // Storniert after it was paid, beyond what the Live invoices ask for. The
+  // Money the studio holds for the client beyond what the Live invoices ask
+  // for: a payment on an invoice that was Storniert after it was paid, or a
+  // transfer recorded for more than was Outstanding. The
   // payment state alone cannot say so — a booking with no replacement invoice
   // reads "Not invoiced" while the money is still in the studio's account.
   const credit = booking.creditCents ?? 0;
@@ -302,7 +305,7 @@ export function BookingDetail({
             </Fact>
             {/* The agreed deposit, not what has been paid — that is under Payment. */}
             <Fact label={t('bookings.detail.deposit')} s={s}>
-              {booking.depositAmountCents > 0 ? format.eur(booking.depositAmountCents) : '—'}
+              {booking.depositAmountCents > 0 ? format.eurExact(booking.depositAmountCents) : '—'}
             </Fact>
             <Fact label={t('bookings.detail.assignedTo')} s={s} muted={!booking.assignedUserName}>
               {booking.assignedUserName || t('bookings.detail.unassigned')}
@@ -362,25 +365,25 @@ export function BookingDetail({
 
         {paymentError && (
           <Alert tone="danger" style={{ marginBottom: 16 }}>
-            {paymentError}
+            {asyncErrorText(paymentError, t)}
           </Alert>
         )}
 
         <div style={s.figures}>
-          <Figure label={t('bookings.detail.total')} value={format.eur(total)} s={s} />
+          <Figure label={t('bookings.detail.total')} value={format.eurExact(total)} s={s} />
           {/* A cancelled booking owes nothing — "€X open" would read as a
               balance being chased, so only the total stays. */}
           {!notHappening && (
             <>
               <Figure
                 label={t('bookings.detail.paid')}
-                value={format.eur(paid)}
+                value={format.eurExact(paid)}
                 color={paid > 0 ? c.successText : undefined}
                 s={s}
               />
               <Figure
                 label={t('bookings.detail.open')}
-                value={format.eur(uncollected)}
+                value={format.eurExact(uncollected)}
                 color={uncollected > 0 ? c.warningText : c.textSubtle}
                 s={s}
               />
@@ -434,9 +437,8 @@ export function BookingDetail({
         <RecordPaymentDialog
           invoice={collectable}
           booking={booking}
-          theme={theme}
           open={recordOpen}
-          onClose={() => setRecordOpen(false)}
+          onClose={closeRecord}
           onError={setPaymentError}
         />
       )}

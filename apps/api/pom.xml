@@ -550,6 +550,29 @@ See .java-version at the repository root.</message>
                 </executions>
             </plugin>
 
+            <!--
+              PMD — measures, does not gate.
+
+              No execution is bound, so `mvn verify` never runs it. CI calls
+              `mvn pmd:pmd` after the tests, and the code-quality report on the
+              pull request counts target/pmd.xml against main: dead code,
+              mutable static state, complexity. The rules and why each is there
+              are in pmd-ruleset.xml.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-pmd-plugin</artifactId>
+                <version>3.28.0</version>
+                <configuration>
+                    <rulesets>
+                        <ruleset>${project.basedir}/pmd-ruleset.xml</ruleset>
+                    </rulesets>
+                    <includeTests>false</includeTests>
+                    <linkXRef>false</linkXRef>
+                    <format>xml</format>
+                </configuration>
+            </plugin>
+
             <!-- Checkstyle -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

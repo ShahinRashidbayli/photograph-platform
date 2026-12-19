@@ -6,8 +6,11 @@ import com.photographplatform.api.pricing.domain.Package;
 import com.photographplatform.api.pricing.dto.PackageRequest;
 import com.photographplatform.api.pricing.dto.PackageResponse;
 import com.photographplatform.api.pricing.repository.PackageRepository;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import com.photographplatform.api.common.security.SecurityUtils;
 import com.photographplatform.api.common.util.Normalize;
 import org.springframework.stereotype.Service;
@@ -35,6 +38,22 @@ public class PackageService {
     @Transactional(readOnly = true)
     public PackageResponse get(UUID id) {
         return toResponse(loadOrThrow(id));
+    }
+
+    /**
+     * The names of these packages of the tenant, by id, for a screen that
+     * counts bookings per package. A package deleted since, or another
+     * studio's, is absent: the caller treats its bookings as having none.
+     * The tenant is checked as well as RLS, as the report's other reads are.
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, String> namesOf(UUID tenantId, Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return packageRepository.findAllById(ids).stream()
+            .filter(p -> tenantId.equals(p.getTenantId()))
+            .collect(Collectors.toMap(Package::getId, Package::getName));
     }
 
     @Transactional

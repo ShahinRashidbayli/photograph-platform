@@ -87,7 +87,7 @@ export function ClientRecords({ clientId, s }: Readonly<{ clientId: string; s: S
           key: i.id,
           href: i.bookingId ? `/bookings?id=${encodeURIComponent(i.bookingId)}` : null,
           title: i.invoiceNumber,
-          meta: `${format.eur(i.totalCents)} · ${format.monthDayYear(i.issuedAt)}`,
+          meta: `${format.eurExact(i.totalCents)} · ${format.monthDayYear(i.issuedAt)}`,
           badge: invoiceBadge(i),
         }))}
       />

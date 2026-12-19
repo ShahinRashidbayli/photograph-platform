@@ -1,7 +1,14 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { loadStripe, type Stripe } from '@stripe/stripe-js';
+// `/pure`, not the package root: importing the root injects Stripe.js as a
+// side effect, and Stripe.js sets `__stripe_mid`/`__stripe_sid` cookies. Both
+// pages that render this modal import it statically, so every portal visit
+// carried Stripe's cookies without consent (§25 TTDSG). From `/pure` the script
+// loads only when `getStripe` runs — after the client has started a payment.
+// The type import from the root is erased at compile time and loads nothing.
+import { loadStripe } from '@stripe/stripe-js/pure';
+import type { Stripe } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { useQueryClient } from '@tanstack/react-query';
 import { useThemeStore } from '@/store/themeStore';

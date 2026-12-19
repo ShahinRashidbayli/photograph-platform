@@ -5,7 +5,11 @@ import com.photographplatform.api.invoice.domain.InvoiceSettlement;
 import com.photographplatform.api.invoice.domain.YearSettlement;
 import com.photographplatform.api.invoice.repository.InvoiceRepository;
 import com.photographplatform.api.payment.service.SucceededPayments;
+import java.time.LocalDate;
+import java.time.Month;
+import java.time.Year;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -67,12 +71,29 @@ public class SettlementPeriods {
 
     @Transactional(readOnly = true)
     public YearSettlement ofYear(UUID tenantId, int year) {
-        List<Invoice> invoices = invoiceRepository.findByTenantIdAndIssueYear(tenantId, year);
+        return ofYearThrough(tenantId, Year.of(year).atMonth(Month.DECEMBER).atEndOfMonth());
+    }
+
+    /**
+     * {@link #ofYear} cut off after {@code lastDay}: only what was issued or
+     * arrived on or before that Europe/Berlin date counts. A report compares
+     * this year so far with last year up to the same day; last year's whole
+     * December would not be a fair match for six days of this one.
+     *
+     * <p>Outstanding and Overdue are still today's, for the invoices issued by
+     * {@code lastDay}: what is owed now does not depend on the cut-off.
+     */
+    @Transactional(readOnly = true)
+    public YearSettlement ofYearThrough(UUID tenantId, LocalDate lastDay) {
+        int year = lastDay.getYear();
+        List<Invoice> invoices = invoiceRepository.findByTenantIdAndIssueYear(tenantId, year).stream()
+            .filter(invoice -> !InvoiceDate.of(invoice.getIssuedAt()).isAfter(lastDay))
+            .toList();
         long[] invoicedByMonth = new long[12];
         for (Invoice invoice : invoices) {
             invoicedByMonth[InvoiceDate.of(invoice.getIssuedAt()).getMonthValue() - 1] += invoice.getTotalCents();
         }
-        Map<Integer, Long> collectedByMonth = succeededPayments.totalCentsByMonth(tenantId, year);
+        Map<Integer, Long> collectedByMonth = succeededPayments.totalCentsByMonth(tenantId, year, lastDay);
 
         List<YearSettlement.Month> months = new ArrayList<>(12);
         for (int m = 1; m <= 12; m++) {
@@ -81,10 +102,11 @@ public class SettlementPeriods {
 
         List<Invoice> live = invoices.stream().filter(Invoice::isLive).toList();
         long liveTotal = live.stream().mapToLong(Invoice::getTotalCents).sum();
-        long outstanding = settlement.ofInvoices(live).values().stream()
-            .mapToLong(InvoiceSettlement::outstandingCents)
-            .sum();
+        Collection<InvoiceSettlement> settled = settlement.ofInvoices(live).values();
+        long outstanding = settled.stream().mapToLong(InvoiceSettlement::outstandingCents).sum();
+        List<InvoiceSettlement> overdue = settled.stream().filter(InvoiceSettlement::overdue).toList();
+        long overdueCents = overdue.stream().mapToLong(InvoiceSettlement::outstandingCents).sum();
 
-        return new YearSettlement(months, live.size(), liveTotal, outstanding);
+        return new YearSettlement(months, live.size(), liveTotal, outstanding, overdue.size(), overdueCents);
     }
 }

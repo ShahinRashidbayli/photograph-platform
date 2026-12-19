@@ -1,0 +1,392 @@
+name: Agent — Rework A Pull Request
+
+# The third workflow in the software factory. It fixes what the review left.
+#
+# WHAT TRIGGERS IT
+#   The `agent:fix-review-findings` label on a pull request. The review puts
+#   it on by itself when its verdict requests changes and nothing it left
+#   needs a human, at most two rounds in a row (agent-review.yml, "THEN THE
+#   HAND-OFF"). Otherwise the review stops at `needs-a-human`: answer its
+#   questions in a comment, then put this label on yourself.
+#
+# WHAT IT READS
+#   The review already fixes whatever it can, so what reaches this run is
+#   the rest, plus your answers. Three sources, fetched here:
+#
+#     1. the latest verdict   — the comment marked `<!-- factory:verdict -->`
+#     2. the findings it left — the inline comments of that review
+#     3. the answers          — comments after the verdict, only from people
+#                               with write access, without a factory marker
+#
+#   The third filter is the one agent-implement.yml uses. The repository is
+#   public, so a stranger's comment is never an instruction. The factory
+#   posts with FACTORY_PAT, as you, so its own status lines carry a hidden
+#   `<!-- factory:status -->` and are dropped. Its "Rework stopped" questions
+#   are kept: the next run needs to know what you were answering.
+#
+# HOW IT ENDS
+#   - Everything fixed: the commits are pushed, and `agent:review` goes on,
+#     so the review reads the PR again, cold.
+#   - Something needs a decision: the agent never assumes. It fixes the rest,
+#     its commits are pushed, its questions are posted, and `needs-a-human`
+#     goes on. Answer, then label `agent:fix-review-findings` again.
+#   - The push is rejected (the branch moved) or the run fails: the same as
+#     the review. Never a force push; the fixes go to a new branch and draft
+#     PR, and the PR gets `agent:blocked`.
+#   A run that says "fixed" but made no commits stops at `needs-a-human`: a
+#   fresh review would only say the same again.
+#
+# WHAT IT NEEDS
+#   The secrets agent-review.yml needs, for the same reasons:
+#   CLAUDE_CODE_OAUTH_TOKEN, FACTORY_PAT (the agent's step does not get it),
+#   and the optional BRAINTRUST_API_KEY for tracing.
+#
+# A CAUTION THAT COMES WITH IT
+#   `pull_request`, not `pull_request_target`: a fork PR gets no secrets and
+#   fails at its first `gh` call, as in agent-review.yml.
+
+on:
+  pull_request:
+    types: [labeled]
+
+# A ceiling on the GITHUB_TOKEN, which only checks the code out. Everything
+# that reads the PR or writes to it goes through FACTORY_PAT.
+permissions:
+  contents: read # the checkout
+
+# One rework per PR, never cancelled: a cancelled run would lose its commits.
+# Only the trigger label joins the group; every other label gets a throwaway
+# group of its own.
+concurrency:
+  group: ${{ github.event.label.name == 'agent:fix-review-findings' && format('agent-rework-{0}', github.event.pull_request.number) || format('ignore-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+jobs:
+  rework:
+    if: github.event.label.name == 'agent:fix-review-findings'
+    runs-on: ubuntu-latest
+    # The agent runs `mvn verify` with its Testcontainers suites, as the
+    # review does.
+    timeout-minutes: 45
+
+    env:
+      GH_REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      BRANCH: ${{ github.event.pull_request.head.ref }}
+      # Where the fixes go if the push to BRANCH is rejected. New every run.
+      FALLBACK_BRANCH: ${{ github.event.pull_request.head.ref }}-${{ github.run_id }}
+      BASE_REF: ${{ github.event.pull_request.base.ref }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+    steps:
+      - name: Transition labels
+        # The trigger comes off, so putting it back on is how you retry.
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: |
+          # A fresh clone of this repository does not have these labels yet.
+          gh label create "agent:in-progress" --color FBCA04 \
+            --description "An agent is working on this right now" || true
+          gh label create "agent:blocked" --color B60205 \
+            --description "An agent run failed here. Its comment says how to retry" || true
+          gh label create "needs-a-human" --color D93F0B \
+            --description "The factory stopped here" || true
+          gh pr edit "$PR_NUMBER" --remove-label "agent:fix-review-findings" || true
+          gh pr edit "$PR_NUMBER" --remove-label "needs-a-human" || true
+          gh pr edit "$PR_NUMBER" --remove-label "agent:blocked" || true
+          gh pr edit "$PR_NUMBER" --add-label "agent:in-progress"
+
+      - name: Checkout the pull request
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Collect the verdict, the findings and the answers
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: |
+          set -euo pipefail
+          gh pr view "$PR_NUMBER" --json body,comments > /tmp/pr.json
+
+          # Every source below takes only what people with write access
+          # wrote. Anyone can type a factory marker into a public PR, and a
+          # forged verdict or findings review would write the agent's input.
+
+          # 1. The latest verdict. Everything after it is an answer to it.
+          jq '[.comments[] | select((.authorAssociation | IN("OWNER", "MEMBER", "COLLABORATOR"))
+              and (.body | contains("<!-- factory:verdict -->")))] | last' \
+            /tmp/pr.json > /tmp/verdict.json
+          if [ "$(jq -r 'type' /tmp/verdict.json)" != "object" ]; then
+            echo "::error::This PR has no review verdict to rework. Label it agent:review first."
+            exit 1
+          fi
+          since="$(jq -r '.createdAt' /tmp/verdict.json)"
+
+          # 2. The findings it left: the inline comments of the review that
+          #    review.ts posts right after its verdict, marked
+          #    `<!-- factory:findings -->`.
+          gh api --paginate "repos/$GH_REPO/pulls/$PR_NUMBER/reviews" | jq -s 'add' > /tmp/reviews.json
+          gh api --paginate "repos/$GH_REPO/pulls/$PR_NUMBER/comments" | jq -s 'add' > /tmp/line-comments.json
+          review_id="$(jq --arg since "$since" '[.[] | select(.submitted_at >= $since
+              and (.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))
+              and (.body | contains("<!-- factory:findings -->")))] | first | .id // 0' \
+            /tmp/reviews.json)"
+
+          # 3. The answers: comments after the verdict, on the PR, on a line
+          #    or in a review, from people with write access, minus the
+          #    factory's status lines and its own inline review.
+          {
+            echo "# 1. The review's verdict"
+            echo ""
+            jq -r '.body' /tmp/verdict.json
+            echo ""
+            echo "# 2. The findings it left, on their lines"
+            jq -r --argjson rid "$review_id" '
+              [.[] | select(.pull_request_review_id == $rid)]
+              | if length == 0 then "\nNone."
+                else (.[] | "\n## " + .path + ":" + ((.line // .original_line) | tostring) + "\n\n" + .body)
+                end' /tmp/line-comments.json
+            echo ""
+            echo "# 3. Comments since the verdict, from people with write access"
+            jq -n -r --arg since "$since" --argjson rid "$review_id" \
+              --slurpfile pr /tmp/pr.json \
+              --slurpfile lines /tmp/line-comments.json \
+              --slurpfile reviews /tmp/reviews.json '
+              [ ($pr[0].comments[]
+                  | {at: .createdAt, who: .author.login, assoc: .authorAssociation, body, where: ""}),
+                ($lines[0][] | select(.pull_request_review_id != $rid)
+                  | {at: .created_at, who: .user.login, assoc: .author_association, body,
+                     where: (" on " + .path + ":" + ((.line // .original_line) | tostring))}),
+                ($reviews[0][] | select(.id != $rid and .submitted_at != null)
+                  | {at: .submitted_at, who: .user.login, assoc: .author_association,
+                     body: (.body // ""), where: " in a review"}) ]
+              | map(select(.at > $since
+                  and (.assoc | IN("OWNER", "MEMBER", "COLLABORATOR"))
+                  and (.body | length > 0)
+                  and (.body | contains("<!-- factory:status -->") | not)
+                  and (.body | contains("<!-- factory:verdict -->") | not)))
+              | sort_by(.at)
+              | if length == 0 then "\nNone."
+                else (.[] | "\n## " + .who + " (" + .at + ")" + .where + "\n\n" + .body)
+                end'
+          } > /tmp/rework-input.md
+          cat /tmp/rework-input.md
+
+          # The ticket, found the way agent-review.yml finds it.
+          issue=$(jq -r '.body' /tmp/pr.json | grep -oiE '(closes|fixes|resolves) #[0-9]+' \
+            | head -n1 | grep -oE '[0-9]+' || true)
+          if [ -n "$issue" ]; then
+            gh issue view "$issue" --json number,title,body \
+              --jq '"# Ticket #" + (.number|tostring) + ": " + .title + "\n\n" + .body' \
+              > /tmp/rework-spec.md
+          else
+            echo "No spec available: this PR does not say which ticket it closes." \
+              > /tmp/rework-spec.md
+          fi
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          java-version-file: .java-version
+          distribution: temurin
+          cache: maven
+          cache-dependency-path: apps/api/pom.xml
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Start the infrastructure and migrate
+        run: ./.sandcastle/stack-up.sh
+
+      - name: Open the branch
+        run: |
+          set -euo pipefail
+          git config user.name "agent-factory[bot]"
+          git config user.email "agent-factory[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          # `npm ci` ran husky, which points git at .husky/_. If it did not,
+          # the agent's commits would skip the hook without anyone noticing.
+          if [ "$(git config core.hooksPath)" != ".husky/_" ]; then
+            echo "::error::The pre-commit hook is not installed (core.hooksPath is '$(git config core.hooksPath)')."
+            exit 1
+          fi
+
+      - name: Rework the pull request
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          OUTPUT_DIR: ${{ runner.temp }}
+          # Tracing, as in agent-review.yml: see the comments there.
+          CLAUDE_CODE_ENABLE_TELEMETRY: ${{ secrets.BRAINTRUST_API_KEY != '' && '1' || '' }}
+          CLAUDE_CODE_ENHANCED_TELEMETRY_BETA: "1"
+          OTEL_TRACES_EXPORTER: otlp
+          OTEL_METRICS_EXPORTER: none
+          OTEL_LOGS_EXPORTER: none
+          OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ vars.BRAINTRUST_API_URL || 'https://api-eu.braintrust.dev' }}/otel
+          OTEL_EXPORTER_OTLP_HEADERS: Authorization=Bearer ${{ secrets.BRAINTRUST_API_KEY }},x-bt-parent=project_name:Fotolio
+          OTEL_RESOURCE_ATTRIBUTES: github.pr=${{ github.event.pull_request.number }},github.run_id=${{ github.run_id }}
+          OTEL_LOG_USER_PROMPTS: "1"
+          OTEL_LOG_ASSISTANT_RESPONSES: "1"
+          OTEL_LOG_TOOL_DETAILS: "1"
+        run: npx tsx .sandcastle/agent-workflows/rework/rework.ts
+
+      - name: Push the rework's fixes
+        id: push
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: |
+          set -euo pipefail
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::warning::The rework left uncommitted changes. Only its commits are pushed."
+            git status --short
+          fi
+          if [ "$(git rev-parse HEAD)" = "$HEAD_SHA" ]; then
+            echo "The rework made no commits. Nothing to push."
+            echo "committed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "committed=true" >> "$GITHUB_OUTPUT"
+          git log --oneline "$HEAD_SHA..HEAD"
+          # The token exists for these commands. Hooks are off, so nothing
+          # the PR or the agent wrote runs while it does.
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          push_to() {
+            git -c core.hooksPath=/dev/null \
+              -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+              push "https://github.com/${GH_REPO}.git" "HEAD:refs/heads/$1"
+          }
+          # Not a force push: if someone pushed to the branch during the run,
+          # this is rejected.
+          if push_to "$BRANCH"; then
+            exit 0
+          fi
+          echo "::warning::The push to $BRANCH was rejected. Pushing the fixes to $FALLBACK_BRANCH instead."
+          push_to "$FALLBACK_BRANCH"
+          echo "fallback=true" >> "$GITHUB_OUTPUT"
+
+      - name: Open a pull request for the rejected push
+        id: fallback
+        if: steps.push.outputs.fallback == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: |
+          set -euo pipefail
+          {
+            echo "The \`agent:fix-review-findings\` run on #${PR_NUMBER} committed fixes on top of \`${BRANCH}\`,"
+            echo "but \`${BRANCH}\` moved during the run and the push was rejected. These are those fixes,"
+            echo "so they are not lost. Keep this PR or #${PR_NUMBER}, and close the other."
+            echo ""
+            echo "Built unattended by [this run](${RUN_URL})."
+          } > /tmp/rework-fallback.md
+          url="$(gh pr create \
+            --draft \
+            --base "$BASE_REF" \
+            --head "$FALLBACK_BRANCH" \
+            --title "$(gh pr view "$PR_NUMBER" --json title --jq .title) (rework run ${{ github.run_id }})" \
+            --body-file /tmp/rework-fallback.md)"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Post the outcome on the pull request
+        # Always: a failed run says so here, with how to retry.
+        id: outcome
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          JOB_STATUS: ${{ job.status }}
+          COMMITTED: ${{ steps.push.outputs.committed }}
+          FALLBACK: ${{ steps.push.outputs.fallback }}
+          FALLBACK_URL: ${{ steps.fallback.outputs.url }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/rework-outcome.json"
+          footer="Reworked by the rework workflow — [logs](${RUN_URL})."
+          if [ "$FALLBACK" = "true" ]; then
+            {
+              echo "The push of this rework's fixes to \`$BRANCH\` was **rejected**: the branch moved during this run. Nothing was force-pushed."
+              echo "The fixes are on \`$FALLBACK_BRANCH\`${FALLBACK_URL:+, opened as ${FALLBACK_URL}}. Labelled \`agent:blocked\`: keep one of the two PRs."
+              echo ""
+              echo "$footer <!-- factory:status -->"
+            } > /tmp/rework-comment.md
+          elif [ "$JOB_STATUS" != "success" ] || [ ! -s "$out" ]; then
+            echo "The rework run **failed**. $footer Re-add \`agent:fix-review-findings\` to retry. <!-- factory:status -->" \
+              > /tmp/rework-comment.md
+          else
+            outcome="$(jq -r '.outcome' "$out")"
+            no_commits=""
+            if [ "$outcome" = "fixed" ] && [ "$COMMITTED" != "true" ]; then
+              outcome="needs-a-human"
+              no_commits="true"
+            fi
+            {
+              if [ "$outcome" = "fixed" ]; then
+                echo "## Rework done"
+              else
+                echo "## Rework stopped: questions for a human"
+              fi
+              echo ""
+              jq -r '.summary' "$out"
+              echo ""
+              if [ "$outcome" = "fixed" ]; then
+                echo "Handed back to the review."
+              else
+                if [ -n "$no_commits" ]; then
+                  echo "The run reported everything fixed but made no commits, so a fresh review would only say the same again."
+                fi
+                jq -r '.questions[] | "- " + .' "$out"
+                echo ""
+                echo "Answer in a comment, then label \`agent:fix-review-findings\`."
+              fi
+              echo ""
+              echo "---"
+              echo ""
+              # The questions are not a status line: the next rework run
+              # reads them with your answers. Their own marker ends the
+              # review's streak of automatic rounds, as a stopped verdict
+              # does. "Done" is a status line.
+              if [ "$outcome" = "fixed" ]; then
+                echo "$footer <!-- factory:status -->"
+              else
+                echo "$footer <!-- factory:rework-stopped -->"
+              fi
+            } > /tmp/rework-comment.md
+            if [ "$outcome" = "fixed" ]; then
+              echo "label=agent:review" >> "$GITHUB_OUTPUT"
+            else
+              echo "label=needs-a-human" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+          gh pr comment "$PR_NUMBER" --body-file /tmp/rework-comment.md
+
+      - name: Mark blocked on failure or a rejected push
+        if: failure() || steps.push.outputs.fallback == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: gh pr edit "$PR_NUMBER" --add-label "agent:blocked" || true
+
+      - name: Always remove in-progress
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: gh pr edit "$PR_NUMBER" --remove-label "agent:in-progress" || true
+
+      - name: Hand off
+        # Last, after in-progress is off: `agent:review` starts the review at
+        # once, and it puts its own in-progress on, which the step above must
+        # not take off again.
+        if: success() && steps.outcome.outputs.label != ''
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          LABEL: ${{ steps.outcome.outputs.label }}
+        run: gh pr edit "$PR_NUMBER" --add-label "$LABEL"

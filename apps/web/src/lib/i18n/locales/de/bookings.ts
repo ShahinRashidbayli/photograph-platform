@@ -13,7 +13,7 @@ export const bookings: Record<keyof EnBookings, string> = {
   'bookingStatus.POSTPONED': 'Verschoben',
   'bookingStatus.COMPLETED': 'Abgeschlossen',
   'bookingStatus.DECLINED': 'Abgelehnt',
-  'bookingStatus.CANCELLED': 'Storniert',
+  'bookingStatus.CANCELLED': 'Abgesagt',
   'bookingStatus.UNKNOWN': 'Unbekannt',
 
   'bookingStatusCustomer.ENQUIRY': 'Angefragt',
@@ -21,13 +21,13 @@ export const bookings: Record<keyof EnBookings, string> = {
   'bookingStatusCustomer.POSTPONED': 'Verschoben',
   'bookingStatusCustomer.COMPLETED': 'Fotos geliefert',
   'bookingStatusCustomer.DECLINED': 'Abgelehnt',
-  'bookingStatusCustomer.CANCELLED': 'Storniert',
+  'bookingStatusCustomer.CANCELLED': 'Abgesagt',
   'statusAction.ENQUIRY': 'Anfrage wieder öffnen',
   'statusAction.CONFIRMED': 'Buchung bestätigen',
   'statusAction.POSTPONED': 'Als verschoben markieren',
   'statusAction.COMPLETED': 'Als abgeschlossen markieren',
   'statusAction.DECLINED': 'Anfrage ablehnen',
-  'statusAction.CANCELLED': 'Buchung stornieren',
+  'statusAction.CANCELLED': 'Buchung absagen',
 
   'paymentState.NOT_INVOICED': 'Nicht in Rechnung gestellt',
   'paymentState.OPEN': 'Zahlung ausstehend',
@@ -151,6 +151,7 @@ export const bookings: Record<keyof EnBookings, string> = {
   'bookings.progress.paidInFull': 'Vollständig bezahlt',
   'bookings.progress.depositPaid': 'Anzahlung bezahlt',
   'bookings.progress.deposit': 'Anzahlung',
+  'bookings.progress.partOfDeposit': '{paid} von {deposit} bezahlt',
   'bookings.progress.notInvoiced': 'nicht berechnet',
   'bookings.progress.shoot': 'Shooting',
   'bookings.progress.gallery': 'Galerie',
@@ -185,11 +186,11 @@ export const bookings: Record<keyof EnBookings, string> = {
   'bookings.notes.saved': 'Gespeichert',
   'bookings.notes.error': 'Die Notiz konnte nicht gespeichert werden.',
 
-  'bookings.cancel.title': 'Diese Buchung stornieren?',
+  'bookings.cancel.title': 'Diese Buchung absagen?',
   'bookings.cancel.message':
-    'Damit wird die Buchung von {name} storniert. Das kann nicht rückgängig gemacht werden.',
+    'Damit wird die Buchung von {name} abgesagt. Das kann nicht rückgängig gemacht werden.',
   'bookings.cancel.messageFallback': 'Das kann nicht rückgängig gemacht werden.',
-  'bookings.cancel.confirm': 'Buchung stornieren',
+  'bookings.cancel.confirm': 'Buchung absagen',
   'bookings.cancel.keep': 'Buchung behalten',
 
   'bookings.decline.title': 'Diese Anfrage ablehnen?',
@@ -274,6 +275,7 @@ export const bookings: Record<keyof EnBookings, string> = {
   // ── Bookings calendar ─────────────────────────────────────────────────────
   'calendar.aria': 'Buchungskalender',
   'calendar.today': 'Heute',
+  'calendar.year': 'Jahr',
   'calendar.month': 'Monat',
   'calendar.week': 'Woche',
   'calendar.day': 'Tag',

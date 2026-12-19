@@ -17,7 +17,7 @@ working under `apps/api` / `apps/web`).
 | `packages/shared` | Small shared TS package (`@photograph-platform/shared`) |
 | `infra/docker-compose.yml` | Postgres (:5433, db `centralidp`), Redis, MinIO, Mailpit |
 | `scripts/` | `seed-demo.sql`, `e2e-stack.sh`, `audit-gate.sh` |
-| `.github/workflows/ci.yml` | What must pass: format, lint, typecheck, i18n, `mvn verify`, jest, audit, dependency review (PRs), build |
+| `.github/workflows/ci.yml` | What must pass: format, lint, typecheck, i18n, `mvn verify`, jest, audit, dependency review (PRs), build. Also posts a report-only code-quality comment on PRs (`tools/quality/`) |
 
 Backend module ↔ frontend surface (same name on both sides):
 `auth tenant booking client lead inquiry gallery portfolio invoice payment billing
@@ -89,4 +89,24 @@ Reference implementations to copy:
 
 - Code, comments, commits: English. UI: German + English.
 - Comments explain *why* (constraints, past bugs), not what. Match the existing density.
-- Branch off `main` (`feat/…`, `fix/…`); never commit to `main` directly.
+- Branches: work lands on the current release branch, `release/X.Y.Z`, which is the
+  default branch. Branch off it (`feat/…`, `fix/…`) and open the PR against it. `main` is
+  production: only `release/*` and `hotfix/X.Y.Z` PRs merge into it, and each merge runs
+  `release.yml` (tag, next release branch). Rulesets guard both, with no bypass.
+
+## Security findings (public repo)
+
+Issues, PRs, review comments, commits, `docs/BUGS.md`, CI logs and artifacts are all
+public. Where a security finding may be written depends on where the flaw lives:
+
+- **Already merged**, on `main` or the release branch (an open CodeQL alert, a flaw you
+  notice while working): it goes into a draft repository security advisory, or to the
+  maintainer. In public it is a count at most, and its fix PR is described as plain
+  hardening.
+- **Introduced by the change you are making** (not merged yet): fix it in that change;
+  a comment may name it in general terms.
+- **Dependency advisories** (GHSA/CVE ids): already public, name them.
+- **A leaked secret**: the maintainer rotates it, never you. In public say only that one
+  exists, never its value or where it is.
+
+Gate policy and the code-quality report: `docs/adr/007-code-quality-gates-and-review.md`.

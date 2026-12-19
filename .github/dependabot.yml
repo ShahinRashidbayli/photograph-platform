@@ -66,6 +66,21 @@ updates:
           - "react-dom"
           - "@types/react*"
 
+  # ── The code-quality report's tools ───────────────────────────────────────
+  # tools/quality keeps a lockfile of its own, outside the workspaces, so the
+  # entry above never reads it. The tools run in CI next to the checkout, and
+  # the dependency scan judges their advisories like everything else.
+  - package-ecosystem: npm
+    directory: /tools/quality
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    labels: [dependencies, ci]
+    groups:
+      quality-tools:
+        patterns: ["*"]
+
   # ── The workflows themselves ──────────────────────────────────────────────
   # Actions are code that runs with repository credentials. A pinned action
   # going unmaintained is a supply-chain problem, not a housekeeping one.

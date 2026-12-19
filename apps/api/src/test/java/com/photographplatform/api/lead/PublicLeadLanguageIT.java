@@ -9,7 +9,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
@@ -76,7 +76,7 @@ class PublicLeadLanguageIT extends IntegrationTestBase {
     void aLanguageOtherThanGermanOrEnglishIsRefusedAndStoresNothing() {
         ResponseEntity<Map<String, Object>> resp = submitLead("fr");
 
-        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         assertThat(resp.getBody()).containsEntry("code", "VALIDATION_FAILED");
         assertThat(String.valueOf(resp.getBody().get("error"))).startsWith("language:");
         assertThat(countAcrossTenants("SELECT count(*) FROM leads")).isZero();

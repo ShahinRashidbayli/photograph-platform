@@ -1,6 +1,5 @@
 package com.photographplatform.api.common.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.photographplatform.api.common.exception.ErrorCode;
 import com.photographplatform.api.common.exception.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,6 +14,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * What the security filter chain answers when it refuses a request.

@@ -16,13 +16,16 @@ public final class SecurityUtils {
     @NonNull
     public static UUID requireCurrentUserId() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        // Read once: Spring Security 7 marks getPrincipal() @Nullable, so a
+        // second call is not known to return what the null check saw.
+        Object principal = auth == null ? null : auth.getPrincipal();
 
-        if (auth == null || auth.getPrincipal() == null) {
+        if (principal == null) {
             throw new UnauthorizedException("Authentication required");
         }
 
         try {
-            return UUID.fromString(auth.getPrincipal().toString());
+            return UUID.fromString(principal.toString());
         } catch (IllegalArgumentException ex) {
             throw new UnauthorizedException("Authentication required");
         }

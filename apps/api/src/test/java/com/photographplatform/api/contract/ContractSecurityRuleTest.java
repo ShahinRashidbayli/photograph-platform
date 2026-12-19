@@ -23,6 +23,7 @@ import com.photographplatform.api.common.security.RestAuthEntryPoints;
 import com.photographplatform.api.common.security.TenantContextFilter;
 import com.photographplatform.api.common.security.TokenRevocationCheck;
 import com.photographplatform.api.contract.controller.ContractController;
+import com.photographplatform.api.contract.controller.CustomerContractController;
 import com.photographplatform.api.contract.dto.ContractResponse;
 import com.photographplatform.api.contract.service.ContractService;
 import com.photographplatform.api.entitlement.service.EntitlementService;
@@ -32,7 +33,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -45,7 +46,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * <p>The negative direction (a CUSTOMER is refused) is covered for every route
  * by {@code EndpointRoleMatrixIT}.
  */
-@WebMvcTest(ContractController.class)
+@WebMvcTest({ContractController.class, CustomerContractController.class})
 @Import({
     SecurityConfig.class, RestAuthEntryPoints.class, ClockConfig.class,
     JwtAuthFilter.class, TenantContextFilter.class, JwtService.class
@@ -138,10 +139,28 @@ class ContractSecurityRuleTest {
                     .header("Authorization", bearer("PHOTOGRAPHER"))
                     .contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"" + "x".repeat(1001) + "\"}")
                     .with(xsrf()))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent());
         }
         verify(contractService, never()).send(any(), any(), any());
         verify(contractService, never()).resend(any(), any(), any());
+    }
+
+    /**
+     * Leaving agreement out is a 422 naming the field, from bean validation —
+     * not a 400 for an unreadable body. Jackson 3 refuses an absent primitive
+     * on its own; application.yml switches that off
+     * ({@code spring.jackson.deserialization.fail-on-null-for-primitives}).
+     */
+    @Test
+    void aSignatureWithoutAgreementFailsValidationOnThatField() throws Exception {
+        mvc.perform(post("/api/customer/contracts/" + UUID.randomUUID() + "/sign")
+                .header("Authorization", bearer("CUSTOMER"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"typedName\":\"Emma Clarke\"}")
+                .with(xsrf()))
+            .andExpect(status().isUnprocessableContent())
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+            .andExpect(jsonPath("$.details.field").value("agreed"));
+        verify(contractService, never()).sign(any(), any(), any(), any());
     }
 
     @Test

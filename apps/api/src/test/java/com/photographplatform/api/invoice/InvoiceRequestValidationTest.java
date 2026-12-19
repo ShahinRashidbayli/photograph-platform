@@ -17,7 +17,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -101,7 +101,7 @@ class InvoiceRequestValidationTest {
     @Test
     void quantityWithAThirdDecimalIsRejected() throws Exception {
         issueWithQuantity("1.005")
-            .andExpect(status().isUnprocessableEntity())
+            .andExpect(status().isUnprocessableContent())
             .andExpect(jsonPath("$.details.field").value("lineItems[0].quantity"));
         verify(invoiceService, never()).issueForBooking(any(), any(), any());
     }
@@ -109,7 +109,7 @@ class InvoiceRequestValidationTest {
     @Test
     void quantityTooLargeForTheColumnIsRejected() throws Exception {
         issueWithQuantity("123456789")
-            .andExpect(status().isUnprocessableEntity());
+            .andExpect(status().isUnprocessableContent());
     }
 
     @Test

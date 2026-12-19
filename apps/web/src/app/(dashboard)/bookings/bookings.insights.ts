@@ -108,6 +108,14 @@ export type ProgressStep =
       phase: 'paid' | 'deposit' | 'open' | 'notInvoiced';
       amountCents: number;
     }
+  | {
+      key: 'payment';
+      state: StepState;
+      phase: 'partial';
+      /** What has arrived so far, below the deposit. */
+      amountCents: number;
+      depositCents: number;
+    }
   | { key: 'shoot'; state: StepState; date: string; days: number }
   | { key: 'gallery'; state: StepState; photoCount: number | null };
 
@@ -137,10 +145,21 @@ export function progressSteps(booking: Booking, ctx: BookingContext): ProgressSt
   }
 
   const paid = booking.amountPaidCents ?? 0;
+  const deposit = booking.depositAmountCents ?? 0;
   if (booking.paymentState === 'PAID') {
     steps.push({ key: 'payment', state: 'done', phase: 'paid', amountCents: paid });
-  } else if (paid > 0) {
+  } else if (paid > 0 && paid >= deposit) {
     steps.push({ key: 'payment', state: 'done', phase: 'deposit', amountCents: paid });
+  } else if (paid > 0) {
+    // 50 € in on a 500 € deposit is not "Deposit paid": the step stays the
+    // one waiting, with how far it has got.
+    steps.push({
+      key: 'payment',
+      state: 'current',
+      phase: 'partial',
+      amountCents: paid,
+      depositCents: deposit,
+    });
   } else if (booking.paymentState === 'OPEN' || booking.paymentState === 'OVERDUE') {
     steps.push({
       key: 'payment',

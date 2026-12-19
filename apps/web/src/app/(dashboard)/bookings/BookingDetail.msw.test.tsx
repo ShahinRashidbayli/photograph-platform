@@ -155,12 +155,63 @@ describe('BookingDetail', () => {
     expect(screen.getByRole('menuitem', { name: 'Mark completed' })).toBeInTheDocument();
   });
 
+  /** 50 € in on a 450 € deposit: the deposit step says how far it got, not "Deposit paid". */
+  it('shows a part of the deposit as a part, not as the deposit paid', async () => {
+    fakeInvoices([openInvoice]);
+    renderDetail(booking({ amountPaidCents: 5_000 }));
+
+    expect(await screen.findByText('€50.00 of €450.00 paid')).toBeInTheDocument();
+    expect(screen.queryByText('Deposit paid')).toBeNull();
+  });
+
   it('shows the agreed deposit and the rooms and equipment booked', async () => {
     fakeInvoices([]);
     renderDetail(booking({ resourceIds: ['r-studio', 'r-retired'] }));
 
     expect(await screen.findByText('Studio A, Old softbox')).toBeInTheDocument();
-    expect(screen.getByText('Deposit').nextSibling).toHaveTextContent('€450');
+    expect(screen.getByText('Deposit').nextSibling).toHaveTextContent('€450.00');
+  });
+
+  /**
+   * The total, paid and open figures are what an invoice is written for and a
+   * payment is matched against — rounded to whole euros they showed €1,235
+   * for a booking of €1,234.56.
+   */
+  it('shows the payment figures to the cent', async () => {
+    fakeInvoices([]);
+    renderDetail(
+      booking({
+        totalAmountCents: 123_456,
+        depositAmountCents: 45_050,
+        amountPaidCents: 45_050,
+        uncollectedCents: 78_406,
+      })
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText('Total', { exact: true }).nextSibling).toHaveTextContent('€1,234.56')
+    );
+    expect(screen.getByText('Deposit').nextSibling).toHaveTextContent('€450.50');
+    expect(screen.getByText('Paid', { exact: true }).nextSibling).toHaveTextContent('€450.50');
+    expect(screen.getByText('Open', { exact: true }).nextSibling).toHaveTextContent('€784.06');
+  });
+
+  it('formats the payment figures in German for a German UI', async () => {
+    fakeInvoices([]);
+    // The deposit paid exactly: short of it, the progress step is also called
+    // "Anzahlung" and the label would no longer name only the figure's row.
+    renderDetail(
+      booking({ totalAmountCents: 123_456, depositAmountCents: 45_050, amountPaidCents: 45_050 }),
+      jest.fn(),
+      'de'
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText('Gesamt', { exact: true }).nextSibling).toHaveTextContent(
+        /^1\.234,56\s€$/
+      )
+    );
+    expect(screen.getByText('Anzahlung').nextSibling).toHaveTextContent(/^450,50\s€$/);
   });
 
   it('shows a dash where no rooms or deposit were agreed', async () => {

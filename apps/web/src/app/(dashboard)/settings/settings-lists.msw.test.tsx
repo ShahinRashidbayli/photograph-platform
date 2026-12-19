@@ -61,6 +61,20 @@ describe('PackagesSection', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
+  // The price auto-fills a booking's total, so it is shown to the cent and in
+  // the UI's own number format — it used to be "1.235 €" in English too.
+  it.each([
+    ['en', '€1,234.56'],
+    ['de', /^1\.234,56\s€$/],
+  ] as const)('shows the price to the cent in %s', async (lang, price) => {
+    server.use(
+      http.get('/api/packages', () => HttpResponse.json([{ ...PKG, priceCents: 123_456 }]))
+    );
+    renderWithProviders(<PackagesSection theme="light" />, { lang });
+
+    expect(await screen.findByText(price)).toBeInTheDocument();
+  });
+
   it('shows a created package once the list has been re-read', async () => {
     let packages: Package[] = [];
     server.use(

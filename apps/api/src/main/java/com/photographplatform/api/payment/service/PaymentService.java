@@ -258,19 +258,21 @@ public class PaymentService {
         settled.requireLive();
 
         long outstanding = settled.outstandingCents();
+        // A transfer is recorded against an invoice that still asks for
+        // money. One that is settled already, by its own payments or a
+        // Carried-over payment, has nothing to record against.
+        if (outstanding <= 0) {
+            throw new ConflictException("Invoice " + invoice.getInvoiceNumber() + " is already fully paid");
+        }
         int amount = req.amountCents() != null ? req.amountCents() : (int) outstanding;
         if (amount <= 0) {
             throw new ConflictException("Payment amount must be positive");
         }
-        // An explicit amount above the outstanding balance is a typo, not a
-        // gift: accepting it books money the invoice never asked for, which
-        // then has to be refunded outside the system and leaves the DATEV
-        // export claiming more revenue than was invoiced.
-        if (amount > outstanding) {
-            throw new ConflictException(
-                "Payment of " + amount + " cents exceeds the " + outstanding
-                    + " cents outstanding on invoice " + invoice.getInvoiceNumber());
-        }
+        // More than is Outstanding is booked as it arrived: the money is in
+        // the studio's account whether or not the invoice asked for it, and
+        // refusing it left the photographer no way to record it at all. What
+        // the booking's Live invoices do not need is Credit (ADR-004 §2),
+        // which Settlement derives; nothing is stored for it here.
 
         Payment payment = new Payment(tenantId, invoice.getId(), PaymentMethod.UEBERWEISUNG, amount, null);
         payment.setStatus(PaymentStatus.SUCCEEDED);

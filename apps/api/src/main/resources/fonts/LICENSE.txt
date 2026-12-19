@@ -3,7 +3,8 @@ DejaVu Sans — bundled fonts
 
 DejaVuSans.ttf and DejaVuSans-Bold.ttf are redistributed with this
 application. They are embedded into every generated invoice PDF by
-InvoicePdfRenderer.
+InvoicePdfRenderer. DejaVuSansMono.ttf (same family, same licence) is embedded
+by ContractPdfRenderer for the SHA-256 printed on a signed contract.
 
 Why they are vendored rather than taken from the host: PDF's built-in base-14
 fonts are not embedded and cannot encode umlauts, ß or €, so openhtmltopdf

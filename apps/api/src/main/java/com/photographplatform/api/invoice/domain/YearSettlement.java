@@ -13,12 +13,16 @@ import java.util.List;
  * @param liveInvoiceTotalCents the summed totals of those Live invoices
  * @param outstandingCents what is still Outstanding on those Live invoices
  *     today, in whichever year their payments arrived
+ * @param overdueInvoiceCount how many of those Live invoices are Overdue today
+ * @param overdueCents what is still Outstanding on the Overdue ones
  */
 public record YearSettlement(
     List<Month> months,
     int liveInvoiceCount,
     long liveInvoiceTotalCents,
-    long outstandingCents
+    long outstandingCents,
+    int overdueInvoiceCount,
+    long overdueCents
 ) {
 
     /**

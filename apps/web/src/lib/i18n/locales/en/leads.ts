@@ -123,6 +123,7 @@ export const leads = {
   'leads.meta.form': 'Received {when}',
   'leads.meta.client': 'Requested {when} · from their client account',
   'leads.meta.replied': 'you replied {date}',
+  'leads.instagram.open': 'Open @{handle} on Instagram',
   'leads.when.today': 'today, {time}',
   'leads.when.yesterday': 'yesterday, {time}',
   'leads.avail.free': 'You’re free',

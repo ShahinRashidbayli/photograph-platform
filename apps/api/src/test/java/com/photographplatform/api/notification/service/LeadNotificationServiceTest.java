@@ -127,4 +127,26 @@ class LeadNotificationServiceTest {
 
         assertThat(email.htmlBody()).contains("<html lang=\"de\"").contains("Neue Buchungsanfrage");
     }
+
+    @Test
+    void anEnquiryFromAnInstagramDmAlertsThePhotographer() {
+        service.onLeadCreated(LeadCreatedEvent.fromInstagramDm(new Object(), UUID.randomUUID(), UUID.randomUUID(),
+            "maria.k", "LOW", new LeadCreatedEvent.Details(null, null, "Hallo!"), CustomerLanguage.DE,
+            "anna@example.test", CustomerLanguage.DE));
+
+        ArgumentCaptor<OutgoingEmail> queued = ArgumentCaptor.forClass(OutgoingEmail.class);
+        verify(emailService).queue(queued.capture());
+        assertThat(queued.getValue().to()).isEqualTo("anna@example.test");
+    }
+
+    @Test
+    void anEnquiryWithoutAnAddressShowsNoMailtoLink() {
+        LeadNotificationService renderer = new LeadNotificationService(null);
+        ReflectionTestUtils.setField(renderer, "webBaseUrl", "https://app.fotolio.de");
+
+        RenderedEmail email = renderer.render(new LeadNotificationService.Params(UUID.randomUUID(), "LOW",
+            "maria.k", null, null, null, "Hallo!", CustomerLanguage.DE));
+
+        assertThat(email.htmlBody()).contains("maria.k").doesNotContain("mailto:").doesNotContain("null");
+    }
 }

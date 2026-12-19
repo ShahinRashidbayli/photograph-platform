@@ -13,6 +13,8 @@ import { SCORE_LABEL_KEY, SOURCE_LABEL_KEY } from './leadTypes';
 import {
   availabilityOn,
   factsOf,
+  instagramHandleOf,
+  instagramProfileHref,
   mailtoHref,
   priorityFactors,
   sourceOf,
@@ -91,6 +93,10 @@ export function InboxDetail({
       : days === 1
         ? t('leads.when.yesterday', { time: at })
         : format.dateTime(item.createdAt);
+  // A DM is answered where it was written, so its Customer is named by their
+  // handle; the source badge already says it came as a DM.
+  const igHandle = instagramHandleOf(item);
+  const igHref = igHandle ? instagramProfileHref(igHandle) : null;
   const meta = [
     t(isLead ? 'leads.meta.form' : 'leads.meta.client', { when }),
     item.group === 'waiting' && repliedAt
@@ -289,7 +295,28 @@ export function InboxDetail({
                 </span>
               )}
             </div>
-            <p style={s.meta}>{meta}</p>
+            <p style={s.meta}>
+              {igHandle && (
+                <>
+                  {igHref ? (
+                    <a
+                      href={igHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="txt-link"
+                      style={s.handle}
+                      aria-label={t('leads.instagram.open', { handle: igHandle })}
+                    >
+                      @{igHandle}
+                    </a>
+                  ) : (
+                    <span style={s.handle}>@{igHandle}</span>
+                  )}
+                  {' · '}
+                </>
+              )}
+              {meta}
+            </p>
           </div>
           {menu.length > 0 && (
             <BookingActionMenu

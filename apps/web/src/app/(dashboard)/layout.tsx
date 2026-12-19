@@ -66,14 +66,7 @@ export default function DashboardLayout({ children }: Readonly<{ children: React
     if (!user?.role) return;
 
     // Settings is shared — both roles manage their own account there.
-    const photographerOnlyPages = [
-      '/dashboard',
-      '/leads',
-      '/clients',
-      '/portfolio',
-      '/reports',
-      '/revenue',
-    ];
+    const photographerOnlyPages = ['/dashboard', '/leads', '/clients', '/portfolio', '/reports'];
 
     const isOnPhotographerPage = photographerOnlyPages.some(
       (page) => pathname === page || pathname.startsWith(page + '/')

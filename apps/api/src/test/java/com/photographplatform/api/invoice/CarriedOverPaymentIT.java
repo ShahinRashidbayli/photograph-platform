@@ -87,7 +87,7 @@ class CarriedOverPaymentIT extends IntegrationTestBase {
         assertThatThrownBy(() -> asStaff(studio, () -> paymentService.recordManualPayment(
             b.id(), new RecordManualPaymentRequest(100_000), IP)))
             .isInstanceOf(ConflictException.class)
-            .hasMessageContaining("exceeds the 0 cents outstanding");
+            .hasMessageContaining("already fully paid");
         assertThat(collectedThisMonth(studio)).isEqualTo(100_000);
     }
 
@@ -177,6 +177,58 @@ class CarriedOverPaymentIT extends IntegrationTestBase {
         assertThat(invoice(studio, newer).outstandingCents()).isEqualTo(20_000);
         assertThat(staffBooking(studio).creditCents()).isZero();
         assertThat(collectedThisMonth(studio)).isEqualTo(100_000);
+    }
+
+    /**
+     * A transfer for more than the invoice asked: the invoice is paid, and
+     * what no Live invoice needs is Credit on the booking, as it is for a
+     * Carried-over payment. Collected is the whole transfer: it is what
+     * arrived.
+     */
+    @Test
+    void aTransferAboveOutstandingIsRecordedAndTheRestIsCredit() {
+        Studio studio = studio();
+        InvoiceResponse a = issue(studio, 100_000);
+
+        asStaff(studio, () -> paymentService.recordManualPayment(
+            a.id(), new RecordManualPaymentRequest(120_000), IP));
+
+        assertThat(invoice(studio, a).outstandingCents()).isZero();
+        assertThat(invoice(studio, a).collectable()).isFalse();
+        BookingResponse staff = staffBooking(studio);
+        assertThat(staff.paymentState()).isEqualTo("PAID");
+        assertThat(staff.creditCents()).isEqualTo(20_000);
+        assertThat(collectedThisMonth(studio)).isEqualTo(120_000);
+    }
+
+    /** Exactly what was asked: paid, with nothing left over. */
+    @Test
+    void anExactPaymentLeavesNoCredit() {
+        Studio studio = studio();
+        InvoiceResponse a = issue(studio, 100_000);
+
+        asStaff(studio, () -> paymentService.recordManualPayment(
+            a.id(), new RecordManualPaymentRequest(100_000), IP));
+
+        BookingResponse staff = staffBooking(studio);
+        assertThat(staff.paymentState()).isEqualTo("PAID");
+        assertThat(staff.creditCents()).isZero();
+    }
+
+    /** A part of what was asked: the rest stays Outstanding, and nothing is Credit. */
+    @Test
+    void aPartPaymentLeavesTheRestOutstanding() {
+        Studio studio = studio();
+        InvoiceResponse a = issue(studio, 100_000);
+
+        asStaff(studio, () -> paymentService.recordManualPayment(
+            a.id(), new RecordManualPaymentRequest(5_000), IP));
+
+        assertThat(invoice(studio, a).outstandingCents()).isEqualTo(95_000);
+        BookingResponse staff = staffBooking(studio);
+        assertThat(staff.paymentState()).isEqualTo("PARTIALLY_PAID");
+        assertThat(staff.amountPaidCents()).isEqualTo(5_000);
+        assertThat(staff.creditCents()).isZero();
     }
 
     // ── fixture ──────────────────────────────────────────────────────────────

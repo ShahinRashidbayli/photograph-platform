@@ -70,7 +70,9 @@ Deployed, every line is one JSON object (Spring Boot `logstash` format, switched
   highest number first. Never edit an applied migration — add a new one.
 - **Every new table must** `GRANT … TO fotolio_app`, `ENABLE ROW LEVEL SECURITY` and
   get a tenant policy, in the same migration. Template: `V36__grant_and_secure_contracts_and_interest.sql`
-  (V34/V35 forgot this and broke at runtime, not in tests).
+  (V34/V35 forgot this and broke at runtime, not in tests). `common/security/TenantRowLevelSecurityIT`
+  now fails on any `tenant_id` table without them; a table that must be read without a tenant
+  goes in its `APP_LEVEL_ISOLATION` list with the reason.
 - Migrations run only via `make migrate`, not at app start.
 
 ## Tests (`src/test/java/.../<module>/`)

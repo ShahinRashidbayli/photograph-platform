@@ -9,7 +9,7 @@ import {
   toneToVisual,
 } from '@/lib/booking-status';
 import type { getColors } from '@/lib/design-tokens';
-import { occasionKey, type Step } from './customer.portal';
+import { moneyText, occasionKey, type Step } from './customer.portal';
 import { getPortalStyles, linkButton, pill, stepBar, stepText } from './customer.styles';
 
 type Colors = ReturnType<typeof getColors>;
@@ -63,8 +63,8 @@ export function StepBar({
         return step.state === 'done' || booking.totalAmountCents <= 0
           ? t('portal.step.payment')
           : t('portal.step.paymentProgress', {
-              paid: format.eur(booking.amountPaidCents ?? 0),
-              total: format.eur(booking.totalAmountCents),
+              paid: moneyText(booking.amountPaidCents ?? 0, format),
+              total: moneyText(booking.totalAmountCents, format),
             });
       case 'shoot':
         return t('portal.step.shoot');

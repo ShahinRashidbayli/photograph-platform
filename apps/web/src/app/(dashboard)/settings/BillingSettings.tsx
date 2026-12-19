@@ -529,7 +529,7 @@ export function DatevExportSection() {
             </Field>
           </div>
           <a
-            href={`/api/invoices/export.datev.csv?year=${year}`}
+            href={`/api/invoices/export.datev.csv?year=${encodeURIComponent(year)}`}
             download
             style={{
               display: 'inline-flex',

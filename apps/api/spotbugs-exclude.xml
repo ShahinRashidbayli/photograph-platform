@@ -45,4 +45,54 @@
         <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
     </Match>
 
+    <!--
+      Find Security Bugs, from here down.
+
+      The PDF and email templates build HTML by hand, and every interpolated
+      value goes through HtmlEscape (or is a number formatted here). Find
+      Security Bugs flags any non-constant append to a builder holding markup,
+      because it cannot see that a project's own escaper sanitises. Matched per
+      method, not per class: a new method in these templates is still checked,
+      and must earn its own line here.
+    -->
+    <Match>
+        <Bug pattern="POTENTIAL_XML_INJECTION"/>
+        <Or>
+            <And>
+                <Class name="com.photographplatform.api.contract.service.ContractPdfTemplate"/>
+                <Method name="~render|signatureBlock"/>
+            </And>
+            <And>
+                <Class name="com.photographplatform.api.invoice.service.InvoicePdfTemplate"/>
+                <Method name="render"/>
+            </And>
+            <And>
+                <Class name="com.photographplatform.api.notification.email.EmailTemplate"/>
+                <Method name="infoTable"/>
+            </And>
+        </Or>
+    </Match>
+
+    <!--
+      Spring's own CSRF filter is off on purpose and replaced by a custom
+      double-submit filter: Spring's rotated and cleared the XSRF-TOKEN cookie
+      under the dashboard's parallel requests. SecurityConfig carries the full
+      account, and CsrfTestSupport is how the ITs send the token.
+    -->
+    <Match>
+        <Bug pattern="SPRING_CSRF_PROTECTION_DISABLED"/>
+        <Class name="com.photographplatform.api.common.config.SecurityConfig"/>
+    </Match>
+
+    <!--
+      Log forging needs a CR or LF inside a logged value. The logging rules
+      (.claude/rules/api.md) allow ids only in log arguments, and deployed, each
+      line is one JSON object whose encoder escapes CR and LF, so a value cannot
+      start a line of its own. The detector cannot tell a UUID from free text
+      and flags them too.
+    -->
+    <Match>
+        <Bug pattern="CRLF_INJECTION_LOGS"/>
+    </Match>
+
 </FindBugsFilter>

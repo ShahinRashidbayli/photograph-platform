@@ -132,17 +132,7 @@ public final class EmailTemplate {
             + MUTED + ";word-break:break-word;\">" + html + "</p>";
     }
 
-    /** Bulleted list. Each item accepts inline HTML (escape dynamic parts). */
-    public static String bulletList(List<String> items) {
-        StringBuilder sb = new StringBuilder("<ul style=\"margin:0;padding-left:20px;font-family:" + FONT
-            + ";font-size:15px;line-height:1.7;color:" + BODY + ";\">");
-        for (String item : items) {
-            sb.append("<li style=\"margin:0 0 6px;\">").append(item).append("</li>");
-        }
-        return sb.append("</ul>").toString();
-    }
-
-    /** Accent-bordered highlight box (accepts inline HTML — e.g. a small heading + a {@link #bulletList}). */
+    /** Accent-bordered highlight box (accepts inline HTML, e.g. a small heading). */
     public static String callout(String html) {
         return "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\""
             + " style=\"margin:8px 0 24px;\"><tr><td style=\"background:#F8FAFC;border-left:4px solid "

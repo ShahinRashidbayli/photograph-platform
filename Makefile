@@ -43,9 +43,11 @@ migrate:
 	cd apps/api && export $$(grep -v '^#' ../../infra/.env | xargs) && \
 		/opt/homebrew/bin/mvn flyway:migrate -Dflyway.url=$${FLYWAY_URL} -Dflyway.user=$${FLYWAY_USER} -Dflyway.password=$${FLYWAY_PASSWORD:-$${DB_PASSWORD}}
 
-# Fill the local database with demo data — every booking status, lead score,
-# gallery retention state and invoice/payment shape, so the UI can be checked
-# against something other than an empty table.
+# Fill the local database with demo data — two years of bookings, leads,
+# galleries with photos, portfolio, contracts, invoices and payments, a team
+# and studio resources — so every screen can be checked against something
+# other than an empty table. Then put the photos those rows point at into
+# MinIO (scripts/seed-demo-media.sh; needs a JDK and macOS `sips`).
 #
 # Targets the `shahinrashidbayli` tenant by default:
 #     make seed
@@ -57,6 +59,7 @@ SUBDOMAIN ?= shahinrashidbayli
 seed:
 	@docker compose -f infra/docker-compose.yml exec -T -e PGPASSWORD=postgres postgres \
 		psql -U postgres -d centralidp -v subdomain=$(SUBDOMAIN) < scripts/seed-demo.sql
+	@./scripts/seed-demo-media.sh $(SUBDOMAIN)
 
 # Switch a tenant's plan locally, without Stripe.
 #

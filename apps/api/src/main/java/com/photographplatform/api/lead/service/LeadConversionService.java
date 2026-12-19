@@ -68,6 +68,12 @@ public class LeadConversionService {
             throw new ConflictException("Lead already converted: " + leadId);
         }
         previousStatus.assertCanTransitionTo(LeadStatus.BOOKED);
+        // A booking is addressed to the Customer's email. An Enquiry from an
+        // Instagram DM starts without one (V45); the studio adds it first.
+        if (lead.getEmail() == null) {
+            throw new ConflictException(
+                "Add the Customer's email address to this Enquiry before turning it into a booking.");
+        }
 
         BookingResponse booking = bookingConversionService.createFromLead(lead, overrides, ipAddress);
 

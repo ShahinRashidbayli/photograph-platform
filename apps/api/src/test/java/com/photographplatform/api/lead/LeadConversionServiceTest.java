@@ -168,6 +168,20 @@ class LeadConversionServiceTest {
         verify(leadRepository, never()).save(any());
     }
 
+    @Test
+    void anEnquiryWithoutAnAddressIsNotConverted() {
+        Lead lead = newLead(LeadStatus.NEW);
+        lead.setEmail(null);
+        when(leadRepository.findById(lead.getId())).thenReturn(Optional.of(lead));
+
+        assertThatThrownBy(() ->
+            conversionService.convertLead(lead.getId(), emptyOverrides(), IP)
+        ).isInstanceOf(ConflictException.class);
+
+        verify(bookingConversionService, never()).createFromLead(any(), any(), anyString());
+        assertThat(lead.getStatus()).isEqualTo(LeadStatus.NEW);
+    }
+
     private static Lead newLead(LeadStatus status) {
         Lead lead = new Lead("Anna Schmidt", "anna@example.de", "+491701234567",
             LocalDate.now().plusDays(90), "WEDDING", "500_1000", "Need details", "1.2.3.4");

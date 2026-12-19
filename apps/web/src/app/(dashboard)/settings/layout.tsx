@@ -100,7 +100,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
                 }}
               >
                 {t(tab.labelKey)}
-                {/* Same badge the sidebar uses for Revenue and Reports, so a
+                {/* Same badge the sidebar uses for Reports, so a
                     locked thing looks locked in both places. */}
                 {locked && (
                   <span

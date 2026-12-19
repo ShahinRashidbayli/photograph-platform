@@ -151,6 +151,14 @@ public class Tenant {
     @Column(name = "enquiry_acknowledgement_enabled", nullable = false)
     private boolean enquiryAcknowledgementEnabled = true;
 
+    /**
+     * Whether a Customer whose Instagram DM became an Enquiry gets the
+     * Automated reply in that conversation (ADR-006). On by default; a studio
+     * that answers every DM personally switches it off (V46).
+     */
+    @Column(name = "instagram_automated_reply_enabled", nullable = false)
+    private boolean instagramAutomatedReplyEnabled = true;
+
     protected Tenant() {
     }
 
@@ -568,5 +576,13 @@ public class Tenant {
 
     public void setEnquiryAcknowledgementEnabled(boolean enquiryAcknowledgementEnabled) {
         this.enquiryAcknowledgementEnabled = enquiryAcknowledgementEnabled;
+    }
+
+    public boolean isInstagramAutomatedReplyEnabled() {
+        return instagramAutomatedReplyEnabled;
+    }
+
+    public void setInstagramAutomatedReplyEnabled(boolean instagramAutomatedReplyEnabled) {
+        this.instagramAutomatedReplyEnabled = instagramAutomatedReplyEnabled;
     }
 }

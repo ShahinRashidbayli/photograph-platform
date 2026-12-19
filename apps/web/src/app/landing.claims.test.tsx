@@ -4,7 +4,6 @@ import LandingPage from './LandingPage';
 import { PLAN_TIERS } from '@/lib/plans';
 import { useLangStore } from '@/store/langStore';
 import { useThemeStore, type Theme } from '@/store/themeStore';
-import { STOCK } from './_landing/stock';
 
 /**
  * What the landing page claims and how its controls behave, pinned.
@@ -122,11 +121,11 @@ describe('the page carries no photo credits', () => {
 });
 
 describe('the sample booking tells one story', () => {
-  it('counts the same delivered photos in the hero, the gallery and the workflow', () => {
+  it('counts the same delivered photos in the gallery step and the gallery', () => {
     asLocale('en');
     const { container } = render(<LandingPage />);
     const counts = [...(container.textContent ?? '').matchAll(/([\d,]+) photos/g)].map((m) => m[1]);
-    expect(counts.length).toBeGreaterThanOrEqual(3);
+    expect(counts.length).toBeGreaterThanOrEqual(2);
     expect(new Set(counts).size).toBe(1);
     expect(container.textContent).not.toMatch(/\bnext\b/);
   });
@@ -171,8 +170,10 @@ describe('money follows the locale', () => {
     const { container } = render(<LandingPage />);
 
     expect(screen.getByRole('radio', { name: 'Yearly' })).toHaveAttribute('aria-checked', 'true');
+    // Within the plans: the calendar in the booking step has bare numbers too.
+    const pricing = within(container.querySelector('#pricing') as HTMLElement);
     for (const plan of PLAN_TIERS) {
-      expect(screen.getByText(plan.yearly)).toBeInTheDocument();
+      expect(pricing.getByText(plan.yearly)).toBeInTheDocument();
       expect(screen.getByText(`€${plan.monthly}`).tagName).toBe('S');
       expect(screen.getByText(`Billed yearly · €${Number(plan.yearly) * 12}`)).toBeInTheDocument();
     }
@@ -192,8 +193,9 @@ describe('money follows the locale', () => {
     const { container } = render(<LandingPage />);
     await userEvent.click(screen.getByRole('radio', { name: 'Monthly' }));
 
+    const pricing = within(container.querySelector('#pricing') as HTMLElement);
     for (const plan of PLAN_TIERS) {
-      expect(screen.getByText(plan.monthly)).toBeInTheDocument();
+      expect(pricing.getByText(plan.monthly)).toBeInTheDocument();
     }
     expect(screen.getAllByText('Billed monthly')).toHaveLength(PLAN_TIERS.length);
     expect(container.querySelectorAll('#pricing s')).toHaveLength(0);
@@ -239,75 +241,127 @@ describe('money follows the locale', () => {
   });
 });
 
-describe('product tabs', () => {
-  beforeEach(() => {
+/**
+ * A stand-in for the browser's IntersectionObserver (jsdom has none), so a
+ * test can say which elements are on screen. `show(el)` and `hide(el)` call
+ * every observer watching `el`, as the browser would on a scroll.
+ */
+function fakeIntersectionObserver() {
+  const watchers = new Map<Element, IntersectionObserverCallback[]>();
+  class Fake {
+    readonly callback: IntersectionObserverCallback;
+    constructor(callback: IntersectionObserverCallback) {
+      this.callback = callback;
+    }
+    observe(el: Element) {
+      watchers.set(el, [...(watchers.get(el) ?? []), this.callback]);
+    }
+    disconnect() {}
+    unobserve() {}
+  }
+  const fire = (el: Element, isIntersecting: boolean) =>
+    act(() => {
+      for (const cb of watchers.get(el) ?? []) {
+        cb(
+          [{ target: el, isIntersecting } as IntersectionObserverEntry],
+          {} as IntersectionObserver
+        );
+      }
+    });
+  Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: Fake });
+  return { show: (el: Element) => fire(el, true), hide: (el: Element) => fire(el, false) };
+}
+const dropIntersectionObserver = () =>
+  Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
+
+describe('the five steps', () => {
+  afterEach(dropIntersectionObserver);
+
+  it('lists the steps in order, each linked to its chapter', () => {
     asLocale('en');
     render(<LandingPage />);
+    const index = screen.getByRole('navigation', { name: 'Steps' });
+    const links = within(index).getAllByRole('link');
+    expect(links.map((a) => a.textContent)).toEqual([
+      '01Enquiry',
+      '02Booking',
+      '03Contract',
+      '04Payment',
+      '05Gallery',
+    ]);
+    for (const link of links) {
+      const chapter = document.querySelector(link.getAttribute('href') ?? '');
+      expect(chapter?.tagName).toBe('ARTICLE');
+    }
+    // The nav's "Galleries" lands on the gallery step.
+    expect(links[4]).toHaveAttribute('href', '#galleries');
   });
 
-  it('shows the screen that belongs to the selected feature', async () => {
-    const panel = () => screen.getByRole('tabpanel');
-    expect(within(panel()).getByText('Sarah M.')).toBeInTheDocument();
+  it('marks the chapter crossing the middle of the window as the current step', () => {
+    const io = fakeIntersectionObserver();
+    asLocale('en');
+    render(<LandingPage />);
+    const index = screen.getByRole('navigation', { name: 'Steps' });
+    const current = () =>
+      within(index)
+        .getAllByRole('link')
+        .filter((a) => a.getAttribute('aria-current') === 'step')
+        .map((a) => a.textContent);
 
-    await userEvent.click(screen.getByRole('tab', { name: /contracts, signed online/i }));
-
-    expect(screen.getByRole('tab', { name: /contracts, signed online/i })).toHaveAttribute(
-      'aria-selected',
-      'true'
-    );
-    expect(within(panel()).getByText('Wedding coverage')).toBeInTheDocument();
-    expect(within(panel()).queryByText('Sarah M.')).toBeNull();
-  });
-
-  it('moves between features with the arrow keys and keeps one tab stop', async () => {
-    const leads = screen.getByRole('tab', { name: /enquiries, scored/i });
-    leads.focus();
-
-    await userEvent.keyboard('{ArrowDown}');
-    const contracts = screen.getByRole('tab', { name: /contracts, signed online/i });
-    expect(contracts).toHaveFocus();
-    expect(contracts).toHaveAttribute('aria-selected', 'true');
-
-    await userEvent.keyboard('{End}');
-    expect(screen.getByRole('tab', { name: /invoices to gobd/i })).toHaveFocus();
-
-    await userEvent.keyboard('{ArrowDown}');
-    expect(leads).toHaveFocus();
-
-    const inTabOrder = screen.getAllByRole('tab').filter((tab) => tab.tabIndex === 0);
-    expect(inTabOrder).toEqual([leads]);
+    expect(current()).toEqual(['01Enquiry']);
+    io.show(document.getElementById('step-contract') as HTMLElement);
+    expect(current()).toEqual(['03Contract']);
   });
 });
 
 describe('the hero', () => {
-  // The hero card used to loop (clear, refill, forever) behind a pause
-  // button. It now plays once in CSS, so every step is in the markup from the
-  // first render and there is nothing to pause.
-  it('renders the result card finished, with no loop to pause', () => {
-    asLocale('en');
-    render(<LandingPage />);
-    for (const step of ['Enquiry received', 'Contract signed', 'Deposit', 'Gallery delivered']) {
-      expect(screen.getAllByText(step).length).toBeGreaterThan(0);
-    }
-    expect(screen.queryByRole('button', { name: /animation|pause/i })).toBeNull();
-  });
+  afterEach(dropIntersectionObserver);
+
+  // "Run the business." / "Führen Sie Ihr Business."
+  const heroOf = () => screen.getByRole('region', { name: /business/i });
 
   // It pictured a dashboard with four euro amounts and a revenue chart, which
-  // read as accounting software. Money belongs in the payments and invoices
-  // previews, where the feature is money.
+  // read as accounting software. Money belongs in the payment step, where the
+  // feature is money.
   it.each(['en', 'de'] as const)('shows no amounts of money (%s)', (lang) => {
     asLocale(lang);
-    const { container } = render(<LandingPage />);
-    const hero = container.querySelector('.lp-hero-band') as HTMLElement;
-    expect(hero.textContent).not.toMatch(/€/);
+    render(<LandingPage />);
+    expect(heroOf().textContent).not.toMatch(/€/);
   });
 
   it('pictures the client’s booking page in the page language', () => {
     asLocale('de');
-    const { container } = render(<LandingPage />);
-    const hero = container.querySelector('.lp-hero-band') as HTMLElement;
-    expect(within(hero).getByText('Shooting anfragen')).toBeInTheDocument();
-    expect(within(hero).getByText('Anfrage senden')).toBeInTheDocument();
+    render(<LandingPage />);
+    expect(within(heroOf()).getByText('Shooting anfragen')).toBeInTheDocument();
+    expect(within(heroOf()).getByText('Anfrage senden')).toBeInTheDocument();
+  });
+
+  // The first screen showed the same olive "Start free trial" twice, in the
+  // bar and under the headline. The bar's waits until the hero's has gone.
+  it('keeps one ask on screen: the bar’s button folds while the hero’s is in view', () => {
+    const io = fakeIntersectionObserver();
+    asLocale('en');
+    render(<LandingPage />);
+    const bar = screen.getByRole('banner');
+    const barAsk = within(bar).getByRole('link', { name: 'Start free trial' });
+    const heroAsk = within(heroOf()).getByRole('link', { name: /start 14-day free trial/i });
+
+    io.show(heroAsk);
+    expect(barAsk).toHaveAttribute('tabindex', '-1');
+    expect(barAsk.closest('[data-folded]')).toHaveAttribute('data-folded', 'true');
+
+    io.hide(heroAsk);
+    expect(barAsk).not.toHaveAttribute('tabindex');
+    expect(barAsk.closest('[data-folded]')).toHaveAttribute('data-folded', 'false');
+  });
+
+  it('shows the bar’s button where it cannot tell what is on screen', () => {
+    asLocale('en');
+    render(<LandingPage />);
+    const barAsk = within(screen.getByRole('banner')).getByRole('link', {
+      name: 'Start free trial',
+    });
+    expect(barAsk).not.toHaveAttribute('tabindex');
   });
 });
 
@@ -319,8 +373,8 @@ describe('the nav and the theme', () => {
   // no stylesheet, so colours are proven in `landing.palette.test.ts`; this
   // pins which bands follow the theme and what the visitor can do.
   const THEMES = [
-    ['light', 'Switch to dark theme', STOCK.field, STOCK.sparks],
-    ['dark', 'Switch to light theme', STOCK.sparks, STOCK.field],
+    ['light', 'Switch to dark theme'],
+    ['dark', 'Switch to light theme'],
   ] as const;
 
   const renderAs = (theme: Theme) => {
@@ -328,20 +382,6 @@ describe('the nav and the theme', () => {
     asTheme(theme);
     return render(<LandingPage />);
   };
-  const heroOf = () => screen.getByRole('region', { name: /run the business/i });
-  /**
-   * The files the hero shows in `theme`: the stylesheet hides whatever is
-   * marked for the other one (next/image routes files through its loader in
-   * Jest).
-   */
-  const photosFor = (theme: Theme) =>
-    [...heroOf().querySelectorAll('img')]
-      .filter((img) => img.closest('[data-theme-only]')?.getAttribute('data-theme-only') === theme)
-      .map((img) => {
-        const src = img.getAttribute('src') ?? '';
-        return new URL(src, 'http://x').searchParams.get('url') ?? src;
-      });
-
   it.each(THEMES)(
     'keeps the toggle in the bar beside the language switch, never in the menu (%s)',
     async (theme, name) => {
@@ -365,38 +405,22 @@ describe('the nav and the theme', () => {
     expect(screen.getByRole('button', { name: 'Switch to light theme' })).toBeInTheDocument();
   });
 
-  // The photograph is picked by the stylesheet from what the pre-paint script
-  // set, not from the store, so both are in the markup whatever the store says:
-  // the server renders the store's light default, and a dark visitor saw the
-  // daylight photograph under charcoal until hydration.
-  it.each(THEMES)(
-    'opens the hero on the photograph for its theme (%s)',
-    (theme, _n, own, other) => {
-      renderAs(theme === 'light' ? 'dark' : 'light');
-      expect(photosFor(theme)).toContain(own.src);
-      expect(photosFor(theme)).not.toContain(other.src);
-    }
-  );
-
-  it.each(THEMES)('lets the nav, hero and photo grid follow the theme (%s)', (theme) => {
-    renderAs(theme);
+  it.each(THEMES)('lets every band but the closing one follow the theme (%s)', (theme) => {
+    const { container } = renderAs(theme);
+    // Every band declares its tone: a new section has to decide, rather than
+    // inherit whichever look the stylesheet falls back to.
     for (const band of [
       screen.getByRole('banner'),
-      heroOf(),
-      screen.getByRole('region', { name: /one studio for every kind of shoot/i }),
+      ...container.querySelectorAll('main > section'),
+      screen.getByRole('contentinfo'),
     ]) {
       expect(band).toHaveAttribute('data-tone', 'theme');
     }
   });
 
-  it.each(THEMES)('keeps only the closing band and footer dark (%s)', (theme) => {
+  it.each(THEMES)('keeps only the closing band dark (%s)', (theme) => {
     const { container } = renderAs(theme);
-    const footer = screen.getByRole('contentinfo');
-    expect([...container.querySelectorAll('[data-tone="dark"]')]).toEqual([footer]);
-    // Every band of the page declares one or the other: a new section has to
-    // decide, rather than inherit whichever look the stylesheet falls back to.
-    for (const band of container.querySelectorAll('main > section')) {
-      expect(band).toHaveAttribute('data-tone', 'theme');
-    }
+    const closing = screen.getByRole('region', { name: /behind the camera/i });
+    expect([...container.querySelectorAll('[data-tone="dark"]')]).toEqual([closing]);
   });
 });

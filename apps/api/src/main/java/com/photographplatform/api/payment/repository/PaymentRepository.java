@@ -1,6 +1,7 @@
 package com.photographplatform.api.payment.repository;
 
 import com.photographplatform.api.payment.domain.Payment;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -39,7 +40,9 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
      * instant the money arrived, not the issue date of the invoice it pays.
      * Months and years are taken in {@code zone}, because EXTRACT on a
      * timestamptz otherwise follows the session's zone, which is UTC in a
-     * container. Read through {@code SucceededPayments}.
+     * container. Nothing after {@code lastDay} (a date in {@code zone}) counts,
+     * so a report can cut last year off at the day this year has reached.
+     * Read through {@code SucceededPayments}.
      *
      * <p>Filters on tenant_id although RLS covers payments: these are
      * aggregates over a tenant's whole history, and a role with BYPASSRLS
@@ -52,9 +55,10 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
         WHERE p.tenant_id = :tenantId
           AND p.status = 'SUCCEEDED'
           AND EXTRACT(YEAR FROM p.confirmed_at AT TIME ZONE :zone) = :year
+          AND CAST(p.confirmed_at AT TIME ZONE :zone AS date) <= :lastDay
         GROUP BY 1
         """, nativeQuery = true)
-    List<MonthlySum> sumSucceededAmountCentsByMonth(UUID tenantId, int year, String zone);
+    List<MonthlySum> sumSucceededAmountCentsByMonth(UUID tenantId, int year, String zone, LocalDate lastDay);
 
     /** The years, in {@code zone}, that hold a succeeded payment. Tenant-filtered for the same reason. */
     @Query(value = """

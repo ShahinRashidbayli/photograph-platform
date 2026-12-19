@@ -20,7 +20,12 @@ public final class LeadCreatedEvent extends ApplicationEvent {
         /** Sent by the Customer through the studio's public request form. */
         PUBLIC_FORM,
         /** Typed in by the studio's owner or staff. */
-        ENTERED_BY_STUDIO
+        ENTERED_BY_STUDIO,
+        /**
+         * A DM to the studio's connected Instagram account. There is no email
+         * address to write to; any reply goes back into the DM thread.
+         */
+        INSTAGRAM_DM
     }
 
     private final UUID leadId;
@@ -68,6 +73,18 @@ public final class LeadCreatedEvent extends ApplicationEvent {
                                                    CustomerLanguage enteredByLanguage) {
         return new LeadCreatedEvent(source, leadId, tenantId, clientName, clientEmail, score, details,
             Origin.ENTERED_BY_STUDIO, language, enteredByEmail, enteredByLanguage);
+    }
+
+    /**
+     * A DM to the studio's connected Instagram account that became an
+     * Enquiry. {@code clientEmail} is null: a DM carries no address.
+     */
+    @SuppressWarnings("checkstyle:ParameterNumber")
+    public static LeadCreatedEvent fromInstagramDm(Object source, UUID leadId, UUID tenantId, String clientName,
+                                                   String score, Details details, CustomerLanguage language,
+                                                   String ownerEmail, CustomerLanguage ownerLanguage) {
+        return new LeadCreatedEvent(source, leadId, tenantId, clientName, null, score, details,
+            Origin.INSTAGRAM_DM, language, ownerEmail, ownerLanguage);
     }
 
     /**

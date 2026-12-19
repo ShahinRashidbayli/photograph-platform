@@ -2,11 +2,14 @@ import {
   availabilityOn,
   buildInbox,
   firstName,
+  instagramHandleOf,
+  instagramProfileHref,
   mailtoHref,
   priorityFactors,
   sourceOf,
   waitingDays,
   withWhatsappText,
+  type InboxItem,
 } from './leads.inbox';
 import type { Inquiry } from './inquiryTypes';
 import type { Booking, Lead } from '@/types/api';
@@ -193,6 +196,40 @@ describe('sourceOf', () => {
         inquiry: inquiry({ source: 'BIO_LINK' }),
       })
     ).toBe('PORTAL');
+  });
+});
+
+describe('instagramHandleOf', () => {
+  // `EnquirySource` has no INSTAGRAM_DM yet; the DM import adds it.
+  const DM = 'INSTAGRAM_DM' as unknown as Lead['source'];
+  const item = (l: Partial<Lead>): InboxItem => ({
+    kind: 'lead',
+    id: 'l1',
+    createdAt: '',
+    group: 'reply',
+    lead: lead(l),
+  });
+
+  it('is the handle of an Enquiry from a DM, without the @', () => {
+    expect(instagramHandleOf(item({ source: DM, igUsername: 'klara.weber' }))).toBe('klara.weber');
+    expect(instagramHandleOf(item({ source: DM, igUsername: ' @klara_w ' }))).toBe('klara_w');
+  });
+
+  it('is null for any other source, or without a handle', () => {
+    expect(instagramHandleOf(item({ source: 'INSTAGRAM_BIO', igUsername: 'klara' }))).toBeNull();
+    expect(instagramHandleOf(item({ source: DM, igUsername: null }))).toBeNull();
+    expect(instagramHandleOf(item({ source: DM, igUsername: '@' }))).toBeNull();
+  });
+});
+
+describe('instagramProfileHref', () => {
+  it('links a valid handle to its profile', () => {
+    expect(instagramProfileHref('klara.weber_1')).toBe('https://www.instagram.com/klara.weber_1/');
+  });
+
+  it('links nothing that is not a handle', () => {
+    expect(instagramProfileHref('klara/../x')).toBeNull();
+    expect(instagramProfileHref('a'.repeat(31))).toBeNull();
   });
 });
 

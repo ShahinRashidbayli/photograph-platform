@@ -224,7 +224,7 @@ public class SecurityConfig {
      * carefully when anything is added.
      *
      * <p>{@code /api/public/**} is read by visitors with no session: portfolio,
-     * gallery by token, lead intake, Impressum, Stripe webhooks — and the
+     * gallery by token, lead intake, Impressum, Stripe and Instagram webhooks — and the
      * studio logo ({@code /api/public/studios/{subdomain}/logo}), which mail
      * clients load from Customer messages days after they were sent.
      */
@@ -265,7 +265,8 @@ public class SecurityConfig {
                 "/api/contracts/**",
                 // Which unbuilt ideas this studio has asked for. Tenant-wide
                 // and the owner's business, like every other answer here.
-                "/api/roadmap/**"
+                "/api/roadmap/**",
+                "/api/instagram/**" // hands Fotolio a credential and picks whose DMs become Enquiries
             ).hasAnyRole("PHOTOGRAPHER", "ADMIN")
             // Tenant-level settings: the business identity printed on every
             // invoice (including the tenant's tax numbers) and the Stripe
@@ -353,7 +354,6 @@ public class SecurityConfig {
             // the distinction this whole block exists to make.
             .requestMatchers("/api/customerBookings").authenticated()
             .requestMatchers("/api/entitlements").authenticated()
-
             // Deny by default. This was authenticated(), which made an
             // unruled endpoint invisible as a mistake rather than a failure:
             // it simply served every logged-in account, customers included,

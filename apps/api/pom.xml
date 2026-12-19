@@ -524,6 +524,20 @@ See .java-version at the repository root.</message>
                     <threshold>Medium</threshold>
                     <includeTests>false</includeTests>
                     <excludeFilterFile>spotbugs-exclude.xml</excludeFilterFile>
+                    <!--
+                      Find Security Bugs adds the detectors plain SpotBugs does
+                      not have: injection (SQL, path, header, LDAP), weak
+                      crypto and randomness, unvalidated redirects, Spring and
+                      JPA specifics. It runs inside this same analysis, so it
+                      costs seconds on top of a pass `verify` already makes.
+                    -->
+                    <plugins>
+                        <plugin>
+                            <groupId>com.h3xstream.findsecbugs</groupId>
+                            <artifactId>findsecbugs-plugin</artifactId>
+                            <version>1.14.0</version>
+                        </plugin>
+                    </plugins>
                 </configuration>
                 <executions>
                     <execution>
@@ -534,6 +548,29 @@ See .java-version at the repository root.</message>
                         </goals>
                     </execution>
                 </executions>
+            </plugin>
+
+            <!--
+              PMD — measures, does not gate.
+
+              No execution is bound, so `mvn verify` never runs it. CI calls
+              `mvn pmd:pmd` after the tests, and the code-quality report on the
+              pull request counts target/pmd.xml against main: dead code,
+              mutable static state, complexity. The rules and why each is there
+              are in pmd-ruleset.xml.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-pmd-plugin</artifactId>
+                <version>3.28.0</version>
+                <configuration>
+                    <rulesets>
+                        <ruleset>${project.basedir}/pmd-ruleset.xml</ruleset>
+                    </rulesets>
+                    <includeTests>false</includeTests>
+                    <linkXRef>false</linkXRef>
+                    <format>xml</format>
+                </configuration>
             </plugin>
 
             <!-- Checkstyle -->

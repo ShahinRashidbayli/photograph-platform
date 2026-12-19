@@ -107,7 +107,8 @@ public final class ImageSignature {
             boxSize = readUnsigned(head, 8, LARGE_SIZE_LENGTH);
             shift = LARGE_SIZE_LENGTH;
         }
-        long end = boxSize == 0 ? head.length : Math.min(boxSize, head.length);
+        // Clamped to the bytes held, so it fits the int index; a negative size scans nothing.
+        int end = boxSize == 0 ? head.length : (int) Math.max(0, Math.min(boxSize, head.length));
         if (isAvifBrand(head, shift + 8)) {
             return true;
         }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { useTranslation, type TranslationKey } from '@/lib/i18n';
+import { useTranslation } from '@/lib/i18n';
 import { SAMPLE } from './mock';
 import {
   BookingVisual,
@@ -14,61 +14,66 @@ import {
 type Chapter = {
   /** The anchor; the gallery's is the nav's `#galleries`. */
   id: string;
-  step: TranslationKey;
-  head: TranslationKey;
-  headEm: TranslationKey;
+  step: string;
+  head: string;
+  headEm: string;
   text: string;
   /** One fact from the sample booking, in the data face. */
   data: string;
+  /** The gallery's picture runs wider than the text column. */
+  wide?: boolean;
   Visual: () => ReactElement;
 };
+
+const stepNumber = (i: number) => String(i + 1).padStart(2, '0');
 
 function useChapters(): Chapter[] {
   const { t, format } = useTranslation();
   return [
     {
       id: 'step-enquiry',
-      step: 'landing.flow.enquiryTitle',
-      head: 'landing.story.enquiryHead',
-      headEm: 'landing.story.enquiryHeadEm',
+      step: t('landing.flow.enquiryTitle'),
+      head: t('landing.story.enquiryHead'),
+      headEm: t('landing.story.enquiryHeadEm'),
       text: t('landing.product.leadsText'),
       data: t('landing.flow.enquiryData'),
       Visual: EnquiryVisual,
     },
     {
       id: 'step-booking',
-      step: 'landing.flow.bookingTitle',
-      head: 'landing.story.bookingHead',
-      headEm: 'landing.story.bookingHeadEm',
+      step: t('landing.flow.bookingTitle'),
+      head: t('landing.story.bookingHead'),
+      headEm: t('landing.story.bookingHeadEm'),
       text: t('landing.story.bookingText'),
       data: t('landing.flow.bookingData', { date: format.dateTime(SAMPLE.shootAt) }),
       Visual: BookingVisual,
     },
     {
       id: 'step-contract',
-      step: 'landing.flow.contractTitle',
-      head: 'landing.story.contractHead',
-      headEm: 'landing.story.contractHeadEm',
+      step: t('landing.flow.contractTitle'),
+      head: t('landing.story.contractHead'),
+      headEm: t('landing.story.contractHeadEm'),
       text: t('landing.product.contractsText'),
       data: t('landing.flow.contractData', { date: format.dayMonth(SAMPLE.contractSigned) }),
       Visual: ContractVisual,
     },
     {
       id: 'step-payment',
-      step: 'landing.flow.paymentTitle',
-      head: 'landing.story.paymentHead',
-      headEm: 'landing.story.paymentHeadEm',
+      step: t('landing.flow.paymentTitle'),
+      head: t('landing.story.paymentHead'),
+      headEm: t('landing.story.paymentHeadEm'),
       text: `${t('landing.product.paymentsText')} ${t('landing.product.invoicesText')}`,
       data: t('landing.flow.paymentData', { amount: format.eur(SAMPLE.depositCents) }),
       Visual: PaymentVisual,
     },
     {
       id: 'galleries',
-      step: 'landing.flow.galleryTitle',
-      head: 'landing.story.galleryHead',
-      headEm: 'landing.story.galleryHeadEm',
+      step: t('landing.flow.galleryTitle'),
+      head: t('landing.story.galleryHead'),
+      headEm: t('landing.story.galleryHeadEm'),
       text: t('landing.gallery.lede'),
       data: t('landing.flow.galleryData', { count: format.number(SAMPLE.galleryPhotos) }),
+      wide: true,
       Visual: GalleryVisual,
     },
   ];
@@ -161,8 +166,8 @@ export function Story() {
                 data-done={i < active || undefined}
               >
                 <a href={`#${c.id}`} aria-current={active === i ? 'step' : undefined}>
-                  <span className="lp-mono">{String(i + 1).padStart(2, '0')}</span>
-                  <span className="lp-index-name">{t(c.step)}</span>
+                  <span className="lp-mono">{stepNumber(i)}</span>
+                  <span className="lp-index-name">{c.step}</span>
                 </a>
               </li>
             ))}
@@ -180,17 +185,17 @@ export function Story() {
             data-index={i}
             className="lp-chapter"
             aria-labelledby={`${c.id}-title`}
-            data-wide={c.id === 'galleries' || undefined}
+            data-wide={c.wide || undefined}
           >
             <div className="lp-wrap lp-chapter-grid">
               <div className="lp-chapter-text">
                 <span className="lp-chapter-num" aria-hidden="true">
-                  {String(i + 1).padStart(2, '0')}
+                  {stepNumber(i)}
                 </span>
                 <h3 id={`${c.id}-title`} className="lp-h3">
-                  <span className="lp-step-name">{t(c.step)}</span>
-                  {t(c.head)}
-                  <em>{t(c.headEm)}</em>
+                  <span className="lp-step-name">{c.step}</span>
+                  {c.head}
+                  <em>{c.headEm}</em>
                 </h3>
                 <p className="lp-p">{c.text}</p>
                 <span className="lp-data lp-mono">{c.data}</span>

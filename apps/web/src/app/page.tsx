@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import LandingPage from './LandingPage';
+// PROTOTYPE — throwaway: `?variant=` switches between redesign variants (dev only).
+import { LandingPrototype } from './_landing/prototype-premium/LandingPrototype';
 
 /**
  * The public marketing page.
@@ -50,6 +52,12 @@ export const metadata: Metadata = {
   },
 };
 
-export default function Page() {
-  return <LandingPage />;
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ variant?: string }>;
+}) {
+  if (process.env.NODE_ENV === 'production') return <LandingPage />;
+  const { variant } = await searchParams;
+  return <LandingPrototype variant={variant} />;
 }

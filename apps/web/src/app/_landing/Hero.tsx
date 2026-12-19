@@ -27,7 +27,7 @@ import { STOCK } from './stock';
 function BookingPage() {
   const { t, format } = useTranslation();
   const fields: { labelKey: TranslationKey; value: string; wide?: boolean; select?: boolean }[] = [
-    { labelKey: 'request.name', value: 'Lena Hoffmann' },
+    { labelKey: 'request.name', value: SAMPLE.client },
     { labelKey: 'request.email', value: 'lena@example.com' },
     { labelKey: 'request.date', value: format.dayMonthYearLong(SAMPLE.weddingDate) },
     { labelKey: 'request.type', value: t('leadEvent.WEDDING'), select: true },
@@ -52,7 +52,7 @@ function BookingPage() {
           />
         </div>
         <div className="lp-site-form">
-          <p className="lp-site-name">Studio Berg</p>
+          <p className="lp-site-name">{SAMPLE.studio}</p>
           <p className="lp-site-tagline">{t('landing.book.tagline')}</p>
           <p className="lp-site-title">{t('request.title')}</p>
           <div className="lp-site-grid">

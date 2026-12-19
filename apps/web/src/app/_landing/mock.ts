@@ -13,6 +13,12 @@ export type ChipTone = 'green' | 'amber' | 'grey';
 
 const d = (month: number, day: number) => new Date(2026, month - 1, day);
 
+/** The studio and the couple the hero and the five steps follow. */
+const STUDIO = 'Studio Berg';
+const COUPLE = 'Lena & Kaan';
+/** The partner who filled in the enquiry and signs the contract. */
+const CLIENT = 'Lena Hoffmann';
+
 export const LEADS: {
   name: string;
   typeKey: TranslationKey;
@@ -53,7 +59,7 @@ export const CONTRACTS: {
   tone: ChipTone;
 }[] = [
   {
-    name: 'Lena & Kaan',
+    name: COUPLE,
     contractKey: 'landing.product.contractWedding',
     date: d(5, 2),
     statusKey: 'landing.product.statusSigned',
@@ -90,14 +96,14 @@ export const PAYMENTS: {
   tone: ChipTone;
 }[] = [
   {
-    name: 'Lena & Kaan',
+    name: COUPLE,
     typeKey: 'landing.product.payDepositSepa',
     amountCents: 48_000,
     status: { key: 'landing.product.statusReceived' },
     tone: 'green',
   },
   {
-    name: 'Lena & Kaan',
+    name: COUPLE,
     typeKey: 'landing.product.payBalance',
     amountCents: 192_000,
     status: { key: 'landing.product.statusDue', due: d(7, 19) },
@@ -130,7 +136,7 @@ export const INVOICES: {
 }[] = [
   {
     number: 'RE-2026-041',
-    name: 'Lena & Kaan',
+    name: COUPLE,
     amountCents: 240_000,
     statusKey: 'landing.product.statusPartlyPaid',
     tone: 'amber',
@@ -160,6 +166,9 @@ export const INVOICES: {
 
 /** The one booking the hero and the five steps follow. */
 export const SAMPLE = {
+  studio: STUDIO,
+  couple: COUPLE,
+  client: CLIENT,
   weddingDate: d(7, 12),
   contractSigned: d(5, 2),
   depositCents: 48_000,

@@ -118,14 +118,16 @@ export function BookingVisual() {
             >
               <b className="lp-num">{day}</b>
               {BOOKED[day] && <i>{t(BOOKED[day])}</i>}
-              {isNew && <i>Lena &amp; Kaan</i>}
+              {isNew && <i>{SAMPLE.couple}</i>}
             </span>
           );
         })}
       </div>
       <div className="lp-pop lp-ui" aria-hidden="true">
         <span className="lp-pop-k">{t('landing.story.justBooked')}</span>
-        <b>Lena &amp; Kaan · {t('landing.mock.type.wedding')}</b>
+        <b>
+          {SAMPLE.couple} · {t('landing.mock.type.wedding')}
+        </b>
         <span className="lp-num">{when}</span>
       </div>
     </figure>
@@ -140,7 +142,7 @@ export function ContractVisual() {
       <div className="lp-phone" aria-hidden="true">
         <div className="lp-phone-notch" />
         <div className="lp-phone-screen">
-          <span className="lp-phone-from">{t('contracts.sign.from', { name: 'Studio Berg' })}</span>
+          <span className="lp-phone-from">{t('contracts.sign.from', { name: SAMPLE.studio })}</span>
           <b className="lp-phone-title">{t('landing.product.contractWedding')}</b>
           <div className="lp-phone-lines">
             {[100, 100, 70, 0, 100, 92, 100, 64, 0, 100, 86, 100, 58].map((w, i) =>
@@ -150,7 +152,7 @@ export function ContractVisual() {
           <div className="lp-phone-sign">
             <span>{t('contracts.sign.heading')}</span>
             <span className="lp-phone-label">{t('contracts.sign.nameLabel')}</span>
-            <span className="lp-phone-input">Lena Hoffmann</span>
+            <span className="lp-phone-input">{SAMPLE.client}</span>
             <span className="lp-phone-check">
               <Icon name="check" size={11} strokeWidth={2.6} />
               {t('contracts.sign.agree')}

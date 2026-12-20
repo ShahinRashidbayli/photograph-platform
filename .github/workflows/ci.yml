@@ -304,7 +304,7 @@ jobs:
       # Same bar as the audit gate: high and above, in every scope, since a
       # compromised build tool runs with this job's access just as a runtime
       # library runs with the app's.
-      - uses: actions/dependency-review-action@v4
+      - uses: actions/dependency-review-action@v5
         with:
           fail-on-severity: high
           fail-on-scopes: runtime, development, unknown

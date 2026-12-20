@@ -2,6 +2,7 @@
 
 import { useState, FormEvent } from 'react';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
+import { todayIso } from '@/lib/helpers';
 
 interface Props {
   subdomain: string;
@@ -288,6 +289,8 @@ export default function RequestForm({ subdomain, variant = 'light' }: Props) {
             name="eventDate"
             type="date"
             required
+            // The API refuses a day already gone; the picker should not offer one.
+            min={todayIso()}
             className="lead-form-input"
             style={inputStyle}
           />

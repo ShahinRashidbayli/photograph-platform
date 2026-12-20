@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AxiosRequestConfig } from 'axios';
 import api from '@/lib/api';
 import { fetchAllPages } from '@/lib/paging';
 import { attentionKey } from '@/hooks/useAttention';
@@ -140,6 +141,19 @@ export function useCreateLead() {
   });
 }
 
+/**
+ * Corrects what came in wrong — a mistyped email, the wrong date. The server
+ * scores the lead again from the new values, so the answer replaces it.
+ */
+export function useUpdateLead() {
+  const applyLead = useApplyLead();
+  return useMutation({
+    mutationFn: async (input: { id: string; lead: NewLead }) =>
+      (await api.patch<Lead>(`/api/leads/${input.id}`, input.lead)).data,
+    onSuccess: applyLead,
+  });
+}
+
 export function useUpdateLeadNotes() {
   const applyLead = useApplyLead();
   return useMutation({
@@ -149,12 +163,43 @@ export function useUpdateLeadNotes() {
   });
 }
 
+/**
+ * A request that outlives the page: sent with `fetch`'s `keepalive`, so the
+ * browser still delivers it after a reload or a closed tab. axios's default
+ * XHR is cancelled with the page. Only for the small bodies `keepalive`
+ * allows (64 KB in total). The base is the page's own origin spelled out —
+ * the same URL as `api`'s `/` — because a `fetch` `Request` outside a
+ * browser does not resolve a relative one. Same origin, so axios still sends
+ * the CSRF header.
+ */
+function keepaliveConfig(): AxiosRequestConfig {
+  return {
+    adapter: 'fetch',
+    fetchOptions: { keepalive: true },
+    baseURL: window.location.origin,
+  };
+}
+
+/** A PATCH, sent with {@link keepaliveConfig} when the page is going away. */
+function patch<T>(url: string, body: unknown, keepalive?: boolean) {
+  return keepalive ? api.patch<T>(url, body, keepaliveConfig()) : api.patch<T>(url, body);
+}
+
+/** Set when the page is going away — see {@link keepaliveConfig}. */
+type Keepalive = { keepalive?: boolean };
+
 /** Marking replied, or rejecting. Converting has its own hook — it makes a booking. */
 export function useUpdateLeadStatus() {
   const applyLead = useApplyLead();
   return useMutation({
-    mutationFn: async (input: { id: string; status: 'REPLIED' | 'REJECTED' }) =>
-      (await api.patch<Lead>(`/api/leads/${input.id}/status`, { status: input.status })).data,
+    mutationFn: async (input: { id: string; status: 'REPLIED' | 'REJECTED' } & Keepalive) =>
+      (
+        await patch<Lead>(
+          `/api/leads/${input.id}/status`,
+          { status: input.status },
+          input.keepalive
+        )
+      ).data,
     onSuccess: applyLead,
   });
 }
@@ -196,12 +241,13 @@ export interface UpdateInquiryStatusRequest {
 export function useTriageInquiry() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { id: string } & UpdateInquiryStatusRequest) =>
+    mutationFn: async (input: { id: string } & UpdateInquiryStatusRequest & Keepalive) =>
       (
-        await api.patch<Inquiry>(`/api/inquiries/${input.id}/status`, {
-          status: input.status,
-          note: input.note ?? null,
-        } satisfies UpdateInquiryStatusRequest)
+        await patch<Inquiry>(
+          `/api/inquiries/${input.id}/status`,
+          { status: input.status, note: input.note ?? null } satisfies UpdateInquiryStatusRequest,
+          input.keepalive
+        )
       ).data,
     onSuccess: (updated, input) => {
       qc.setQueryData<Inquiry[]>(inquiriesKey(), (list) =>

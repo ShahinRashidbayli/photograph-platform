@@ -18,16 +18,58 @@ export const SECTIONS: { href: string; labelKey: TranslationKey }[] = [
   { href: '#faq', labelKey: 'landing.nav.faq' },
 ];
 
-/** The bar's tone, from the stylesheet: ink on paper, light on charcoal. */
+/** The hero's button; the bar keeps its own folded while this one is on screen. */
+export const HERO_CTA_ID = 'lp-hero-cta';
+
+/** The language switch and theme toggle are shared components: the bar's tone, inline. */
 const NAV_CONTROL = {
-  color: 'var(--lp-nav-control)',
-  ['--ui-btn-hover' as string]: 'var(--lp-nav-control-hover)',
+  color: 'var(--lp-text)',
+  ['--ui-btn-hover' as string]: 'var(--lp-band)',
 } as React.CSSProperties;
+
+/** Both marks, the stylesheet showing the one for the theme on screen. */
+export function LandingLogo() {
+  return (
+    <>
+      {/* From the store, a dark visitor got the light mark until hydration. */}
+      <span data-theme-only="light">
+        <FotolioLogo theme="light" variant="brand" showText />
+      </span>
+      <span data-theme-only="dark">
+        <FotolioLogo theme="dark" variant="brand" showText />
+      </span>
+    </>
+  );
+}
+
+/**
+ * The hero's ask is in view on the first screen, so the bar's would show the
+ * same offer twice: it stays folded until the hero's button scrolls away.
+ * Without IntersectionObserver (old browsers, jsdom) the bar's simply shows.
+ */
+function useHeroCtaInView() {
+  const [inView, setInView] = useState(true);
+  useEffect(() => {
+    const el = document.getElementById(HERO_CTA_ID);
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setInView(false);
+      return;
+    }
+    // Under the bar counts as gone: the 64px it covers.
+    const io = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), {
+      rootMargin: '-64px 0px 0px 0px',
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return inView;
+}
 
 export function Nav() {
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const heroCtaInView = useHeroCtaInView();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -47,22 +89,14 @@ export function Nav() {
   }, [menuOpen]);
 
   return (
-    <header className="lp-nav" data-tone="theme" data-scrolled={scrolled}>
+    <header className="lp-nav" data-tone="theme" data-scrolled={scrolled || menuOpen}>
       <div className="lp-wrap lp-nav-inner">
-        <Link href="/" aria-label={t('landing.aria.home')} style={{ display: 'inline-flex' }}>
-          {/* Both marks, the stylesheet showing the one for the theme on
-              screen: from the store, a dark visitor got the paper mark on
-              the charcoal bar until hydration. */}
-          <span data-theme-only="light">
-            <FotolioLogo theme="light" variant="brand" showText />
-          </span>
-          <span data-theme-only="dark">
-            <FotolioLogo theme="dark" variant="brand" showText />
-          </span>
+        <Link href="/" className="lp-logo" aria-label={t('landing.aria.home')}>
+          <LandingLogo />
         </Link>
         <nav className="lp-nav-links" aria-label={t('landing.aria.sections')}>
           {SECTIONS.map((s) => (
-            <a key={s.href} href={s.href} className="lp-navlink">
+            <a key={s.href} href={s.href}>
               {t(s.labelKey)}
             </a>
           ))}
@@ -72,12 +106,22 @@ export function Nav() {
               phone menu, so they are where a visitor last saw them. */}
           <LanguageToggle variant="bare" style={NAV_CONTROL} />
           <ThemeToggle variant="bare" style={NAV_CONTROL} />
-          <Link href="/login" className="lp-navlink lp-nav-signin">
+          <Link href="/login" className="lp-signin">
             {t('landing.nav.signIn')}
           </Link>
-          <Link href="/register" className="lp-btn lp-btn-inverse lp-btn-sm">
-            {t('landing.nav.getStarted')}
-          </Link>
+          {/* Folded, the link is hidden from the stylesheet (visibility) and
+              out of the tab order here, so a keyboard never lands on it. */}
+          <span className="lp-nav-cta" data-folded={heroCtaInView}>
+            <span>
+              <Link
+                href="/register"
+                className="lp-btn lp-btn-olive lp-btn-sm"
+                tabIndex={heroCtaInView ? -1 : undefined}
+              >
+                {t('landing.nav.getStarted')}
+              </Link>
+            </span>
+          </span>
           <button
             type="button"
             className="lp-menu-btn"
@@ -86,25 +130,27 @@ export function Nav() {
             aria-label={menuOpen ? t('landing.aria.closeMenu') : t('landing.aria.openMenu')}
             onClick={() => setMenuOpen((open) => !open)}
           >
-            <Icon name={menuOpen ? 'close' : 'menu'} size={18} />
+            {menuOpen ? <Icon name="close" size={16} /> : t('landing.nav.menu')}
           </button>
         </div>
       </div>
-      {menuOpen && (
-        <nav id="lp-menu" className="lp-menu" aria-label={t('landing.aria.sections')}>
+      <div id="lp-menu" className="lp-menu" hidden={!menuOpen}>
+        <nav aria-label={t('landing.aria.sections')}>
           {SECTIONS.map((s) => (
             <a key={s.href} href={s.href} onClick={() => setMenuOpen(false)}>
               {t(s.labelKey)}
             </a>
           ))}
+        </nav>
+        <div>
           <Link href="/login" onClick={() => setMenuOpen(false)}>
             {t('landing.nav.signIn')}
           </Link>
-          <Link href="/register" onClick={() => setMenuOpen(false)}>
+          <Link href="/register" className="lp-btn lp-btn-olive" onClick={() => setMenuOpen(false)}>
             {t('landing.nav.getStarted')}
           </Link>
-        </nav>
-      )}
+        </div>
+      </div>
     </header>
   );
 }

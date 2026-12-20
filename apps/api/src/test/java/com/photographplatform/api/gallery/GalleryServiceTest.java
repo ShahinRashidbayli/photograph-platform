@@ -19,6 +19,10 @@ import com.photographplatform.api.booking.service.BookingQueryService;
 import com.photographplatform.api.tenant.service.PublicTenantResolver;
 import org.springframework.context.ApplicationEventPublisher;
 import com.photographplatform.api.common.config.TenantContext;
+import com.photographplatform.api.common.media.ImageSignature;
+import com.photographplatform.api.common.media.RejectedUploadException;
+import com.photographplatform.api.portfolio.dto.CompleteUploadRequest;
+import java.nio.charset.StandardCharsets;
 import com.photographplatform.api.common.exception.ConflictException;
 import com.photographplatform.api.common.exception.NotFoundException;
 import com.photographplatform.api.common.domain.CustomerLanguage;
@@ -50,6 +54,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -369,6 +374,68 @@ class GalleryServiceTest {
             new DeliveryPhoto(gallery.getId(), "t/g/b.jpg", "b.jpg")));
 
         assertThat(galleryService.getPublicByToken("tok", "Anna").photos()).hasSize(2);
+    }
+
+    // ── complete upload ──────────────────────────────────────────────────────
+
+    private GalleryService withStorage(R2StorageService r2) {
+        return new GalleryService(
+            galleryRepository, deliveryPhotoRepository, bookingRepository,
+            Optional.of(r2), auditService, photoProcessor, entitlementService, FIXED_CLOCK,
+            rateLimiter, new R2Properties(), brandingService,
+            bookingQueryService, tenants, eventPublisher);
+    }
+
+    @Test
+    void completeOverAnImageKeepsThePhotoAndStartsProcessing() {
+        R2StorageService r2 = mock(R2StorageService.class);
+        UUID photoId = UUID.randomUUID();
+        DeliveryPhoto photo = new DeliveryPhoto(UUID.randomUUID(), "t/g/a.jpg", "a.jpg");
+        when(deliveryPhotoRepository.findById(photoId)).thenReturn(Optional.of(photo));
+        when(deliveryPhotoRepository.save(photo)).thenReturn(photo);
+        when(r2.readHead("t/g/a.jpg", ImageSignature.HEADER_BYTES))
+            .thenReturn(Optional.of(new byte[] {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}));
+
+        withStorage(r2).completePhotoUpload(photoId, new CompleteUploadRequest(null, null));
+
+        verify(deliveryPhotoRepository, never()).delete(any());
+        verify(photoProcessor).process(any(), eq(TENANT_ID.toString()));
+    }
+
+    /** Otherwise the Customer's ZIP holds a file that is not a photo. */
+    @Test
+    void completeOverNonImageBytesIsRefusedAndDiscardsTheUpload() {
+        R2StorageService r2 = mock(R2StorageService.class);
+        UUID photoId = UUID.randomUUID();
+        DeliveryPhoto photo = new DeliveryPhoto(UUID.randomUUID(), "t/g/a.jpg", "a.jpg");
+        when(deliveryPhotoRepository.findById(photoId)).thenReturn(Optional.of(photo));
+        when(r2.readHead("t/g/a.jpg", ImageSignature.HEADER_BYTES))
+            .thenReturn(Optional.of("not a photo".getBytes(StandardCharsets.UTF_8)));
+
+        assertThatThrownBy(() -> withStorage(r2).completePhotoUpload(photoId, new CompleteUploadRequest(null, null)))
+            .isInstanceOf(RejectedUploadException.class)
+            .hasMessageContaining("JPEG, PNG, WEBP and AVIF");
+
+        verify(deliveryPhotoRepository).delete(photo);
+        verify(r2).deleteObjects(argThat(keys -> keys.contains("t/g/a.jpg")));
+        verify(photoProcessor, never()).process(any(), any());
+    }
+
+    @Test
+    void completeOverAMissingObjectIsRefusedAndDiscardsTheRow() {
+        R2StorageService r2 = mock(R2StorageService.class);
+        UUID photoId = UUID.randomUUID();
+        DeliveryPhoto photo = new DeliveryPhoto(UUID.randomUUID(), "t/g/a.jpg", "a.jpg");
+        when(deliveryPhotoRepository.findById(photoId)).thenReturn(Optional.of(photo));
+        when(r2.readHead("t/g/a.jpg", ImageSignature.HEADER_BYTES)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> withStorage(r2).completePhotoUpload(photoId, new CompleteUploadRequest(null, null)))
+            .isInstanceOf(RejectedUploadException.class)
+            .hasMessageContaining("did not arrive");
+
+        verify(deliveryPhotoRepository).delete(photo);
+        verify(r2).deleteObjects(argThat(keys -> keys.contains("t/g/a.jpg")));
+        verify(photoProcessor, never()).process(any(), any());
     }
 
     // ── delete ───────────────────────────────────────────────────────────────

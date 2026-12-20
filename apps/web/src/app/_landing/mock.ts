@@ -9,43 +9,44 @@ import type { TranslationKey } from '@/lib/i18n';
  * The previews are pictures of the product, not claims about anyone's numbers.
  */
 
-export type ChipTone = 'green' | 'amber' | 'blue' | 'grey' | 'solid';
+export type ChipTone = 'green' | 'amber' | 'grey';
 
 const d = (month: number, day: number) => new Date(2026, month - 1, day);
+
+/** The studio and the couple the hero and the five steps follow. */
+const STUDIO = 'Studio Berg';
+const COUPLE = 'Lena & Kaan';
+/** The partner who filled in the enquiry and signs the contract. */
+const CLIENT = 'Lena Hoffmann';
 
 export const LEADS: {
   name: string;
   typeKey: TranslationKey;
   date: Date | null;
-  budget: { fromCents?: number; toCents: number };
   score: number;
 }[] = [
   {
     name: 'Sarah M.',
     typeKey: 'landing.mock.type.wedding',
     date: d(9, 20),
-    budget: { fromCents: 250_000, toCents: 350_000 },
     score: 92,
   },
   {
     name: 'Tom K.',
     typeKey: 'landing.mock.type.portrait',
     date: d(8, 4),
-    budget: { fromCents: 30_000, toCents: 50_000 },
     score: 61,
   },
   {
     name: 'Jonas B.',
     typeKey: 'landing.mock.type.family',
     date: null,
-    budget: { toCents: 30_000 },
     score: 34,
   },
   {
     name: 'Studio Weiß GmbH',
     typeKey: 'landing.mock.type.business',
     date: d(8, 12),
-    budget: { toCents: 120_000 },
     score: 74,
   },
 ];
@@ -58,7 +59,7 @@ export const CONTRACTS: {
   tone: ChipTone;
 }[] = [
   {
-    name: 'Lena & Kaan',
+    name: COUPLE,
     contractKey: 'landing.product.contractWedding',
     date: d(5, 2),
     statusKey: 'landing.product.statusSigned',
@@ -95,14 +96,14 @@ export const PAYMENTS: {
   tone: ChipTone;
 }[] = [
   {
-    name: 'Lena & Kaan',
+    name: COUPLE,
     typeKey: 'landing.product.payDepositSepa',
     amountCents: 48_000,
     status: { key: 'landing.product.statusReceived' },
     tone: 'green',
   },
   {
-    name: 'Lena & Kaan',
+    name: COUPLE,
     typeKey: 'landing.product.payBalance',
     amountCents: 192_000,
     status: { key: 'landing.product.statusDue', due: d(7, 19) },
@@ -135,7 +136,7 @@ export const INVOICES: {
 }[] = [
   {
     number: 'RE-2026-041',
-    name: 'Lena & Kaan',
+    name: COUPLE,
     amountCents: 240_000,
     statusKey: 'landing.product.statusPartlyPaid',
     tone: 'amber',
@@ -163,13 +164,16 @@ export const INVOICES: {
   },
 ];
 
-/** The dates the hero card and the workflow cite. */
+/** The one booking the hero and the five steps follow. */
 export const SAMPLE = {
+  studio: STUDIO,
+  couple: COUPLE,
+  client: CLIENT,
   weddingDate: d(7, 12),
   contractSigned: d(5, 2),
   depositCents: 48_000,
-  // One booking told three times (hero card, gallery, workflow): one count,
-  // or the page contradicts itself.
+  // Told twice (the gallery step's figure and the gallery it pictures): one
+  // count, or the page contradicts itself.
   galleryPhotos: 248,
   /** The shoot slot the client picked — the "Booking" step's data. */
   shootAt: new Date(2026, 6, 12, 14, 0),

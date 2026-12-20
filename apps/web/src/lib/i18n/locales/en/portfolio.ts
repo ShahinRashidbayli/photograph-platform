@@ -14,7 +14,7 @@ export const portfolio = {
   'portfolio.stat.draft': 'Draft',
 
   'portfolio.upload.button': 'Upload photos',
-  'portfolio.upload.dropHint': 'Drop JPG, PNG, or WebP here — or use',
+  'portfolio.upload.dropHint': 'Drop JPG, PNG, WebP or AVIF here — or use',
   'portfolio.upload.dropHintTail': 'above. Max 25 MB per file.',
   'portfolio.upload.inProgress': 'Uploading {count}',
   'portfolio.upload.done': 'Done ✓',

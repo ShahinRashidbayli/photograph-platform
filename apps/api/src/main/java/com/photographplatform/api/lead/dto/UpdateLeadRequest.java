@@ -3,6 +3,7 @@ package com.photographplatform.api.lead.dto;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
@@ -19,6 +20,10 @@ import java.time.LocalDate;
  * {@code score} and component scores aren't editable either; status is
  * managed by the transition endpoints, and score is derived from the
  * editable inputs so it'll re-compute automatically.
+ *
+ * <p>{@code eventType} and {@code budgetRange} are held to the same vocabulary
+ * as {@link CreateLeadRequest}; {@code eventDate} is not held to the future,
+ * because a lead is still corrected after its day.
  */
 public record UpdateLeadRequest(
     @NotBlank(message = "Name is required")
@@ -37,11 +42,11 @@ public record UpdateLeadRequest(
     LocalDate eventDate,
 
     @NotBlank(message = "Event type is required")
-    @Size(max = 50, message = "Event type must be at most 50 characters")
+    @Pattern(regexp = CreateLeadRequest.EVENT_TYPES, message = "Unknown event type")
     String eventType,
 
     @NotBlank(message = "Budget range is required")
-    @Size(max = 30, message = "Budget range must be at most 30 characters")
+    @Pattern(regexp = CreateLeadRequest.BUDGET_RANGES, message = "Unknown budget range")
     String budgetRange,
 
     @Size(max = 4000, message = "Message must be at most 4000 characters")

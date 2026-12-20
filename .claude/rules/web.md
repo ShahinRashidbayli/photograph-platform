@@ -54,17 +54,18 @@ paths:
   highlights on hover must be a link. Static style objects use `var(--ui-ink)` /
   `var(--ui-paper)`.
 - **Landing page** (`app/LandingPage.tsx` + `app/_landing/*`) is the one exception: its own
-  palette (warm paper, ink, charcoal — no accent hue; colour comes from the photos) as
-  `--lp-*` vars and `.lp-*` classes in `globals.css`, and its own faces
-  (`_landing/fonts.ts`, route-scoped); previews take `--pv-*`, which follow the theme
-  (the hero's booking page keeps the light set in both). Each band declares `data-tone`:
-  the nav, hero, photo grid and every other section follow the theme (`theme`); the
-  closing band/footer is dark in both (`dark`). The auth brand panel (no `data-tone`) is
-  dark in both too. The light look keys off that attribute and `html[data-theme]`, never
-  the theme store (the server
-  renders the store's light default, so a dark first paint would be wrong until
-  hydration); what differs by theme beyond colour — the hero's photograph, the nav's
-  mark — is in the markup twice, marked `data-theme-only`. `landing.claims.test.tsx`
+  palette (warm light grey with white surfaces, warm charcoal in dark, ink text, one
+  muted olive accent for the asks, the italic halves of headings and the step numbers)
+  as `--lp-*` vars and `.lp-*` classes in `globals.css`, a faint fixed dot grid behind
+  the page (none in the footer), and its own faces (`_landing/fonts.ts`, route-scoped;
+  Cormorant with its real italic for headings). The product pictures, the hero's booking
+  page included, follow the theme. Each band declares `data-tone`: the nav, hero, every
+  section and the footer follow the theme (`theme`); only the closing band, words on a
+  photograph, is dark in both (`dark`). The auth brand panel (no `data-tone`) is dark in
+  both too. The light look keys off that attribute and `html[data-theme]`, never the
+  theme store (the server renders the store's light default, so a dark first paint would
+  be wrong until hydration); what differs by theme beyond colour — the logo — is in the
+  markup twice, marked `data-theme-only`. `landing.claims.test.tsx`
   pins the declarations and `landing.palette.test.ts` holds the listed text pairs to
   WCAG AA per theme. Plan rows come from `PLAN_TIERS`;
   claims are pinned in `landing.claims.test.tsx` — never picture a feature the product

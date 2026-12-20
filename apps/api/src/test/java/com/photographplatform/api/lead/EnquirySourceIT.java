@@ -87,7 +87,7 @@ class EnquirySourceIT extends IntegrationTestBase {
         body.put("email", "emma@example.test");
         body.put("eventDate", LocalDate.now().plusDays(90).toString());
         body.put("eventType", "WEDDING");
-        body.put("budgetRange", "1000_2000");
+        body.put("budgetRange", "OVER_1000");
         body.put("ref", ref);
         return rest.exchange("/api/public/leads/" + SUBDOMAIN, HttpMethod.POST,
             new HttpEntity<>(body), new ParameterizedTypeReference<>() { });

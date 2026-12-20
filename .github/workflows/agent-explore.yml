@@ -234,7 +234,7 @@ jobs:
       - name: Take the screenshots from the explore job
         # A pattern, not a name, so a run with no screenshots finds nothing
         # and carries on.
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: explore-evidence
           path: /tmp/evidence

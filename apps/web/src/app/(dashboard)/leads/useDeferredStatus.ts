@@ -15,7 +15,9 @@ export const UNDO_WINDOW_MS = 6000;
  * back (a REPLIED lead never returns to NEW; see `LeadStatus` on the API). So
  * the change is held here for {@link UNDO_WINDOW_MS}: the inbox already shows
  * it, "Undo" simply drops it, and only then is it sent. Leaving the page
- * sends whatever is still held rather than losing it.
+ * sends whatever is still held rather than losing it: leaving the screen on
+ * unmount, and reloading or closing the tab on `pagehide`, which unmounts
+ * nothing — a decline made inside the window used to be lost there.
  *
  * <p>A client's request is not routed through here at all: the server emails
  * them with the decision, so it is made on the spot in the Personal note
@@ -38,7 +40,7 @@ export function useDeferredStatus(onError: (_error: unknown, _change: PendingSta
   }, []);
 
   const send = useCallback(
-    (change: PendingStatus) => {
+    (change: PendingStatus, keepalive = false) => {
       const k = key(change);
       timers.current.delete(k);
       // Stays "pending" until the server answers, so the row does not jump
@@ -46,11 +48,17 @@ export function useDeferredStatus(onError: (_error: unknown, _change: PendingSta
       const settle = { onSettled: () => drop(k) };
       const fail = (err: unknown) => onErrorRef.current(err, change);
       if (change.kind === 'lead') {
-        mutateLead({ id: change.id, status: change.status }, { ...settle, onError: fail });
+        mutateLead(
+          { id: change.id, status: change.status, keepalive },
+          { ...settle, onError: fail }
+        );
       } else {
         // Not reached from the inbox today (see above); kept so a held
         // inquiry decline is still sent rather than dropped.
-        mutateInquiry({ id: change.id, status: 'REJECTED' }, { ...settle, onError: fail });
+        mutateInquiry(
+          { id: change.id, status: 'REJECTED', keepalive },
+          { ...settle, onError: fail }
+        );
       }
     },
     [mutateLead, mutateInquiry, drop]
@@ -83,20 +91,31 @@ export function useDeferredStatus(onError: (_error: unknown, _change: PendingSta
     [drop]
   );
 
-  // Leaving the page sends what is still held — an undo window is a grace
-  // period, not a way to lose the photographer's reply.
-  useEffect(() => {
-    const t = timers.current;
-    const h = held.current;
-    return () => {
-      for (const [k, timer] of t) {
+  /** Sends everything still held, now. */
+  const flush = useCallback(
+    (keepalive: boolean) => {
+      for (const [k, timer] of timers.current) {
         clearTimeout(timer);
-        const change = h.get(k);
-        if (change) send(change);
+        const change = held.current.get(k);
+        if (change) send(change, keepalive);
       }
-      t.clear();
+      timers.current.clear();
+    },
+    [send]
+  );
+
+  // Leaving sends what is still held — an undo window is a grace period, not
+  // a way to lose the photographer's reply. A page being unloaded cancels an
+  // ordinary request, so that one goes out with `keepalive`. `pagehide`, not
+  // `beforeunload`: it also fires when a phone browser discards the tab.
+  useEffect(() => {
+    const onPageHide = () => flush(true);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      flush(false);
     };
-  }, [send]);
+  }, [flush]);
 
   return { pending, schedule, undo };
 }

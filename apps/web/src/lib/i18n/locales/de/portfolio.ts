@@ -11,7 +11,7 @@ export const portfolio: Record<keyof EnPortfolio, string> = {
   'portfolio.stat.draft': 'Entwurf',
 
   'portfolio.upload.button': 'Fotos hochladen',
-  'portfolio.upload.dropHint': 'JPG, PNG oder WebP hier ablegen — oder',
+  'portfolio.upload.dropHint': 'JPG, PNG, WebP oder AVIF hier ablegen — oder',
   'portfolio.upload.dropHintTail': 'oben nutzen. Max. 25 MB pro Datei.',
   'portfolio.upload.inProgress': '{count} werden hochgeladen',
   'portfolio.upload.done': 'Fertig ✓',

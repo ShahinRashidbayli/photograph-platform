@@ -38,7 +38,7 @@ public class R2Config {
      * values, so it is safe in a log.
      */
     @PostConstruct
-    void validateCredentials() {
+    void requireStorageConfigured() {
         List<String> missing = new ArrayList<>();
         if (isBlank(props.getEndpoint())) {
             missing.add("R2_ENDPOINT");

@@ -39,12 +39,21 @@ if [ -z "$value" ]; then
 fi
 
 # One line, three numbers, or nothing at all when the value is not that shape.
-if ! read -r used resets_at seen_at < <(jq -r '
-    select((.used | type) == "number"
+# Slurped, so a value holding a second JSON document is not judged by its
+# first one alone.
+if ! read -r used resets_at seen_at < <(jq -rs '
+    select(length == 1) | .[0]
+    | select((.used | type) == "number"
        and (.resets_at | type) == "number"
        and (.seen_at | type) == "number")
     | "\(.used) \(.resets_at | floor) \(.seen_at | floor)"' <<< "$value" 2>/dev/null); then
   echo "closed: CLAUDE_WEEKLY_USAGE is not {used, resets_at, seen_at} numbers."
+  exit 1
+fi
+
+# A seen_at from the future would keep a frozen value fresh for ever.
+if [ "$seen_at" -gt "$now" ]; then
+  echo "closed: the weekly usage was seen in the future. Check the clock that set it."
   exit 1
 fi
 

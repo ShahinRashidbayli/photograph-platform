@@ -81,7 +81,13 @@ describe('BookingsPage deep link', () => {
         })
       ),
       http.get('/api/analytics/summary', () =>
-        HttpResponse.json({ year: 2027, bookedCents: 0, invoicedCents: 0, collectedCents: 0 })
+        HttpResponse.json({
+          year: 2027,
+          bookedCents: 0,
+          invoicedCents: 0,
+          collectedCents: 0,
+          billableBookingsThisMonth: 0,
+        })
       ),
       // Everything else the page loads alongside, answered empty.
       ...['/api/galleries', '/api/packages', '/api/resources', '/api/bookings/:id/invoices'].map(
@@ -175,7 +181,13 @@ describe('BookingsPage declining an enquiry', () => {
         })
       ),
       http.get('/api/analytics/summary', () =>
-        HttpResponse.json({ year: 2027, bookedCents: 0, invoicedCents: 0, collectedCents: 0 })
+        HttpResponse.json({
+          year: 2027,
+          bookedCents: 0,
+          invoicedCents: 0,
+          collectedCents: 0,
+          billableBookingsThisMonth: 0,
+        })
       ),
       ...[
         '/api/galleries',

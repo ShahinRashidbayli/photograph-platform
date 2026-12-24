@@ -116,7 +116,7 @@ describe('nothing unbuilt is promised', () => {
     asLocale(lang);
     const { container } = render(<LandingPage />);
     expect(container.textContent).not.toMatch(
-      /free times|freien? Zeiten|books itself|trägt sich selbst ein|picks? a slot|wählt einen Termin|online.booking|Online-Buchung/i
+      /free times|freien? Zeiten|books itself|trägt sich selbst ein|picks? a slot|wählt einen Termin|Termin (aus)?wählen|online.?booking|Online-?Buchung/i
     );
   });
 

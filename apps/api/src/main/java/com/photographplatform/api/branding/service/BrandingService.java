@@ -2,6 +2,7 @@ package com.photographplatform.api.branding.service;
 
 import com.photographplatform.api.auth.service.AvatarUrlResolver;
 import com.photographplatform.api.branding.dto.BrandingResponse;
+import com.photographplatform.api.branding.dto.CustomerBrandingResponse;
 import com.photographplatform.api.branding.dto.UpdateBrandingRequest;
 import com.photographplatform.api.common.exception.NotFoundException;
 import com.photographplatform.api.entitlement.domain.Capability;
@@ -25,14 +26,16 @@ import org.springframework.transaction.annotation.Transactional;
  * anonymous, has no plan of their own, and the studio's plan is not something
  * to disclose on a public page.
  *
- * <p>So the read path answers with whatever the tenant has stored plus a
- * {@code whiteLabel} flag saying whether the platform's name comes off. A
- * studio that sets a logo and then downgrades keeps its logo and gets the
- * "Powered by" line back, which is the honest outcome: they stop paying for the
- * part they stopped paying for, not for the part they uploaded.
+ * <p>So the owner's read ({@link #forTenant}) answers with whatever the tenant
+ * has stored plus a {@code whiteLabel} flag saying whether the platform's name
+ * comes off.
  *
- * <p>The one gated read is {@link #logoUrlForSubdomain}, the stable logo URL
- * behind Customer messages; its javadoc says why.
+ * <p>What a Customer sees ({@link #forCustomers}, {@link #logoUrlForSubdomain})
+ * carries the logo only while the plan has the capability: the logo on client
+ * pages is what Studio sells, so a studio that downgrades gets its pages and
+ * the "Powered by" line back as they were. The decision is made here, not by
+ * the web, so the four Customer surfaces and the Customer messages cannot
+ * disagree about it.
  */
 @Service
 public class BrandingService {
@@ -54,12 +57,39 @@ public class BrandingService {
         this.publicTenantResolver = publicTenantResolver;
     }
 
-    /** What a tenant's client-facing surfaces should wear. */
+    /** The stored logo and colour, for the owner's settings screen. */
     @Transactional(readOnly = true)
     public BrandingResponse forTenant(UUID tenantId) {
         Tenant tenant = tenantRepository.findById(tenantId)
             .orElseThrow(() -> new NotFoundException("Studio not found"));
         return toResponse(tenant);
+    }
+
+    /**
+     * What the pages a Customer sees should wear: the public portfolio, the
+     * request form, the gallery and the Customer portal.
+     *
+     * <p>{@code logoUrl} is null unless the plan has {@code WHITE_LABEL_BRANDING}
+     * and the stored key is a logo object this studio's presign could have
+     * minted: the same rule as {@link #logoUrlForSubdomain}, so a page never
+     * shows a logo that the Customer's emails would not.
+     */
+    @Transactional(readOnly = true)
+    public BrandingResponse forCustomers(UUID tenantId) {
+        return customerBranding(tenantRepository.findById(tenantId)
+            .orElseThrow(() -> new NotFoundException("Studio not found")));
+    }
+
+    /**
+     * The signed-in Customer's studio, for the portal's heading: the name the
+     * public pages print and {@link #forCustomers}.
+     */
+    @Transactional(readOnly = true)
+    public CustomerBrandingResponse forCustomerOf(UUID tenantId) {
+        Tenant tenant = tenantRepository.findById(tenantId)
+            .orElseThrow(() -> new NotFoundException("Studio not found"));
+        String studioName = publicTenantResolver.requirePhotographer(tenant.getSubdomain()).displayName();
+        return new CustomerBrandingResponse(studioName, customerBranding(tenant));
     }
 
     /**
@@ -88,11 +118,7 @@ public class BrandingService {
     @Transactional(readOnly = true)
     public String logoUrlForSubdomain(String subdomain) {
         Tenant tenant = publicTenantResolver.requireBySubdomain(subdomain);
-        String key = tenant.getLogoKey();
-        String url = entitlementService.forTenant(tenant).has(Capability.WHITE_LABEL_BRANDING)
-            && tenant.hasOwnLogoObject()
-            ? urlResolver.resolve(key)
-            : null;
+        String url = customerLogoUrl(tenant, isWhiteLabel(tenant));
         if (url == null) {
             throw new NotFoundException("Logo not found");
         }
@@ -125,12 +151,26 @@ public class BrandingService {
         return toResponse(tenant);
     }
 
+    private BrandingResponse customerBranding(Tenant tenant) {
+        boolean whiteLabel = isWhiteLabel(tenant);
+        return new BrandingResponse(customerLogoUrl(tenant, whiteLabel), tenant.getBrandColor(), whiteLabel);
+    }
+
+    private boolean isWhiteLabel(Tenant tenant) {
+        return entitlementService.forTenant(tenant).has(Capability.WHITE_LABEL_BRANDING);
+    }
+
+    /** The one rule for a logo in front of a Customer; null when there is none to show. */
+    private String customerLogoUrl(Tenant tenant, boolean whiteLabel) {
+        return whiteLabel && tenant.hasOwnLogoObject() ? urlResolver.resolve(tenant.getLogoKey()) : null;
+    }
+
     private BrandingResponse toResponse(Tenant tenant) {
         return new BrandingResponse(
             // Re-signed on every read, never stored: these URLs expire.
             urlResolver.resolve(tenant.getLogoKey()),
             tenant.getBrandColor(),
-            entitlementService.forTenant(tenant).has(Capability.WHITE_LABEL_BRANDING));
+            isWhiteLabel(tenant));
     }
 
     private static String blankToNull(String value) {

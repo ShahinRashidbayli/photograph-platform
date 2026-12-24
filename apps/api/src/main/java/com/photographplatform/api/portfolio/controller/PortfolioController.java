@@ -46,10 +46,11 @@ public class PortfolioController {
      *
      * <p>Read outside the capability gate: the visitor is anonymous and has no
      * plan of their own, and the studio's tier is not something to publish. The
-     * `whiteLabel` flag is what decides whether the footer keeps our name.
+     * `whiteLabel` flag is what decides whether the footer keeps our name, and
+     * `logoUrl` is set only when the plan puts the studio's logo on this page.
      */
     private BrandingResponse brandingFor(Tenant tenant) {
-        return brandingService.forTenant(tenant.getId());
+        return brandingService.forCustomers(tenant.getId());
     }
 
     @GetMapping("/public/portfolio/{subdomain}")

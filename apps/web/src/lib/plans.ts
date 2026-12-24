@@ -65,7 +65,7 @@ export const PLAN_TIERS: {
     features: [
       { labelKey: 'landing.price.f.portfolioWebsite' },
       { labelKey: 'landing.price.f.leadMgmt' },
-      { labelKey: 'landing.price.f.onlineBookings' },
+      { labelKey: 'landing.price.f.bookingRequests' },
       { labelKey: 'landing.price.f.crm' },
       { labelKey: 'landing.price.f.stripeDeposits', footnote: true },
       { labelKey: 'landing.price.f.retention60' },

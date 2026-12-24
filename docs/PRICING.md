@@ -51,7 +51,7 @@ Stripe Connect Express; the two rows below moved to ✅ and the landing page's
 |---|---|---|
 | Starter | Portfolio & website | ✅ |
 | Starter | Lead management | ✅ |
-| Starter | Online bookings | ✅ |
+| Starter | Booking requests & calendar | ✅ the Customer sends an Enquiry with a preferred date; the Studio accepts it into a booking. No self-booking: there is no availability or slot model |
 | Starter | Client management | ✅ |
 | Starter | Stripe deposits* | ✅ card + SEPA on Connect Express, with the 2% commission (§4) |
 | Starter | Galleries online 60 days | ✅ shipped 2026-08-22 — set at delivery from the plan, warned, expired and purged by the retention job (ADR-001) |

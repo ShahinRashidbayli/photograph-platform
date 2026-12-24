@@ -108,6 +108,28 @@ describe('nothing unbuilt is promised', () => {
       /most popular|am beliebtesten|made in germany|legally binding|rechtsverbindlich/i
     );
   });
+
+  // The booking chapter said "the date books itself" from "your free times",
+  // and Starter sold "online booking". There is no availability or slot model:
+  // the client sends an enquiry with a preferred date and the studio accepts it.
+  it.each(['en', 'de'] as const)('never says the client books a time on their own (%s)', (lang) => {
+    asLocale(lang);
+    const { container } = render(<LandingPage />);
+    expect(container.textContent).not.toMatch(
+      /free times|freien? Zeiten|books itself|trägt sich selbst ein|picks? a slot|wählt einen Termin|online.booking|Online-Buchung/i
+    );
+  });
+
+  it.each([
+    ['en', 'Booking requests & calendar', 'Accepted, in the calendar.'],
+    ['de', 'Buchungsanfragen & Kalender', 'Angenommen, im Kalender.'],
+  ] as const)('says the studio accepts the enquiry into a booking (%s)', (lang, row, head) => {
+    asLocale(lang);
+    const { container } = render(<LandingPage />);
+    expect(rowOf(row)).toBeInTheDocument();
+    const chapter = container.querySelector('#step-booking') as HTMLElement;
+    expect(within(chapter).getByRole('heading')).toHaveTextContent(head);
+  });
 });
 
 describe('the page carries no photo credits', () => {

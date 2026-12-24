@@ -1,5 +1,7 @@
 package com.photographplatform.api.billing;
 
+import com.stripe.model.Subscription;
+import com.stripe.net.ApiResource;
 import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
 import javax.crypto.Mac;
@@ -53,6 +55,28 @@ final class StripeEventFixture {
         String eventId, String type, String subscriptionId, String customerId,
         String tenantId, String priceId, String status, long currentPeriodEnd) {
 
+        return """
+            {"id":"%s","object":"event","api_version":"2019-05-16","type":"%s",
+             "data":{"object":%s}}""".formatted(eventId, type, subscriptionJson(
+                 subscriptionId, customerId, tenantId, priceId, status, currentPeriodEnd));
+    }
+
+    /**
+     * The subscription as {@code subscriptions().retrieve} returns it: what
+     * Stripe holds now, which the webhook applies instead of the event's copy.
+     */
+    static Subscription subscription(
+        String subscriptionId, String customerId, String tenantId,
+        String priceId, String status, long currentPeriodEnd) {
+        return ApiResource.GSON.fromJson(subscriptionJson(
+            subscriptionId, customerId, tenantId, priceId, status, currentPeriodEnd),
+            Subscription.class);
+    }
+
+    private static String subscriptionJson(
+        String subscriptionId, String customerId, String tenantId,
+        String priceId, String status, long currentPeriodEnd) {
+
         String metadata = tenantId == null ? "{}" : "{\"tenant_id\":\"" + tenantId + "\"}";
         String items = priceId == null
             ? "{\"object\":\"list\",\"data\":[]}"
@@ -64,10 +88,8 @@ final class StripeEventFixture {
               }]}""".formatted(currentPeriodEnd, priceId);
 
         return """
-            {"id":"%s","object":"event","api_version":"2019-05-16","type":"%s",
-             "data":{"object":{
-                "id":"%s","object":"subscription","customer":"%s",
-                "status":"%s","metadata":%s,"items":%s
-             }}}""".formatted(eventId, type, subscriptionId, customerId, status, metadata, items);
+            {"id":"%s","object":"subscription","customer":"%s",
+             "status":"%s","metadata":%s,"items":%s}"""
+            .formatted(subscriptionId, customerId, status, metadata, items);
     }
 }

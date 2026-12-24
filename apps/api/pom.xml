@@ -212,8 +212,9 @@
 
         <!-- openhtmltopdf — renders the invoice/contract HTML templates (built
              the same way EmailTemplate.java builds emails) to PDF/A-ready
-             output. Apache-2.0, pure Java, no native deps or income-based
-             licensing (unlike the .NET-side QuestPDF the spec names). -->
+             output. LGPL-2.1-or-later (per its published POM, not Apache-2.0),
+             used unmodified as a library; pure Java, no native deps or
+             income-based licensing (unlike the .NET-side QuestPDF the spec names). -->
         <dependency>
             <groupId>io.github.openhtmltopdf</groupId>
             <artifactId>openhtmltopdf-pdfbox</artifactId>

@@ -5,8 +5,9 @@ import { useTranslation } from '@/lib/i18n';
 import { STOCK } from './stock';
 
 /**
- * What the photographer's client gets, beside one photograph: the three
- * questions a photographer is asked about it, answered as the FAQ does.
+ * What the photographer's client gets, beside one photograph. Two lines of
+ * its own: the FAQ further down answers the same questions as questions, and
+ * the languages line sits in the German-market sheet right after it.
  */
 export function ClientSide() {
   const { t } = useTranslation();
@@ -29,15 +30,11 @@ export function ClientSide() {
           <dl className="lp-client-list">
             <div>
               <dt>{t('landing.gallery.linkTitle')}</dt>
-              <dd>{t('landing.faq.accountA')}</dd>
+              <dd>{t('landing.client.linkText')}</dd>
             </div>
             <div>
               <dt>{t('landing.gallery.retentionTitle')}</dt>
-              <dd>{t('landing.faq.expiryA')}</dd>
-            </div>
-            <div>
-              <dt>{t('landing.de.languagesTitle')}</dt>
-              <dd>{t('landing.de.languagesText')}</dd>
+              <dd>{t('landing.client.retentionText')}</dd>
             </div>
           </dl>
         </div>

@@ -130,6 +130,7 @@ class EndpointRoleMatrixIT extends IntegrationTestBase {
         staffOnly("POST /api/billing/checkout");
         staffOnly("POST /api/billing/dev-plan");
         staffOnly("POST /api/billing/portal");
+        staffOnly("POST /api/billing/plan-change");
         staffOnly("POST /api/bookings");
         staffOnly("GET /api/bookings/conflicts");
         staffOnly("GET /api/bookings/{bookingId}/contracts");

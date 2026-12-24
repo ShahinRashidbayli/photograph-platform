@@ -51,6 +51,7 @@ export const settings: Record<keyof EnSettings, string> = {
   'settings.subscription.manage': 'Abo verwalten',
   'settings.subscription.choose': '{plan} wählen',
   'settings.subscription.currentPlan': '{plan} (aktuell)',
+  'settings.subscription.subscribeTo': '{plan} abonnieren',
   'settings.subscription.yearly': 'Jährlich zahlen',
   'settings.subscription.switchTo': 'Zu {plan} wechseln',
   'settings.subscription.devSwitchWarning':
@@ -60,6 +61,8 @@ export const settings: Record<keyof EnSettings, string> = {
   'settings.subscription.loadError': 'Abo konnte nicht geladen werden.',
   'settings.subscription.checkoutError':
     'Checkout konnte nicht geöffnet werden. Bitte erneut versuchen.',
+  'settings.subscription.alreadySubscribed':
+    'Dieses Studio hat bereits ein Abo. Wähle unten einen anderen Tarif, um zu wechseln, oder öffne „Abo verwalten“.',
   'settings.subscription.portalError':
     'Abo-Portal konnte nicht geöffnet werden. Bitte erneut versuchen.',
 

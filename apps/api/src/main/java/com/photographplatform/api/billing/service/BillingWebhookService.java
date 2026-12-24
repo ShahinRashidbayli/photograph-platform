@@ -4,6 +4,7 @@ import com.photographplatform.api.audit.service.AuditService;
 import com.photographplatform.api.billing.config.BillingProperties;
 import com.photographplatform.api.common.cache.GateCache;
 import com.photographplatform.api.common.exception.ConflictException;
+import com.photographplatform.api.common.logging.LogFields;
 import com.photographplatform.api.payment.repository.ProcessedStripeEventRepository;
 import com.photographplatform.api.tenant.domain.Plan;
 import com.photographplatform.api.tenant.domain.SubscriptionStatus;
@@ -135,6 +136,21 @@ public class BillingWebhookService {
             return;
         }
         Tenant tenant = resolved.get();
+
+        // One Studio, one subscription. While the stored one is live, an event
+        // about another — a duplicate checkout, one made by hand in the
+        // dashboard — must not replace it: its deletion would otherwise lock a
+        // Studio that is still paying. A new subscription after the stored one
+        // has ended is the normal resubscribe and goes through. The claim
+        // stands; a retry would decide the same.
+        if (tenant.hasLiveSubscription()
+            && !tenant.getStripeSubscriptionId().equals(subscription.getId())) {
+            LOG.atWarn()
+                .addKeyValue(LogFields.TENANT_ID, tenant.getId())
+                .log("Ignoring {} for Stripe subscription {}: the tenant's live subscription is {}",
+                    eventType, subscription.getId(), tenant.getStripeSubscriptionId());
+            return;
+        }
 
         SubscriptionStatus status = "customer.subscription.deleted".equals(eventType)
             // Stripe sends the subscription's last status on the delete event,

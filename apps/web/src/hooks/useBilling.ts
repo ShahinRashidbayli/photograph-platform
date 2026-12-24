@@ -23,6 +23,12 @@ export interface BillingStatus {
   currentPeriodEnd: string | null;
   subscriptionConfigured: boolean;
   manageable: boolean;
+  /**
+   * A Stripe subscription exists that may still bill (Stripe's trial
+   * included, our own not). A plan change then goes through the portal;
+   * checkout would open a second subscription and is refused.
+   */
+  liveSubscription: boolean;
   writable: boolean;
   /** Deployment has enabled unbilled plan changes — development only. */
   devPlanSwitch: boolean;
@@ -92,6 +98,17 @@ export function useStartCheckout() {
 export function useOpenBillingPortal() {
   return useMutation({
     mutationFn: async () => (await api.post<{ url: string }>('/api/billing/portal')).data.url,
+  });
+}
+
+/**
+ * Opens the billing portal on the confirmation of a switch to another plan —
+ * how a Studio with a live subscription changes plan.
+ */
+export function useOpenPlanChange() {
+  return useMutation({
+    mutationFn: async (input: { plan: BillingStatus['plan']; interval: 'MONTHLY' | 'YEARLY' }) =>
+      (await api.post<{ url: string }>('/api/billing/plan-change', input)).data.url,
   });
 }
 

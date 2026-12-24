@@ -98,7 +98,7 @@ export const landing: Record<keyof EnLanding, string> = {
   'landing.gallery.alt.steps': 'Ihre Schuhe auf dem Holzsteg',
   'landing.gallery.meta': '{count} Fotos · Online bis {date}',
   'landing.gallery.downloadAll': 'Alle herunterladen',
-  'landing.gallery.linkTitle': 'Ein Link, kein Konto',
+  'landing.gallery.linkTitle': 'Im Browser, ohne Anmeldung',
   'landing.gallery.retentionTitle': 'Online, so lange Ihr Tarif es sagt',
 
   // ── Ablauf ───────────────────────────────────────────────────────────────
@@ -133,6 +133,12 @@ export const landing: Record<keyof EnLanding, string> = {
   'landing.story.justBooked': 'Neu gebucht',
   'landing.client.title': 'Für Ihre Kunden: ',
   'landing.client.titleEm': 'ein Link, kein Konto.',
+  // Its own copy, not the FAQ's answers: those open with "Nein." to a
+  // question this section does not ask, and the FAQ sits further down.
+  'landing.client.linkText':
+    'Ihre Kunden öffnen die Galerie über einen privaten Link und laden Bilder einzeln oder als ZIP herunter.',
+  'landing.client.retentionText':
+    'Vor dem Ablauf erinnert eine E-Mail Ihre Kunden ans Herunterladen. Danach ist die Galerie offline.',
   'landing.de.title': 'Für den deutschen Markt gebaut.',
   'landing.de.dsgvoTitle': 'DSGVO-konform',
   'landing.de.dsgvoText': 'Aufbewahrungsfristen und Löschung eingebaut.',

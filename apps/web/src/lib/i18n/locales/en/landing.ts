@@ -104,7 +104,7 @@ export const landing = {
   'landing.gallery.alt.steps': 'Their shoes on the boardwalk',
   'landing.gallery.meta': '{count} photos · Online until {date}',
   'landing.gallery.downloadAll': 'Download all',
-  'landing.gallery.linkTitle': 'One link, no account',
+  'landing.gallery.linkTitle': 'In the browser, no sign-up',
   'landing.gallery.retentionTitle': 'Online as long as your plan says',
 
   // ── The five steps ───────────────────────────────────────────────────────
@@ -142,12 +142,18 @@ export const landing = {
   'landing.story.justBooked': 'Just booked',
   'landing.client.title': 'For your clients: ',
   'landing.client.titleEm': 'one link, no account.',
+  // Its own copy, not the FAQ's answers: those open with "No." to a
+  // question this section does not ask, and the FAQ sits further down.
+  'landing.client.linkText':
+    'Your clients open the gallery from a private link and download pictures one by one or as a ZIP.',
+  'landing.client.retentionText':
+    'Before it expires, an email reminds your clients to download. Then the gallery goes offline.',
   'landing.de.title': 'Built for the German market.',
-  'landing.de.dsgvoTitle': 'DSGVO-konform',
+  'landing.de.dsgvoTitle': 'GDPR-compliant',
   'landing.de.dsgvoText': 'Retention limits and deletion built in.',
-  'landing.de.gobdTitle': 'GoBD-konforme Rechnungen',
+  'landing.de.gobdTitle': 'GoBD-compliant invoices',
   'landing.de.gobdText': 'Created straight from the booking.',
-  'landing.de.smallBusinessTitle': 'Kleinunternehmer',
+  'landing.de.smallBusinessTitle': 'Small-business scheme',
   'landing.de.smallBusinessText': 'Invoices under §\u00a019 UStG.',
   'landing.de.languagesTitle': 'German and English',
   'landing.de.languagesText': 'Switchable for you and your clients.',

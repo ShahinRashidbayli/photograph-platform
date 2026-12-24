@@ -120,8 +120,8 @@ export function yearSummaryKey() {
 }
 
 /**
- * Booked, Invoiced and Collected for the current year: the dashboard tiles and
- * the bookings overview. On every plan; unlike `useAnalytics`, the endpoint
+ * Booked, Invoiced and Collected for the current year, and this month's
+ * Billable bookings: the dashboard tiles and the bookings overview. On every plan; unlike `useAnalytics`, the endpoint
  * has no plan gate.
  *
  * <p>Booking, invoice and payment mutations invalidate it. `staleTime: 0` is

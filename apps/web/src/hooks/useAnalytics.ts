@@ -97,6 +97,8 @@ export interface YearSummary {
   invoicedCents: number;
   /** The payments that arrived this year — the report's year total. */
   collectedCents: number;
+  /** The Billable bookings with a shoot this month (Europe/Berlin), past days included. */
+  billableBookingsThisMonth: number;
 }
 
 /**

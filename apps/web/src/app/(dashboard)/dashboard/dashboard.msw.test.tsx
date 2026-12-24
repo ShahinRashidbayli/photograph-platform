@@ -47,6 +47,7 @@ function fakeSummary(summary: {
   bookedCents: number;
   invoicedCents: number;
   collectedCents: number;
+  billableBookingsThisMonth: number;
 }) {
   server.use(http.get('/api/analytics/summary', () => HttpResponse.json(summary)));
 }
@@ -65,6 +66,10 @@ async function tile(label: string): Promise<HTMLElement> {
  * counted enquiries at one point and disagreed with the bookings screen at
  * another. The bookings below would add up to other figures, so a tile that
  * matches the summary can only have come from the server.
+ *
+ * <p>"Bookings this month" is the summary's Billable count for the month. The
+ * page used to count every booking from the first of the month on, so next
+ * year's, cancelled and dev demo bookings were in it.
  *
  * <p>The upcoming list and its count keep the rule of "every booking that is
  * still on": an enquiry still ahead is still something to look at.
@@ -87,6 +92,7 @@ describe('DashboardPage', () => {
       bookedCents: 812_000,
       invoicedCents: 640_500,
       collectedCents: 415_200,
+      billableBookingsThisMonth: 2,
     });
   });
   afterEach(() => useAuthStore.setState({ user: null }));
@@ -130,7 +136,13 @@ describe('DashboardPage', () => {
   });
 
   it('shows a year with nothing in it yet as zero, not as missing', async () => {
-    fakeSummary({ year: 2027, bookedCents: 0, invoicedCents: 0, collectedCents: 0 });
+    fakeSummary({
+      year: 2027,
+      bookedCents: 0,
+      invoicedCents: 0,
+      collectedCents: 0,
+      billableBookingsThisMonth: 0,
+    });
     renderWithProviders(<DashboardPage />, { lang: 'en' });
 
     for (const label of ['Booked', 'Invoiced', 'Collected']) {
@@ -155,5 +167,36 @@ describe('DashboardPage', () => {
     expect(screen.getByText('Maria Weber')).toBeInTheDocument();
     expect(screen.queryByText('Lea Brandt')).not.toBeInTheDocument();
     expect(screen.getByText('2 upcoming in total')).toBeInTheDocument();
+  });
+
+  it('counts this month from the summary, not from the booking list', async () => {
+    server.use(
+      http.get('/api/photographerBookings', () =>
+        HttpResponse.json([
+          booking('b1', 'Maria Weber', 'CONFIRMED', 100_000, 0),
+          { ...booking('b4', 'Tom Berger', 'CONFIRMED', 90_000, 0), eventDate: inDays(400) },
+          booking('b3', 'Lea Brandt', 'CANCELLED', 30_000, 0),
+        ])
+      )
+    );
+    fakeSummary({
+      year: 2026,
+      bookedCents: 100_000,
+      invoicedCents: 0,
+      collectedCents: 0,
+      billableBookingsThisMonth: 1,
+    });
+    renderWithProviders(<DashboardPage />, { lang: 'de' });
+
+    const thisMonth = await tile('Buchungen diesen Monat');
+    expect(await within(thisMonth).findByText('1')).toBeInTheDocument();
+  });
+
+  it('shows a dash for this month when the summary cannot be read', async () => {
+    server.use(http.get('/api/analytics/summary', () => new HttpResponse(null, { status: 500 })));
+    renderWithProviders(<DashboardPage />, { lang: 'en' });
+
+    expect(await screen.findByText('Maria Weber')).toBeInTheDocument();
+    expect(await within(await tile('Bookings this month')).findByText('—')).toBeInTheDocument();
   });
 });

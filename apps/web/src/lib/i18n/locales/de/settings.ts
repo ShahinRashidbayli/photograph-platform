@@ -183,7 +183,7 @@ export const settings: Record<keyof EnSettings, string> = {
   // ── Team / Plätze ─────────────────────────────────────────────────────────
   'settings.branding.title': 'Ihr Branding',
   'settings.branding.description':
-    'Ihr Logo und Ihre Farbe auf den Seiten, die Ihre Kunden sehen — Portfolio, Anfrageformular und jede ausgelieferte Galerie. Der Name Fotolio verschwindet dort ebenfalls.',
+    'Ihr Logo steht über den Seiten, die Ihre Kunden sehen — Portfolio, Anfrageformular, jede ausgelieferte Galerie und das Kundenportal — und über den E-Mails, die sie von Ihnen erhalten. Ihre Farbe erscheint in diesen E-Mails. Der Name Fotolio verschwindet von Portfolio und Galerien.',
   'settings.branding.loading': 'Branding wird geladen…',
   'settings.branding.loadError': 'Ihr Branding konnte nicht geladen werden.',
   'settings.branding.saveError': 'Ihr Branding konnte nicht gespeichert werden.',
@@ -194,12 +194,12 @@ export const settings: Record<keyof EnSettings, string> = {
   'settings.branding.replaceLogo': 'Ersetzen',
   'settings.branding.removeLogo': 'Entfernen',
   'settings.branding.color': 'Markenfarbe',
-  'settings.branding.colorHint': 'Für Schaltflächen und Akzente auf Ihren kundenseitigen Seiten.',
+  'settings.branding.colorHint': 'Erscheint in den E-Mails, die Ihre Kunden von Ihnen erhalten.',
   'settings.branding.save': 'Speichern',
   'settings.branding.saved': 'Branding gespeichert.',
   'settings.branding.upgradeTitle': 'Ihr eigener Name darauf',
   'settings.branding.upgradeBody':
-    'Mit White-Label-Branding erscheinen Ihr Logo und Ihre Farbe auf Portfolio, Anfrageformular und Kundengalerien, und der Name Fotolio verschwindet dort. Enthalten im Studio-Tarif.',
+    'Mit White-Label-Branding steht Ihr Logo über Portfolio, Anfrageformular, Kundengalerien, Kundenportal und den E-Mails an Ihre Kunden, Ihre Farbe erscheint in diesen E-Mails, und der Name Fotolio verschwindet von Portfolio und Galerien. Enthalten im Studio-Tarif.',
   'settings.resources.title': 'Räume & Ausrüstung',
   'settings.resources.description':
     'Was ein Shooting außer Ihnen braucht — ein Studioraum, ein Lichtset, ein zweites Gehäuse. Sind sie erfasst, kann eine Buchung angeben, welche sie nutzt, und Sie werden gewarnt, wenn zwei Shootings am selben Tag dasselbe wollen.',

@@ -21,6 +21,31 @@ export function brandingKey() {
   return ['branding'] as const;
 }
 
+/** Mirrors `CustomerBrandingResponse` on the API. */
+export interface CustomerBranding {
+  studioName: string;
+  branding: Branding;
+}
+
+export function customerBrandingKey() {
+  return ['branding', 'customer'] as const;
+}
+
+/**
+ * The signed-in Customer's studio, for the portal's shell. `branding.logoUrl`
+ * is set only when the studio's plan puts its logo on Customer pages — the API
+ * decides, the shell just shows what it is given.
+ */
+export function useCustomerBranding(enabled: boolean) {
+  return useQuery({
+    queryKey: customerBrandingKey(),
+    queryFn: async () => (await api.get<CustomerBranding>('/api/customer/branding')).data,
+    enabled,
+    // Changes only when the studio uploads a new logo; no need to refetch per page.
+    staleTime: 5 * 60_000,
+  });
+}
+
 export function useBranding() {
   return useQuery({
     queryKey: brandingKey(),

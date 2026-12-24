@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from '@/lib/i18n';
+import { StudioLogo } from '@/components/StudioLogo';
 import type { PublicGalleryPayload, DeliveryPhoto } from './page';
 
 /**
@@ -100,7 +101,17 @@ export default function GalleryView({
   return (
     <div style={styles.page}>
       <header style={styles.header}>
-        <div style={styles.kicker}>{data.photographerName}</div>
+        {data.branding?.logoUrl ? (
+          <StudioLogo
+            src={data.branding.logoUrl}
+            name={data.photographerName}
+            height={48}
+            maxWidth={240}
+            style={styles.logo}
+          />
+        ) : (
+          <div style={styles.kicker}>{data.photographerName}</div>
+        )}
         <h1 style={styles.title}>{data.bookingName || 'Your gallery'}</h1>
         <p style={styles.meta}>
           {[data.eventType, shot].filter(Boolean).join(' · ')}
@@ -154,9 +165,8 @@ export default function GalleryView({
       )}
 
       {/* The platform's name comes off only where the plan pays for it. A
-          studio that uploaded a logo on Studio and then downgraded keeps the
-          logo and gets this line back — they stopped paying for the part they
-          stopped paying for, not for the part they uploaded. */}
+          studio that downgrades from Studio gets this line back, and the API
+          stops sending its logo. */}
       {!data.branding?.whiteLabel && (
         <footer style={styles.footer}>
           Delivered with <strong>Fotolio</strong>
@@ -206,6 +216,8 @@ const styles: Record<string, React.CSSProperties> = {
     padding: '0 0 60px',
   },
   header: { textAlign: 'center', padding: '64px 24px 40px', maxWidth: 760, margin: '0 auto' },
+  // Centred like the kicker it replaces, with the same gap to the title.
+  logo: { margin: '0 auto 16px' },
   kicker: {
     fontSize: '0.8rem',
     letterSpacing: '0.14em',

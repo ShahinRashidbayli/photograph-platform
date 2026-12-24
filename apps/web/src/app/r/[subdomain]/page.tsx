@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import RequestForm from './RequestForm';
 import { RequestHeader } from './RequestHeader';
 import { PhotographerLegalFooter } from '@/components/legal/PhotographerLegalFooter';
+import type { PublicPortfolioPayload } from '../../p/[subdomain]/page';
 
 export const revalidate = 300; // Matches /p/[subdomain] — same upstream payload.
 
@@ -23,19 +24,27 @@ const API_BASE = process.env.API_BASE_URL ?? 'http://localhost:8080';
  * same, which also gives us the real display name instead of printing the raw
  * URL slug at the reader ("Send anna-mueller a few details…").
  */
-async function fetchPhotographer(subdomain: string): Promise<{ displayName: string } | null> {
+interface RequestStudio {
+  displayName: string;
+  /** Set by the API only when the studio's plan puts its logo on this page. */
+  logoUrl: string | null;
+}
+
+async function fetchPhotographer(subdomain: string): Promise<RequestStudio | null> {
   try {
     const res = await fetch(`${API_BASE}/api/public/portfolio/${encodeURIComponent(subdomain)}`, {
       next: { revalidate: 300 },
     });
     if (!res.ok) return null;
-    const data = (await res.json()) as { photographer?: { displayName?: string } };
+    const data = (await res.json()) as Partial<Pick<PublicPortfolioPayload, 'branding'>> & {
+      photographer?: { displayName?: string };
+    };
     const displayName = data.photographer?.displayName;
-    return displayName ? { displayName } : null;
+    return displayName ? { displayName, logoUrl: data.branding?.logoUrl ?? null } : null;
   } catch {
     // A backend outage must not turn a valid link into a 404 page — fall back
     // to rendering the form, which still validates the subdomain on submit.
-    return { displayName: subdomain };
+    return { displayName: subdomain, logoUrl: null };
   }
 }
 
@@ -64,7 +73,7 @@ export default async function PublicRequestPage({ params }: Props) {
       }}
     >
       <div style={{ maxWidth: 560, margin: '0 auto' }}>
-        <RequestHeader displayName={photographer.displayName} />
+        <RequestHeader displayName={photographer.displayName} logoUrl={photographer.logoUrl} />
         <RequestForm subdomain={subdomain} />
         {/*
           §5 DDG requires the Impressum to be reachable from every page of a

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AuthUser, useIsPhotographer } from '@/store/authStore';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
-import { FotolioLogo } from '@/components/FotolioLogo';
+import { ShellBrand } from '@/components/layout/ShellBrand';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { UserAvatar } from '@/components/UserAvatar';
@@ -165,11 +165,11 @@ export function DashboardHeader({
             <line x1="3" y1="18" x2="21" y2="18" />
           </svg>
         </button>
-        {/* Fotolio Logo — mobile only; on desktop the sidebar carries it.
+        {/* The shell's mark — mobile only; on desktop the sidebar carries it.
             Display is left to the .header-logo rule in the dashboard layout,
             since an inline display would override it. */}
         <div className="header-logo">
-          <FotolioLogo theme={theme} showText={true} />
+          <ShellBrand theme={theme} />
         </div>
       </div>
 

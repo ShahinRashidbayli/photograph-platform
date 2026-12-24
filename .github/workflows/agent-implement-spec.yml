@@ -151,8 +151,8 @@ concurrency:
 jobs:
   # ── survey ────────────────────────────────────────────────────────────────
   # Reads the queue and decides what this run is. No agent, no checkout of
-  # consequence — just `gh` and `jq`, so it is cheap enough to run every
-  # fifteen minutes forever.
+  # consequence — just `gh`, `jq` and the usage gate, so it is cheap enough to
+  # run every fifteen minutes forever.
   survey:
     # Label runs are filtered here; cron and dispatch runs carry no label and
     # fall through.
@@ -163,25 +163,61 @@ jobs:
     timeout-minutes: 5
 
     outputs:
-      # 'decompose' | 'implement' | 'drained' | 'no-spec'
+      # 'decompose' | 'implement' | 'drained' | 'no-spec' | 'over-budget'
       mode: ${{ steps.survey.outputs.mode }}
       spec: ${{ steps.survey.outputs.spec }}
       ticket: ${{ steps.survey.outputs.ticket }}
       remaining: ${{ steps.survey.outputs.remaining }}
 
     env:
-      # On the job, which is fine here: this job runs `gh` and `jq` and
-      # nothing else — no checkout, no agent.
+      # On the job, which is fine here: this job runs `gh` and `jq`, and the
+      # usage gate with the token taken away again. No agent.
       GH_TOKEN: ${{ secrets.FACTORY_PAT }}
       GH_REPO: ${{ github.repository }}
       # Whichever of the three triggers fired, the spec number ends up here.
       REQUESTED_SPEC: ${{ github.event.issue.number || inputs.spec_issue }}
 
     steps:
-      - name: Find the spec and the frontier ticket
-        id: survey
+      - name: Checkout the usage gate
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/usage-gate.sh
+          sparse-checkout-cone-mode: false
+
+      # The clock and the chain start agents nobody is watching, on the
+      # maintainer's Claude subscription, so they ask first whether this
+      # week has room (scripts/usage-gate.sh). A label is a person asking for
+      # this run right now, so it does not ask.
+      - name: Ask the usage gate
+        id: gate
+        if: github.event_name != 'issues'
+        env:
+          # Code from the repo runs where there is no token, as in
+          # agent-implement.yml ("WHO COMMITS").
+          GH_TOKEN: ""
+          CLAUDE_WEEKLY_USAGE: ${{ vars.CLAUDE_WEEKLY_USAGE }}
         run: |
           set -euo pipefail
+          # Any exit but 0, a crash included, keeps the gate shut.
+          if reason="$(./scripts/usage-gate.sh)"; then open=true; else open=false; fi
+          echo "Usage gate: $reason"
+          echo "open=$open" >> "$GITHUB_OUTPUT"
+
+      - name: Find the spec and the frontier ticket
+        id: survey
+        env:
+          GATE_OPEN: ${{ steps.gate.outputs.open }}
+        run: |
+          set -euo pipefail
+
+          # 0. A shut gate starts nothing. The queue stays as it is, and the
+          #    next tick asks again.
+          if [ "${GATE_OPEN:-true}" = "false" ]; then
+            echo "The usage gate is shut. Nothing to do."
+            echo "mode=over-budget" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
 
           # 1. Which spec are we working? The trigger may have named one. A
           #    cron tick did not, so find the open issue that is labelled as

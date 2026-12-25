@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { ComingSoon } from '@/components/ComingSoon';
-import { Button, useColors } from '@/components/ui';
+import { Button, Note, useColors } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
 import { PLAN_TIERS } from '@/lib/plans';
 import type { Plan } from '@/lib/plan-gate';
@@ -141,9 +141,7 @@ export function PlanComparison({
       {/* Same statement as the landing page's, next to the figures it
           qualifies (PAngV). The prices are net; Stripe Tax adds the VAT at
           checkout, so a price read as gross here would be wrong by 19%. */}
-      <p style={{ fontSize: '0.8rem', color: c.textMuted, margin: '10px 0 0' }}>
-        {t('settings.subscription.vatNote')}
-      </p>
+      <Note style={{ marginTop: 10 }}>{t('settings.subscription.vatNote')}</Note>
     </div>
   );
 }

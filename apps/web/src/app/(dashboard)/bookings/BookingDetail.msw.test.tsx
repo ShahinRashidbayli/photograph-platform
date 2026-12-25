@@ -155,6 +155,22 @@ describe('BookingDetail', () => {
     expect(screen.getByRole('menuitem', { name: 'Mark completed' })).toBeInTheDocument();
   });
 
+  /** The gallery section and the progress line agree: a passed date alone is no shoot. */
+  it('does not call the shoot done for a confirmed booking whose date has passed', async () => {
+    fakeInvoices([]);
+    renderDetail(booking({ eventDate: '2026-11-01' }));
+
+    expect(await screen.findByText(/Create it after the shoot/)).toBeInTheDocument();
+    expect(screen.queryByText(/The shoot is done/)).toBeNull();
+  });
+
+  it('calls the shoot done once the booking is completed', async () => {
+    fakeInvoices([]);
+    renderDetail(booking({ eventDate: '2026-11-01', status: 'COMPLETED' }));
+
+    expect(await screen.findByText(/The shoot is done/)).toBeInTheDocument();
+  });
+
   /** 50 € in on a 450 € deposit: the deposit step says how far it got, not "Deposit paid". */
   it('shows a part of the deposit as a part, not as the deposit paid', async () => {
     fakeInvoices([openInvoice]);

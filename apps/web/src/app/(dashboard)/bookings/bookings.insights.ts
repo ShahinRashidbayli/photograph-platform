@@ -120,6 +120,17 @@ export type ProgressStep =
   | { key: 'gallery'; state: StepState; photoCount: number | null };
 
 /**
+ * Only a completed booking has had its shoot. A passed date on a confirmed one
+ * means nobody marked it yet, which is what "Mark completed" asks for; ticking
+ * it on the date put the ring on the gallery right after an old Enquiry was
+ * accepted, with the contract still to write. The progress line and the
+ * gallery section share this so the detail never says both.
+ */
+export function isShootDone(booking: Booking): boolean {
+  return booking.status === 'COMPLETED';
+}
+
+/**
  * The booking's way from enquiry to delivered gallery, as the photographer
  * thinks of it. Null for a declined or cancelled booking: a progress line for
  * something that will not happen is noise.
@@ -128,11 +139,7 @@ export function progressSteps(booking: Booking, ctx: BookingContext): ProgressSt
   if (isNotHappening(booking.status)) return null;
   const isEnquiry = booking.status === 'ENQUIRY';
   const days = daysFromToday(booking.eventDate, ctx.today);
-  // Only a completed booking has had its shoot. A passed date on a confirmed
-  // one means nobody marked it yet, which is what "Mark completed" asks for;
-  // ticking it here put the ring on the gallery right after an old Enquiry was
-  // accepted, with the contract still to write.
-  const shootDone = booking.status === 'COMPLETED';
+  const shootDone = isShootDone(booking);
   const steps: ProgressStep[] = [{ key: 'confirmed', state: isEnquiry ? 'current' : 'done' }];
 
   if (ctx.contractsEnabled) {

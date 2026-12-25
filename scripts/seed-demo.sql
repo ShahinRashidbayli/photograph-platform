@@ -225,7 +225,7 @@ FROM seed_target s, (VALUES
 -- Jonas's pending invitation fill them, so the "seats full" state shows too.
 INSERT INTO users (id, tenant_id, email, password_hash, role, full_name, email_verified_at,
                    last_login_at, staff_role, language)
-SELECT 'aaaaaaaa-0000-4000-a000-000000000001'::uuid, s.tenant_id, 'lea.brandt@fotolio-demo.test',
+SELECT 'aaaaaaaa-0000-4000-a000-000000000001'::uuid, s.tenant_id, 'lea.brandt@lichtwerk-fotografie.test',
        NULL, 'PHOTOGRAPHER', 'Lea Brandt', now() - INTERVAL '199 days', now() - INTERVAL '2 days',
        'MEMBER', 'de'
 FROM seed_target s;
@@ -237,16 +237,16 @@ SELECT v.id, s.tenant_id, v.email,
        s.owner_id, now() + v.expires_in, v.accepted, v.revoked, now() - v.age
 FROM seed_target s, (VALUES
     -- Accepted: how Lea joined
-    ('aaaaaaaa-0000-4000-b000-000000000001'::uuid, 'lea.brandt@fotolio-demo.test',
+    ('aaaaaaaa-0000-4000-b000-000000000001'::uuid, 'lea.brandt@lichtwerk-fotografie.test',
      INTERVAL '-193 days', now() - INTERVAL '199 days', NULL::timestamptz, INTERVAL '200 days'),
     -- Pending, still valid
-    ('aaaaaaaa-0000-4000-b000-000000000002'::uuid, 'jonas.weber@fotolio-demo.test',
+    ('aaaaaaaa-0000-4000-b000-000000000002'::uuid, 'jonas.weber@lichtwerk-fotografie.test',
      INTERVAL '5 days', NULL, NULL, INTERVAL '2 days'),
     -- Expired without an answer
-    ('aaaaaaaa-0000-4000-b000-000000000003'::uuid, 'mia.koch@fotolio-demo.test',
+    ('aaaaaaaa-0000-4000-b000-000000000003'::uuid, 'mia.koch@lichtwerk-fotografie.test',
      INTERVAL '-3 days', NULL, NULL, INTERVAL '10 days'),
     -- Revoked by the owner
-    ('aaaaaaaa-0000-4000-b000-000000000004'::uuid, 'tim.schroeder@fotolio-demo.test',
+    ('aaaaaaaa-0000-4000-b000-000000000004'::uuid, 'tim.schroeder@lichtwerk-fotografie.test',
      INTERVAL '-20 days', NULL, now() - INTERVAL '24 days', INTERVAL '27 days')
 ) AS v(id, email, expires_in, accepted, revoked, age);
 

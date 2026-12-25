@@ -13,6 +13,12 @@ interface Props {
 
 const API_BASE = process.env.API_BASE_URL ?? 'http://localhost:8080';
 
+interface RequestStudio {
+  displayName: string;
+  /** Set by the API only when the studio's plan puts its logo on this page. */
+  logoUrl: string | null;
+}
+
 /**
  * Resolves the photographer behind the subdomain, or null when there isn't one.
  *
@@ -24,12 +30,6 @@ const API_BASE = process.env.API_BASE_URL ?? 'http://localhost:8080';
  * same, which also gives us the real display name instead of printing the raw
  * URL slug at the reader ("Send anna-mueller a few details…").
  */
-interface RequestStudio {
-  displayName: string;
-  /** Set by the API only when the studio's plan puts its logo on this page. */
-  logoUrl: string | null;
-}
-
 async function fetchPhotographer(subdomain: string): Promise<RequestStudio | null> {
   try {
     const res = await fetch(`${API_BASE}/api/public/portfolio/${encodeURIComponent(subdomain)}`, {

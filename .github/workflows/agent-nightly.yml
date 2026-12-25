@@ -10,7 +10,7 @@ name: Agent — Nightly Round
 #   1. Asks the usage gate (scripts/usage-gate.sh) whether the Claude
 #      subscription has room this week. If not, it labels nothing.
 #   2. Puts `agent:review` on open pull requests nobody has reviewed yet,
-#      all of them up to MAX_REVIEWS.
+#      oldest first, up to MAX_REVIEWS.
 #   3. Puts `agent:explore` on the next open issues. Explore decides whether
 #      an issue needs a human: an easy call goes on to `agent:implement` by
 #      itself, anything else stops at `needs-a-human`. This workflow never
@@ -62,10 +62,14 @@ name: Agent — Nightly Round
 #   live in this repository.
 #
 # THE USAGE GATE
-#   Checked once, at the start. What the night's labels start then runs to
-#   the end, so MAX_REVIEWS and MAX_EXPLORES bound how far one night can go
-#   past USAGE_LIMIT. Where the gate's number comes from, and why it fails
-#   closed, is in scripts/usage-gate.sh.
+#   Asked once, at the start, with a stricter limit than the agent workflows
+#   use: 40% here against the script's 50%. The value stands still overnight,
+#   and the room between the two is what a night may spend. Every agent
+#   workflow asks the gate again before its agent starts, and the script caps
+#   the agent runs between two readings from the Mac (USAGE_MAX_RUNS).
+#   MAX_REVIEWS and MAX_EXPLORES keep the night's labels within that cap.
+#   Where the gate's number comes from, and why it fails closed, is in
+#   scripts/usage-gate.sh.
 #
 # WHAT IT NEEDS
 #   secrets.FACTORY_PAT — reads the queue, applies the labels, posts the
@@ -100,10 +104,13 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  USAGE_LIMIT: "50" # percent of the weekly limit; see scripts/usage-gate.sh
-  # Every unreviewed pull request goes, up to this many a night: a ceiling,
-  # because the gate is asked once and every label starts a whole review.
-  MAX_REVIEWS: "10"
+  # Percent of the weekly limit, below the agent workflows' 50: see THE USAGE
+  # GATE.
+  USAGE_LIMIT: "40"
+  # Labels a night. Four reviews and two explores fit the gate's six agent
+  # runs between two readings, with the reworks a review can start; the rest
+  # wait for the next night.
+  MAX_REVIEWS: "4"
   MAX_EXPLORES: "2" # issues labelled `agent:explore` per night
   REPORT_TITLE: Nightly factory report
   REPORT_MARKER: "<!-- factory:nightly-report -->"
@@ -128,6 +135,8 @@ jobs:
         id: gate
         env:
           CLAUDE_WEEKLY_USAGE: ${{ secrets.CLAUDE_WEEKLY_USAGE }}
+          # The read-only GITHUB_TOKEN, to count the agent runs.
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           # Any exit but 0, a crash included, keeps the gate shut.

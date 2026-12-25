@@ -150,6 +150,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
+    permissions:
+      contents: read # the usage gate
+      actions: read # counting the agent runs since the last reading
+
     outputs:
       # 'decompose' | 'implement' | 'drained' | 'no-spec' | 'over-budget'
       mode: ${{ steps.survey.outputs.mode }}
@@ -173,18 +177,16 @@ jobs:
           sparse-checkout: scripts/usage-gate.sh
           sparse-checkout-cone-mode: false
 
-      # The chain starts agents nobody is watching, on the maintainer's
-      # Claude subscription, so it asks first whether this week has room
-      # (scripts/usage-gate.sh). The button asks too: it arrives as the same
-      # `workflow_dispatch` as the chain, and the two cannot be told apart. A
-      # label is a person asking for this run right now, so it does not ask.
+      # Every run asks first whether this week has room
+      # (scripts/usage-gate.sh), the label, the button and the chain alike:
+      # each one starts an agent on the maintainer's Claude subscription.
       - name: Ask the usage gate
         id: gate
-        if: github.event_name != 'issues'
         env:
-          # Code from the repo runs where there is no token, as in
-          # agent-implement.yml ("WHO COMMITS").
-          GH_TOKEN: ""
+          # The read-only GITHUB_TOKEN, never FACTORY_PAT: code from the repo
+          # runs here, as in agent-implement.yml ("WHO COMMITS").
+          GH_TOKEN: ${{ github.token }}
+          GATE_RUN_ID: ${{ github.run_id }}
           CLAUDE_WEEKLY_USAGE: ${{ secrets.CLAUDE_WEEKLY_USAGE }}
         run: |
           set -euo pipefail
@@ -192,19 +194,29 @@ jobs:
           if reason="$(./scripts/usage-gate.sh)"; then open=true; else open=false; fi
           echo "Usage gate: $reason"
           echo "open=$open" >> "$GITHUB_OUTPUT"
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
 
       - name: Find the spec and the frontier ticket
         id: survey
         env:
           GATE_OPEN: ${{ steps.gate.outputs.open }}
+          GATE_REASON: ${{ steps.gate.outputs.reason }}
         run: |
           set -euo pipefail
 
-          # 0. A shut gate starts nothing. The queue stays as it is, and the
-          #    next run asks again.
-          if [ "${GATE_OPEN:-true}" = "false" ]; then
+          # 0. A shut gate starts nothing, and the queue stays as it is.
+          #    Nothing restarts a paused queue by itself, so the spec says so.
+          if [ "${GATE_OPEN:-false}" != "true" ]; then
             echo "The usage gate is shut. Nothing to do."
             echo "mode=over-budget" >> "$GITHUB_OUTPUT"
+            paused="${REQUESTED_SPEC:-}"
+            if [ -z "$paused" ]; then
+              paused=$(gh issue list --state open --label "agent:implement-spec" \
+                --limit 1 --json number --jq '.[0].number // empty')
+            fi
+            if [ -n "$paused" ]; then
+              gh issue comment "$paused" --body "Paused: the usage gate is shut, ${GATE_REASON#closed: } Press the workflow's button, or label the spec again, once it is open. <!-- factory:status -->"
+            fi
             exit 0
           fi
 

@@ -75,7 +75,6 @@ export function UpgradeCard({
               border: `1px solid ${c.primaryBorder}`,
               fontSize: '0.7rem',
               fontWeight: 600,
-              letterSpacing: '0.06em',
             }}
           >
             {required}

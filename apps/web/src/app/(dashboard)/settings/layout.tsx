@@ -112,7 +112,6 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
                       border: `1px solid ${c.textMuted}`,
                       fontSize: '0.58rem',
                       fontWeight: 600,
-                      letterSpacing: '0.06em',
                     }}
                   >
                     {planName(locked)}

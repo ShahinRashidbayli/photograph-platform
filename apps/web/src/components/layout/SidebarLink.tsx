@@ -106,7 +106,6 @@ export function SidebarLink({
             color: c.textMuted,
             fontSize: '0.625rem',
             fontWeight: 600,
-            letterSpacing: '0.02em',
             lineHeight: '16px',
           }}
         >

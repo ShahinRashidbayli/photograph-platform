@@ -162,10 +162,34 @@ jobs:
           #    which is the one thing here we do read from the PR. If there is
           #    no `Closes #n`, the Spec axis reports "no spec available"
           #    rather than inventing one.
-          gh pr view "$PR_NUMBER" --json body --jq .body > /tmp/pr-body.md
+          #
+          #    A Dependabot update has no ticket by design: the maintainer
+          #    decided on 2026-12-20 that dependency updates merge on a green
+          #    CI without one. It gets a spec of its own, checked first,
+          #    because its body quotes upstream release notes, and their
+          #    "Fixes #123" would name an unrelated issue of this repository.
+          gh pr view "$PR_NUMBER" --json body,author > /tmp/pr.json
+          jq -r .body /tmp/pr.json > /tmp/pr-body.md
+          author=$(jq -r 'select(.author.is_bot) | .author.login' /tmp/pr.json)
           issue=$(grep -oiE '(closes|fixes|resolves) #[0-9]+' /tmp/pr-body.md \
             | head -n1 | grep -oE '[0-9]+' || true)
-          if [ -n "$issue" ]; then
+          if [ "$author" = "app/dependabot" ]; then
+            cat > /tmp/review-spec.md <<'SPEC'
+          # A dependency update from Dependabot
+
+          This pull request has no ticket by design: dependency updates merge
+          on a green CI without one. This note is its spec. Do not ask for a
+          ticket, and do not stop the pull request for a person because it has
+          none.
+
+          Spec: PASS when the diff changes dependency versions (manifests,
+          lockfiles) and only what the update itself requires. CHANGES
+          REQUESTED for anything beyond that.
+
+          Standards as usual. Say too whether this is a major version, what its
+          release notes break, and whether this repository uses any of it.
+          SPEC
+          elif [ -n "$issue" ]; then
             gh issue view "$issue" --json number,title,body \
               --jq '"# Ticket #" + (.number|tostring) + ": " + .title + "\n\n" + .body' \
               > /tmp/review-spec.md

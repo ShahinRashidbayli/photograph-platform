@@ -10,7 +10,8 @@
 #
 # Nothing in GitHub Actions can read that limit. The status line on the
 # maintainer's Mac can (`rate_limits.seven_day` in its input), and it copies
-# the value into the repository variable CLAUDE_WEEKLY_USAGE:
+# the value into the repository secret CLAUDE_WEEKLY_USAGE (a secret, so that
+# GitHub masks it in the logs):
 #
 #     {"used": 41.2, "resets_at": 1767225600, "seen_at": 1767139200}
 #

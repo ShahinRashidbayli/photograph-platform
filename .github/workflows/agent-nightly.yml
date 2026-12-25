@@ -9,7 +9,8 @@ name: Agent — Nightly Round
 # WHAT IT DOES, ONCE A NIGHT
 #   1. Asks the usage gate (scripts/usage-gate.sh) whether the Claude
 #      subscription has room this week. If not, it labels nothing.
-#   2. Puts `agent:review` on open pull requests nobody has reviewed yet.
+#   2. Puts `agent:review` on open pull requests nobody has reviewed yet,
+#      all of them up to MAX_REVIEWS.
 #   3. Puts `agent:explore` on the next open issues. Explore decides whether
 #      an issue needs a human: an easy call goes on to `agent:implement` by
 #      itself, anything else stops at `needs-a-human`. This workflow never
@@ -20,13 +21,26 @@ name: Agent — Nightly Round
 #
 # WHICH PULL REQUESTS
 #   Open, against the default branch, from a branch of this repository, and
-#   opened by someone with write access, which leaves Dependabot out: its
-#   bumps merge on green CI without a ticket. No review and no factory verdict
-#   (`<!-- factory:verdict -->`) from someone with write access yet. No
-#   `agent:*` or `needs-a-human` label. Not a draft, unless it is the
-#   implementer's own (`agent/…` branch) whose hand-off failed: a person's
-#   draft is work in progress, and the review would mark it ready. Oldest
-#   first.
+#   opened by someone with write access or by Dependabot. No review and no
+#   factory verdict (`<!-- factory:verdict -->`) from someone with write
+#   access yet. No `agent:*` or `needs-a-human` label: such a pull request is
+#   being worked on, waits for a person, or was parked after a failed run, and
+#   retrying a parked one every night would spend usage on the same failure.
+#   The report lists the last two. Not a draft, unless it is the implementer's
+#   own (`agent/…` branch) whose hand-off failed: a person's draft is work in
+#   progress, and the review would mark it ready. Not in conflict with its
+#   base: GitHub starts no workflow on such a pull request, so the label would
+#   hang there unused; the report lists those as needing a rebase. Oldest
+#   first, at most MAX_REVIEWS; the report names the ones left for the next
+#   night.
+#
+#   A pull request reviewed once is not picked again after new commits: the
+#   rework run already hands its own commits back to the review. One whose
+#   review run failed without a verdict is picked again.
+#
+#   Dependabot's pull requests carry no ticket by design. agent-review.yml
+#   gives them a spec of their own, so the review does not stop them for want
+#   of one.
 #
 #   The review fixes what it can as commits on the PR's branch. On your own
 #   PR, pull before you push again.
@@ -43,7 +57,9 @@ name: Agent — Nightly Round
 #   The repository is public. Every agent workflow trusts its label as an
 #   approval only a collaborator can give, and this one gives it with the
 #   maintainer's PAT. A stranger's issue or pull request must not reach an
-#   agent that way.
+#   agent that way. Dependabot is the one exception: its login carries
+#   GitHub's `[bot]` suffix, which no person can register, and its branches
+#   live in this repository.
 #
 # THE USAGE GATE
 #   Checked once, at the start. What the night's labels start then runs to
@@ -55,9 +71,11 @@ name: Agent — Nightly Round
 #   secrets.FACTORY_PAT — reads the queue, applies the labels, posts the
 #     report. A label applied with the built-in GITHUB_TOKEN starts no
 #     workflow, so the labels have to go on with the PAT.
-#   vars.CLAUDE_WEEKLY_USAGE — the usage gate's input, set from the status
-#     line on the maintainer's Mac. Without it the gate stays shut and the
-#     night shift only reports.
+#   secrets.CLAUDE_WEEKLY_USAGE — the usage gate's input, set from the
+#     status line on the maintainer's Mac. A secret rather than a variable
+#     because GitHub masks secrets in the logs, and this repository's logs
+#     are public. Without it the gate stays shut and the night shift only
+#     reports.
 #   secrets.GITHUB_TOKEN — the checkout, and the read-only counts in the
 #     report (the release branch's CI, the code-scanning alerts).
 
@@ -83,7 +101,9 @@ concurrency:
 
 env:
   USAGE_LIMIT: "50" # percent of the weekly limit; see scripts/usage-gate.sh
-  MAX_REVIEWS: "3" # pull requests labelled `agent:review` per night
+  # Every unreviewed pull request goes, up to this many a night: a ceiling,
+  # because the gate is asked once and every label starts a whole review.
+  MAX_REVIEWS: "10"
   MAX_EXPLORES: "2" # issues labelled `agent:explore` per night
   REPORT_TITLE: Nightly factory report
   REPORT_MARKER: "<!-- factory:nightly-report -->"
@@ -107,7 +127,7 @@ jobs:
       - name: Ask the usage gate
         id: gate
         env:
-          CLAUDE_WEEKLY_USAGE: ${{ vars.CLAUDE_WEEKLY_USAGE }}
+          CLAUDE_WEEKLY_USAGE: ${{ secrets.CLAUDE_WEEKLY_USAGE }}
         run: |
           set -euo pipefail
           # Any exit but 0, a crash included, keeps the gate shut.
@@ -136,7 +156,8 @@ jobs:
             [ .[]
               | select(.base.ref == $base)
               | select(.head.repo.full_name == .base.repo.full_name)
-              | select(.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))
+              | select((.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))
+                  or (.user.login == "dependabot[bot]" and .user.type == "Bot"))
               | select((.draft | not) or (.head.ref | startswith("agent/")))
               | select([.labels[].name]
                   | any(startswith("agent:") or . == "needs-a-human") | not)
@@ -144,25 +165,53 @@ jobs:
 
           # Then "nobody has reviewed it", one PR at a time. Only reviews and
           # verdicts from someone with write access count: on a public
-          # repository anyone can leave a review.
+          # repository anyone can leave a review. A review run that failed
+          # (out of usage, say) posts its notice under the same marker, and
+          # that is no review, so it does not count.
           prs=()
+          later=()
+          conflicted=()
           for n in $candidates; do
-            [ "${#prs[@]}" -lt "$MAX_REVIEWS" ] || break
             reviews="$(gh api --paginate "repos/$GH_REPO/pulls/$n/reviews" | jq -s 'add
               | map(select(.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))) | length')"
             verdicts="$(gh api --paginate "repos/$GH_REPO/issues/$n/comments" | jq -s 'add
               | map(select((.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))
-                  and (.body | contains("<!-- factory:verdict -->")))) | length')"
-            if [ "$reviews" -eq 0 ] && [ "$verdicts" -eq 0 ]; then
+                  and (.body | contains("<!-- factory:verdict -->"))
+                  and (.body | contains("produced no verdict") | not))) | length')"
+            if [ "$reviews" -ne 0 ] || [ "$verdicts" -ne 0 ]; then
+              continue
+            fi
+            # GitHub works mergeability out when asked, so the first answer
+            # can be "unknown". Only "dirty" means a conflict.
+            merge="$(gh api "repos/$GH_REPO/pulls/$n" --jq .mergeable_state)"
+            if [ "$merge" = "unknown" ]; then
+              sleep 3
+              merge="$(gh api "repos/$GH_REPO/pulls/$n" --jq .mergeable_state)"
+            fi
+            if [ "$merge" = "dirty" ]; then
+              conflicted+=("$n")
+            elif [ "${#prs[@]}" -lt "$MAX_REVIEWS" ]; then
               prs+=("$n")
+            else
+              later+=("$n")
             fi
           done
 
           # ── Issues ───────────────────────────────────────────────────────
           # Issues an open pull request already closes, by its closing
           # keywords or by the implementer's branch name.
-          taken="$(gh pr list --state open --limit 200 --json headRefName,closingIssuesReferences \
-            --jq '[ .[] | (.closingIssuesReferences[].number),
+          # The $-words in the query are GraphQL's variables, not the shell's.
+          # shellcheck disable=SC2016
+          taken="$(gh api graphql --paginate -f owner="${GH_REPO%/*}" -f name="${GH_REPO#*/}" -f query='
+            query($owner: String!, $name: String!, $endCursor: String) {
+              repository(owner: $owner, name: $name) {
+                pullRequests(states: OPEN, first: 100, after: $endCursor) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes { headRefName closingIssuesReferences(first: 50) { nodes { number } } }
+                }
+              }
+            }' | jq -s '[ .[].data.repository.pullRequests.nodes[]
+                  | (.closingIssuesReferences.nodes[].number),
                     (.headRefName | capture("^agent/issue-(?<n>[0-9]+)-").n | tonumber) ]')"
 
           issues="$(jq -r --argjson taken "$taken" --argjson max "$MAX_EXPLORES" \
@@ -186,9 +235,15 @@ jobs:
             ] | sort_by([priority, .created_at]) | .[:$max]
             | map(.number | tostring) | join(" ")' /tmp/issues.json)"
 
-          echo "prs=${prs[*]}" >> "$GITHUB_OUTPUT"
-          echo "issues=$issues" >> "$GITHUB_OUTPUT"
+          {
+            echo "prs=${prs[*]}"
+            echo "later=${later[*]}"
+            echo "conflicted=${conflicted[*]}"
+            echo "issues=$issues"
+          } >> "$GITHUB_OUTPUT"
           echo "To review: ${prs[*]:-none}"
+          echo "Next night: ${later[*]:-none}"
+          echo "Needs a rebase: ${conflicted[*]:-none}"
           echo "To explore: ${issues:-none}"
 
       - name: Label tonight's work
@@ -218,6 +273,8 @@ jobs:
           REASON: ${{ steps.gate.outputs.reason }}
           BASE: ${{ steps.pick.outputs.base }}
           PRS: ${{ steps.pick.outputs.prs }}
+          LATER: ${{ steps.pick.outputs.later }}
+          CONFLICTED: ${{ steps.pick.outputs.conflicted }}
           ISSUES: ${{ steps.pick.outputs.issues }}
         run: |
           set -euo pipefail
@@ -253,6 +310,7 @@ jobs:
               echo "**Usage gate:** $REASON"
               echo
               echo "- \`agent:review\`: $(refs "$PRS")"
+              echo "- left for the next night (over $MAX_REVIEWS): $(refs "$LATER")"
               echo "- \`agent:explore\`: $(refs "$ISSUES")"
             else
               echo "**Usage gate:** $REASON Nothing was labelled."
@@ -265,6 +323,7 @@ jobs:
             echo
             echo "- \`needs-a-human\`: $(labelled needs-a-human)"
             echo "- \`agent:blocked\`: $(labelled agent:blocked)"
+            echo "- needs a rebase before a review can run: $(refs "$CONFLICTED")"
             echo
             echo "**State**"
             echo

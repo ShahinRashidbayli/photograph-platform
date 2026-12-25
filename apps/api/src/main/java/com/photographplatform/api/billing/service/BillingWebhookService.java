@@ -142,21 +142,22 @@ public class BillingWebhookService {
         // Studio that is still paying. A new subscription after the stored one
         // has ended is the normal resubscribe and goes through. The claim
         // stands; a retry would decide the same.
-        if (tenant.hasLiveSubscription()
-            && !tenant.getStripeSubscriptionId().equals(subscription.getId())) {
-            LOG.atWarn()
-                .addKeyValue(LogFields.TENANT_ID, tenant.getId())
-                .log("Ignoring {} for Stripe subscription {}: the tenant's live subscription is {}",
-                    eventType, subscription.getId(), tenant.getStripeSubscriptionId());
-            return;
-        }
-
         SubscriptionStatus status = "customer.subscription.deleted".equals(eventType)
             // Stripe sends the subscription's last status on the delete event,
             // which can still read "active". The event itself is the fact:
             // the subscription is gone.
             ? SubscriptionStatus.CANCELED
             : SubscriptionStatus.fromStripe(subscription.getStatus());
+        if (tenant.hasLiveSubscription()
+            && !tenant.getStripeSubscriptionId().equals(subscription.getId())) {
+            // A live stranger may be billing the Studio a second time: someone
+            // has to cancel and refund it. A dead one is a late echo, harmless.
+            (status.isLive() ? LOG.atError() : LOG.atWarn())
+                .addKeyValue(LogFields.TENANT_ID, tenant.getId())
+                .log("Ignoring {} for Stripe subscription {} ({}): the tenant's live subscription is {}",
+                    eventType, subscription.getId(), status, tenant.getStripeSubscriptionId());
+            return;
+        }
 
         Plan previousPlan = tenant.plan();
         priceIdOf(subscription).ifPresentOrElse(

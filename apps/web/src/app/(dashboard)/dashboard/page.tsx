@@ -7,6 +7,7 @@ import { useThemeStore } from '@/store/themeStore';
 import { parseApiDate, startOfToday } from '@/lib/date';
 import { useBookings } from '@/hooks/useBookings';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { compareShootStart } from '../bookings/bookings.calendar';
 import { useLeads } from '@/hooks/useLeads';
 import { summaryYear, useYearSummary } from '@/hooks/useAnalytics';
 import { Lead } from '@/types/api';
@@ -117,7 +118,7 @@ export default function DashboardPage() {
         if (isNotHappening(b.status) || b.status === 'COMPLETED') return false;
         return parseApiDate(b.eventDate) >= now;
       })
-      .sort((a, b) => parseApiDate(a.eventDate).getTime() - parseApiDate(b.eventDate).getTime())
+      .sort(compareShootStart)
       .slice(0, 4);
   }, [bookings]);
 

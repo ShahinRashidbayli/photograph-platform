@@ -25,6 +25,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Button } from '@/components/ui';
 import { Toast } from '@/components/Toast';
 import { getBookingsColors, getBookingsStyles } from './bookings.styles';
+import { compareShootStart } from './bookings.calendar';
 import {
   FILTERS,
   GROUP_LABEL_KEY,
@@ -273,8 +274,8 @@ function BookingsView() {
       const rankB = GROUP_ORDER.indexOf(groupFor(b.eventDate, today));
       if (rankA !== rankB) return rankA - rankB;
       return rankA === GROUP_ORDER.indexOf('past')
-        ? b.eventDate.localeCompare(a.eventDate)
-        : a.eventDate.localeCompare(b.eventDate);
+        ? compareShootStart(b, a)
+        : compareShootStart(a, b);
     });
   }, [bookings, filter, search, today, ctxFor]);
 

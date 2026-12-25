@@ -23,6 +23,21 @@ export function normaliseTime(value: string | undefined): string | null {
 }
 
 /**
+ * Earlier shoot first: by day, then by start time with all-day first, as the
+ * calendar orders a day. Once the lists showed the time, a day sorted by date
+ * alone could put 16:00 above 09:00 and call it the next shoot.
+ */
+export function compareShootStart(
+  a: Pick<Booking, 'eventDate' | 'eventTime'>,
+  b: Pick<Booking, 'eventDate' | 'eventTime'>
+): number {
+  return (
+    a.eventDate.slice(0, 10).localeCompare(b.eventDate.slice(0, 10)) ||
+    (normaliseTime(a.eventTime) ?? '').localeCompare(normaliseTime(b.eventTime) ?? '')
+  );
+}
+
+/**
  * How many marks a day carries in the year view before the rest collapse into
  * a "+". Twelve months share the width, so a day cell is ~35px wide: three
  * dots and the "+" are what fits.

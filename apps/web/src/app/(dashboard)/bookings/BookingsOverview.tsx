@@ -15,6 +15,7 @@ import {
   type BookingContext,
 } from './bookings.insights';
 import { relativeDay } from './BookingProgress';
+import { compareShootStart } from './bookings.calendar';
 
 /** In the order the breakdown reads: the costliest wait first. */
 const ATTENTION_COUNT: [AttentionKey, PluralKey][] = [
@@ -63,7 +64,7 @@ export function BookingsOverview({
         .filter(
           (b) => (b.status === 'CONFIRMED' || b.status === 'POSTPONED') && isUpcoming(b, today)
         )
-        .sort((a, b) => a.eventDate.localeCompare(b.eventDate))[0] ?? null;
+        .sort(compareShootStart)[0] ?? null;
     const attention = new Map<AttentionKey, number>();
     let needs = 0;
     for (const b of bookings) {

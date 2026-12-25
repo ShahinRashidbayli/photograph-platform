@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useTranslation } from '@/lib/i18n';
 import { UPGRADE_HREF } from '@/lib/plan-gate';
+import { planName } from '@/lib/plans';
 import { getColors, type Theme } from '@/lib/design-tokens';
 import type { NavLeaf } from '@/lib/nav';
 import { NavIcon } from './NavIcon';
@@ -40,7 +41,7 @@ export function SidebarLink({
         soon
           ? t('common.comingSoon')
           : locked
-            ? t('upgrade.navLocked', { plan: lockedBehind as string })
+            ? t('upgrade.navLocked', { plan: planName(lockedBehind as string) })
             : undefined
       }
       // Hover lives in globals.css so it is gated on a hover-capable pointer;
@@ -97,7 +98,7 @@ export function SidebarLink({
       )}
       {locked && (
         <span
-          aria-label={t('upgrade.navLocked', { plan: lockedBehind as string })}
+          aria-label={t('upgrade.navLocked', { plan: planName(lockedBehind as string) })}
           style={{
             padding: '0 6px',
             borderRadius: '4px',
@@ -109,7 +110,7 @@ export function SidebarLink({
             lineHeight: '16px',
           }}
         >
-          {lockedBehind}
+          {planName(lockedBehind as string)}
         </span>
       )}
       {showBadge && (

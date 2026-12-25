@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Button, Card, useColors } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
 import { planThatGrants, UPGRADE_HREF, type Plan } from '@/lib/plan-gate';
+import { planName } from '@/lib/plans';
 
 /**
  * The one way this app says "your plan does not include this".
@@ -37,7 +38,8 @@ export function UpgradeCard({
 }) {
   const { t } = useTranslation();
   const c = useColors();
-  const required = plan ?? (capability ? planThatGrants(capability) : null);
+  const code = plan ?? (capability ? planThatGrants(capability) : null);
+  const required = code ? planName(code) : null;
 
   const content = (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

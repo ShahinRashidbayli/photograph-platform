@@ -15,6 +15,7 @@ import {
 } from '@/hooks/useBilling';
 import { asyncError, asyncErrorText, type AsyncError } from '@/lib/async-error';
 import { useTranslation } from '@/lib/i18n';
+import { planName } from '@/lib/plans';
 import { PlanActionButton, PlanComparison } from './PlanComparison';
 import { Alert, Button, Card, Field, Input, Select, useColors } from '@/components/ui';
 import type { BillingProfile, TaxMode } from '@/types/api';
@@ -443,10 +444,10 @@ export function StripeConnectSection() {
           >
             {status.commissionBps > 0
               ? t('settings.stripe.commission', {
-                  plan: status.plan,
+                  plan: planName(status.plan),
                   percent: percent(status.commissionBps),
                 })
-              : t('settings.stripe.noCommission', { plan: status.plan })}
+              : t('settings.stripe.noCommission', { plan: planName(status.plan) })}
           </p>
         )}
 
@@ -730,12 +731,10 @@ export function SubscriptionSection() {
                       color: c.primaryText,
                       border: `1px solid ${c.primaryBorder}`,
                       fontSize: '0.8rem',
-                      fontWeight: 700,
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.06em',
+                      fontWeight: 600,
                     }}
                   >
-                    {status.plan}
+                    {planName(status.plan)}
                   </span>
                   <span style={{ fontSize: '0.88rem', fontWeight: 600, color: state.tone }}>
                     {state.label}

@@ -121,21 +121,10 @@ public class BillingWebhookService {
             throw new ConflictException("Invalid Stripe webhook signature");
         }
 
-        Subscription current = null;
-        if (SUBSCRIPTION_EVENTS.contains(event.getType())) {
-            Subscription fromEvent = deserialize(event, Subscription.class);
-            if (fromEvent == null) {
-                // A retry might deserialize; claiming it would guarantee it
-                // never does, stranding a paying customer in the read-only
-                // lock. Throwing before the claim hands the event to Stripe's
-                // retry schedule, where a persistent failure is visible in the
-                // dashboard rather than buried in a log line.
-                throw new IllegalStateException(
-                    "Could not read the Subscription out of Stripe event " + event.getId());
-            }
-            current = retrieve(fromEvent.getId(), event.getId());
-        }
-        Subscription subscription = current;
+        // Null for event types that carry no subscription: those are only claimed.
+        Subscription subscription = SUBSCRIPTION_EVENTS.contains(event.getType())
+            ? currentSubscription(event)
+            : null;
 
         transactionTemplate.executeWithoutResult(tx -> {
             // Claimed before anything is applied: Stripe documents that the
@@ -149,6 +138,21 @@ public class BillingWebhookService {
                 applySubscription(event.getType(), subscription);
             }
         });
+    }
+
+    /** The subscription the event names, as Stripe holds it now. */
+    private Subscription currentSubscription(Event event) {
+        Subscription fromEvent = deserialize(event, Subscription.class);
+        if (fromEvent == null) {
+            // A retry might deserialize; claiming it would guarantee it
+            // never does, stranding a paying customer in the read-only
+            // lock. Throwing before the claim hands the event to Stripe's
+            // retry schedule, where a persistent failure is visible in the
+            // dashboard rather than buried in a log line.
+            throw new IllegalStateException(
+                "Could not read the Subscription out of Stripe event " + event.getId());
+        }
+        return retrieve(fromEvent.getId(), event.getId());
     }
 
     /**

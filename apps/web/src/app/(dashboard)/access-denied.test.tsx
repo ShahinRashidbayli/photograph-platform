@@ -38,7 +38,7 @@ const CUSTOMER: AuthUser = {
   id: 'c1',
   email: 'emma@example.de',
   fullName: 'Emma Clarke',
-  role: 'CLIENT',
+  role: 'CUSTOMER',
   emailVerified: true,
   tenant: { subdomain: 'anna-foto', plan: 'STARTER' },
 };

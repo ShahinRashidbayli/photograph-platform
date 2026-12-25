@@ -62,9 +62,33 @@ describe('Settings: closing the account', () => {
   });
 
   it('sends a customer to their studio, not to Fotolio support', () => {
+    fakeStudioLegal({ legalName: null, legalEmail: null });
     const section = renderAs({ ...PHOTOGRAPHER, role: 'CUSTOMER' });
 
     expect(within(section).getByText(/ask the studio directly/)).toBeInTheDocument();
     expect(within(section).queryByRole('link')).not.toBeInTheDocument();
   });
+
+  // It used to say "ask the studio" without naming it or saying how, though
+  // the portal already loads both.
+  it("names the customer's studio and how to write to it", async () => {
+    fakeStudioLegal({ legalName: 'Anna Fischer Fotografie', legalEmail: 'hallo@anna-foto.de' });
+    const section = renderAs({ ...PHOTOGRAPHER, role: 'CUSTOMER' });
+
+    expect(
+      await within(section).findByText(/Your account belongs to Anna Fischer Fotografie\./)
+    ).toBeInTheDocument();
+    expect(within(section).getByRole('link', { name: 'hallo@anna-foto.de' })).toHaveAttribute(
+      'href',
+      'mailto:hallo@anna-foto.de'
+    );
+  });
 });
+
+function fakeStudioLegal(legal: { legalName: string | null; legalEmail: string | null }) {
+  server.use(
+    http.get('/api/public/legal/:subdomain', () =>
+      HttpResponse.json({ subdomain: 'anna-foto', legalPhone: null, complete: false, ...legal })
+    )
+  );
+}

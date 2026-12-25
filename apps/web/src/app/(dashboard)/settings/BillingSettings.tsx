@@ -14,7 +14,7 @@ import {
   useStripeOnboardingLink,
   type BillingStatus,
 } from '@/hooks/useBilling';
-import { asyncError, asyncErrorText, type AsyncError } from '@/lib/async-error';
+import { apiErrorCode, asyncError, asyncErrorText, type AsyncError } from '@/lib/async-error';
 import { useTranslation } from '@/lib/i18n';
 import { PlanActionButton, PlanComparison } from './PlanComparison';
 import { Alert, Button, Card, Field, Input, Select, useColors } from '@/components/ui';
@@ -568,11 +568,6 @@ export function DatevExportSection() {
 
 // ── Subscription (what the photographer pays US) ────────────────────────────
 
-/** The API's stable error code, when it sent one. */
-function errorCode(err: unknown): string | undefined {
-  return (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
-}
-
 /**
  * The subscription the photographer holds with Fotolio.
  *
@@ -638,7 +633,7 @@ export function SubscriptionSection() {
         onError: (err) =>
           setActionError(
             // The server's sentence is English; this one has a translation.
-            errorCode(err) === 'SUBSCRIPTION_ALREADY_LIVE'
+            apiErrorCode(err) === 'SUBSCRIPTION_ALREADY_LIVE'
               ? { key: 'settings.subscription.alreadySubscribed' }
               : asyncError(err, 'settings.subscription.checkoutError')
           ),

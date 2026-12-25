@@ -133,7 +133,7 @@ describe('the directory is derived from bookings', () => {
 
   // The strip counts clients with a shoot ahead, as Übersicht's "Aktive Kunden"
   // does; it once borrowed the bookings page's "Aktive Buchungen" label.
-  it('calls the clients with a shoot ahead clients, not bookings', async () => {
+  it('labels the clients with a shoot ahead as clients, not bookings', async () => {
     server.use(http.get('/api/clients', () => HttpResponse.json([CLIENT])));
     renderWithProviders(<ClientsPage />, { lang: 'de' });
 

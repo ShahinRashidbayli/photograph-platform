@@ -101,12 +101,14 @@ cut -f3 "$WORK/keys.tsv" | sort -u | while read -r name; do
 done
 java -Djava.awt.headless=true "$ROOT/scripts/SeedDemoMedia.java" "$WORK/src" "$WORK/out" "$LABEL"
 
-upload() {
+# put_object <content-type> <file> <key>
+put_object() {
     curl -fsS -o /dev/null --aws-sigv4 "aws:amz:us-east-1:s3" --user "$S3_CREDS" \
-        -H "Content-Type: image/jpeg" -H "x-amz-content-sha256: UNSIGNED-PAYLOAD" \
-        -T "$WORK/out/$3/$2.jpg" "$S3_URL/$1"
+        -H "Content-Type: $1" -H "x-amz-content-sha256: UNSIGNED-PAYLOAD" \
+        -T "$2" "$S3_URL/$3"
 }
-export -f upload
+upload() { put_object image/jpeg "$WORK/out/$3/$2.jpg" "$1"; }
+export -f put_object upload
 
 tr '\t' ' ' < "$WORK/keys.tsv" | xargs -P 8 -n 3 bash -c 'upload "$@"' _
 echo "seed-media: uploaded $(wc -l < "$WORK/keys.tsv" | tr -d ' ') photos to MinIO for '$SUBDOMAIN'."
@@ -123,11 +125,7 @@ fi
 cut -f2- "$WORK/invoices.tsv" > "$WORK/invoices-pdf.tsv"
 java "$ROOT/scripts/SeedDemoInvoicePdf.java" "$WORK/invoices-pdf.tsv" "$WORK/pdf"
 
-upload_pdf() {
-    curl -fsS -o /dev/null --aws-sigv4 "aws:amz:us-east-1:s3" --user "$S3_CREDS" \
-        -H "Content-Type: application/pdf" -H "x-amz-content-sha256: UNSIGNED-PAYLOAD" \
-        -T "$WORK/pdf/$2.pdf" "$S3_URL/$1"
-}
+upload_pdf() { put_object application/pdf "$WORK/pdf/$2.pdf" "$1"; }
 export -f upload_pdf
 
 cut -f1,2 "$WORK/invoices.tsv" | tr '\t' ' ' | xargs -P 8 -n 2 bash -c 'upload_pdf "$@"' _

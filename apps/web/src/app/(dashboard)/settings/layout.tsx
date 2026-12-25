@@ -136,7 +136,8 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   );
 }
 
-const FADE = '28px';
+const FADE_PX = 28;
+const FADE = `${FADE_PX}px`;
 
 /**
  * Keeps the tab strip honest on a narrow screen: the active tab is scrolled
@@ -161,9 +162,14 @@ function useTabStrip(pathname: string, tabCount: number) {
     if (nav && active) {
       // Set directly rather than `scrollIntoView`, which would also scroll the
       // page vertically to bring the strip itself into view. The nav is
-      // positioned, so `offsetLeft` is measured from its own edge.
+      // positioned, so `offsetLeft` is measured from its own edge. A tab under
+      // the fade counts as off screen: half-faded, it does not read as selected.
+      // The first and last tab never sit under one.
       const left = active.offsetLeft;
-      if (left < nav.scrollLeft || left + active.offsetWidth > nav.scrollLeft + nav.clientWidth) {
+      const right = left + active.offsetWidth;
+      const startFade = left > 0 ? FADE_PX : 0;
+      const endFade = right < nav.scrollWidth ? FADE_PX : 0;
+      if (left < nav.scrollLeft + startFade || right > nav.scrollLeft + nav.clientWidth - endFade) {
         nav.scrollLeft = left - (nav.clientWidth - active.offsetWidth) / 2;
       }
     }

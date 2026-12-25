@@ -78,6 +78,14 @@ describe('the settings tab strip on a phone', () => {
     expect(nav.scrollLeft + 300).toBeGreaterThanOrEqual(active.offsetLeft + 100);
   });
 
+  // Inside the box but under the fade, the active tab still read as unselected.
+  it('scrolls an active tab out from under the fade', () => {
+    PATH = '/settings/business';
+    renderWithProviders(<SettingsLayout>page</SettingsLayout>, { lang: 'en' });
+
+    expect(screen.getByRole('navigation').scrollLeft).toBeGreaterThan(0);
+  });
+
   it('fades the end that has more tabs beyond it', () => {
     PATH = '/settings';
     renderWithProviders(<SettingsLayout>page</SettingsLayout>, { lang: 'en' });

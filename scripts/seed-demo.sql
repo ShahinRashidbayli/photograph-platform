@@ -153,24 +153,34 @@ DELETE FROM users WHERE id = 'aaaaaaaa-0000-4000-a000-000000000001';
 -- here it is simply the demo studio's name, and the Impressum names the
 -- conventional German placeholder person.
 --
+-- The studio has a name of its own, never the product's: with both called
+-- "Fotolio" nobody looking at the demo could tell which name on a screen was
+-- the photographer's identity and which was ours. Earlier seeds wrote exactly
+-- that, so their values count as empty here and are replaced on a re-seed.
+--
 -- Only empty fields are filled: whatever you typed into Settings survives a
 -- re-seed. Stripe Connect stays untouched — faking an onboarded account would
 -- send the payment screens to a Stripe account that does not exist.
 UPDATE tenants t
-SET business_name        = COALESCE(NULLIF(t.business_name, ''),     'Fotolio'),
+SET business_name        = COALESCE(NULLIF(NULLIF(t.business_name, ''), 'Fotolio'),
+                                    'Lichtwerk Fotografie'),
     address_line1        = COALESCE(NULLIF(t.address_line1, ''),     'Aktienstraße 12'),
     postal_code          = COALESCE(NULLIF(t.postal_code, ''),       '45473'),
     city                 = COALESCE(NULLIF(t.city, ''),              'Mülheim an der Ruhr'),
     tax_id               = COALESCE(NULLIF(t.tax_id, ''),            '120/5432/1098'),
     brand_color          = COALESCE(NULLIF(t.brand_color, ''),       '#6b4f3a'),
-    legal_name           = COALESCE(NULLIF(t.legal_name, ''),        'Fotolio Fotografie'),
+    legal_name           = COALESCE(NULLIF(NULLIF(t.legal_name, ''), 'Fotolio Fotografie'),
+                                    'Lichtwerk Fotografie'),
     legal_street         = COALESCE(NULLIF(t.legal_street, ''),      'Aktienstraße 12'),
     legal_postal_code    = COALESCE(NULLIF(t.legal_postal_code, ''), '45473'),
     legal_city           = COALESCE(NULLIF(t.legal_city, ''),        'Mülheim an der Ruhr'),
-    legal_email          = COALESCE(NULLIF(t.legal_email, ''),       'hallo@fotolio-demo.test'),
+    legal_email          = COALESCE(NULLIF(NULLIF(t.legal_email, ''), 'hallo@fotolio-demo.test'),
+                                    'hallo@lichtwerk-fotografie.test'),
     legal_phone          = COALESCE(NULLIF(t.legal_phone, ''),       '+49 208 1234567'),
     legal_responsible    = COALESCE(NULLIF(t.legal_responsible, ''), 'Max Mustermann'),
-    privacy_contact_email = COALESCE(NULLIF(t.privacy_contact_email, ''), 'datenschutz@fotolio-demo.test')
+    privacy_contact_email = COALESCE(NULLIF(NULLIF(t.privacy_contact_email, ''),
+                                            'datenschutz@fotolio-demo.test'),
+                                     'datenschutz@lichtwerk-fotografie.test')
 FROM seed_target s
 WHERE t.id = s.tenant_id;
 
@@ -844,37 +854,39 @@ FROM seed_target s, (VALUES
 WHERE s.customer_id IS NOT NULL;
 
 -- ── Stock photographs ───────────────────────────────────────────────────────
--- The CC0 stand-ins the landing page already ships (apps/web/public/landing/
--- stock, credits in _landing/stock.ts), grouped by the kind of shoot they can
--- pass for. Galleries and the portfolio point at copies of these; the files
--- themselves are put in MinIO by scripts/seed-demo-media.sh, which finds the
--- source image from the `seed-<name>-` part of each key.
+-- The CC0 stand-ins the web app already ships (apps/web/public/landing/stock
+-- and apps/web/public/brand, credits in _landing/stock.ts), grouped by the
+-- kind of shoot they can pass for. Galleries and the portfolio point at copies
+-- of these; the files themselves are put in MinIO by scripts/seed-demo-media.sh,
+-- which finds the source image from the `seed-<name>-` part of each key, so a
+-- name here must be a file there. The set is all weddings and couples since
+-- the landing redesign removed the family and business frames; the family
+-- and business galleries borrow from it rather than the repo carrying photos
+-- only the seed uses.
 CREATE TEMP TABLE seed_stock (name text, w int, h int) ON COMMIT DROP;
 INSERT INTO seed_stock VALUES
-    ('booking-embrace', 800, 1200), ('cover-field', 1920, 1275), ('f-business', 900, 601),
-    ('f-couples', 900, 600),        ('f-event', 900, 600),       ('f-family', 900, 600),
-    ('f-newborn', 900, 643),        ('f-portrait', 600, 900),    ('f-reportage', 900, 617),
-    ('f-wedding', 900, 600),        ('g-bouquet', 900, 600),     ('g-bride-bouquet', 601, 900),
-    ('g-dress', 601, 900),          ('g-forest', 900, 600),      ('g-rings', 900, 600),
-    ('g-shoes', 900, 600),          ('g-steps', 900, 450),       ('g-veil', 900, 598),
-    ('hero-sparks', 1600, 1067);
+    ('auth-client', 1600, 1067),    ('auth-photographer', 1600, 1067),
+    ('booking-embrace', 800, 1200), ('cover-field', 1920, 1275),
+    ('g-bouquet', 900, 600),        ('g-bride-bouquet', 601, 900),
+    ('g-dress', 601, 900),          ('g-rings', 900, 600),
+    ('g-shoes', 900, 600),          ('g-steps', 900, 450),
+    ('g-veil', 900, 598),           ('hero-sparks', 1600, 1067);
 
 CREATE TEMP TABLE seed_theme (theme text, name text, ord int) ON COMMIT DROP;
 INSERT INTO seed_theme VALUES
-    ('wedding', 'hero-sparks', 1), ('wedding', 'f-wedding', 2), ('wedding', 'g-veil', 3),
-    ('wedding', 'g-rings', 4), ('wedding', 'g-bride-bouquet', 5), ('wedding', 'g-dress', 6),
-    ('wedding', 'g-shoes', 7), ('wedding', 'g-bouquet', 8), ('wedding', 'g-steps', 9),
-    ('wedding', 'booking-embrace', 10), ('wedding', 'g-forest', 11), ('wedding', 'cover-field', 12),
-    ('wedding', 'f-couples', 13),
-    ('couple', 'f-couples', 1), ('couple', 'booking-embrace', 2), ('couple', 'cover-field', 3),
-    ('couple', 'g-forest', 4), ('couple', 'g-steps', 5), ('couple', 'hero-sparks', 6),
-    ('couple', 'g-veil', 7), ('couple', 'f-wedding', 8),
-    ('family', 'f-family', 1), ('family', 'f-newborn', 2), ('family', 'cover-field', 3),
-    ('family', 'g-forest', 4), ('family', 'f-couples', 5), ('family', 'booking-embrace', 6),
-    ('business', 'f-business', 1), ('business', 'f-event', 2), ('business', 'f-reportage', 3),
-    ('business', 'f-portrait', 4),
-    ('portrait', 'f-portrait', 1), ('portrait', 'f-business', 2), ('portrait', 'booking-embrace', 3),
-    ('portrait', 'f-couples', 4);
+    ('wedding', 'hero-sparks', 1), ('wedding', 'g-veil', 2), ('wedding', 'g-rings', 3),
+    ('wedding', 'g-bride-bouquet', 4), ('wedding', 'g-dress', 5), ('wedding', 'g-shoes', 6),
+    ('wedding', 'g-bouquet', 7), ('wedding', 'g-steps', 8), ('wedding', 'booking-embrace', 9),
+    ('wedding', 'auth-client', 10), ('wedding', 'cover-field', 11),
+    ('couple', 'booking-embrace', 1), ('couple', 'auth-client', 2), ('couple', 'cover-field', 3),
+    ('couple', 'g-steps', 4), ('couple', 'hero-sparks', 5), ('couple', 'g-veil', 6),
+    ('couple', 'g-dress', 7),
+    ('family', 'cover-field', 1), ('family', 'booking-embrace', 2), ('family', 'auth-client', 3),
+    ('family', 'g-dress', 4), ('family', 'hero-sparks', 5), ('family', 'g-bouquet', 6),
+    ('business', 'auth-photographer', 1), ('business', 'g-rings', 2), ('business', 'g-bouquet', 3),
+    ('business', 'g-shoes', 4),
+    ('portrait', 'auth-photographer', 1), ('portrait', 'g-bride-bouquet', 2),
+    ('portrait', 'booking-embrace', 3), ('portrait', 'g-dress', 4);
 
 -- ── Galleries ───────────────────────────────────────────────────────────────
 -- The retention states side by side (ADR-001): comfortably live, about to
@@ -990,8 +1002,10 @@ SELECT s.tenant_id, '55555555-0000-4000-a000-000000000002'::uuid, 7, now() - INT
 FROM seed_target s;
 
 -- ── Portfolio ───────────────────────────────────────────────────────────────
--- Four categories, mostly published, two hidden and one uncategorised, so the
--- public page (/p/<subdomain>) renders and the editor shows every state.
+-- Four categories, mostly published, two hidden, one uncategorised and one
+-- (Familie) still empty, so the public page (/p/<subdomain>) renders and the
+-- editor shows every state. Each photograph appears once: its id is derived
+-- from its name.
 INSERT INTO categories (id, tenant_id, name, sort_order, created_at)
 SELECT c.id, s.tenant_id, c.name, c.sort, now() - INTERVAL '300 days'
 FROM seed_target s, (VALUES
@@ -1009,25 +1023,18 @@ SELECT x.pid, s.tenant_id, v.category_id,
        (st.w * st.h * 0.45)::bigint, st.w, st.h, v.sort, v.published,
        now() - (40 - v.sort) * INTERVAL '5 days'
 FROM seed_target s, (VALUES
-    ('hero-sparks',     'cccccccc-0000-4000-a000-000000000001'::uuid,  1, true),
-    ('f-wedding',       'cccccccc-0000-4000-a000-000000000001'::uuid,  2, true),
-    ('g-veil',          'cccccccc-0000-4000-a000-000000000001'::uuid,  3, true),
-    ('g-rings',         'cccccccc-0000-4000-a000-000000000001'::uuid,  4, true),
-    ('g-bride-bouquet', 'cccccccc-0000-4000-a000-000000000001'::uuid,  5, true),
-    ('g-dress',         'cccccccc-0000-4000-a000-000000000001'::uuid,  6, true),
-    ('g-steps',         'cccccccc-0000-4000-a000-000000000001'::uuid,  7, true),
-    ('g-bouquet',       'cccccccc-0000-4000-a000-000000000001'::uuid,  8, true),
-    ('g-shoes',         'cccccccc-0000-4000-a000-000000000001'::uuid,  9, false),
-    ('f-couples',       'cccccccc-0000-4000-a000-000000000002'::uuid, 10, true),
-    ('booking-embrace', 'cccccccc-0000-4000-a000-000000000002'::uuid, 11, true),
-    ('cover-field',     'cccccccc-0000-4000-a000-000000000002'::uuid, 12, true),
-    ('g-forest',        'cccccccc-0000-4000-a000-000000000002'::uuid, 13, true),
-    ('f-family',        'cccccccc-0000-4000-a000-000000000003'::uuid, 14, true),
-    ('f-newborn',       'cccccccc-0000-4000-a000-000000000003'::uuid, 15, true),
-    ('f-business',      'cccccccc-0000-4000-a000-000000000004'::uuid, 16, true),
-    ('f-portrait',      'cccccccc-0000-4000-a000-000000000004'::uuid, 17, true),
-    ('f-event',         'cccccccc-0000-4000-a000-000000000004'::uuid, 18, true),
-    ('f-reportage',     NULL::uuid,                                   19, false)
+    ('hero-sparks',       'cccccccc-0000-4000-a000-000000000001'::uuid,  1, true),
+    ('g-veil',            'cccccccc-0000-4000-a000-000000000001'::uuid,  2, true),
+    ('g-rings',           'cccccccc-0000-4000-a000-000000000001'::uuid,  3, true),
+    ('g-bride-bouquet',   'cccccccc-0000-4000-a000-000000000001'::uuid,  4, true),
+    ('g-dress',           'cccccccc-0000-4000-a000-000000000001'::uuid,  5, true),
+    ('g-bouquet',         'cccccccc-0000-4000-a000-000000000001'::uuid,  6, true),
+    ('g-shoes',           'cccccccc-0000-4000-a000-000000000001'::uuid,  7, false),
+    ('booking-embrace',   'cccccccc-0000-4000-a000-000000000002'::uuid,  8, true),
+    ('cover-field',       'cccccccc-0000-4000-a000-000000000002'::uuid,  9, true),
+    ('auth-client',       'cccccccc-0000-4000-a000-000000000002'::uuid, 10, true),
+    ('auth-photographer', 'cccccccc-0000-4000-a000-000000000004'::uuid, 11, true),
+    ('g-steps',           NULL::uuid,                                   12, false)
 ) AS v(name, category_id, sort, published)
 JOIN seed_stock st ON st.name = v.name
 CROSS JOIN LATERAL (SELECT md5('seed-portfolio-' || v.name)::uuid AS pid) x;
@@ -1166,6 +1173,12 @@ CROSS JOIN LATERAL (SELECT pg_temp.seed_contract_body(
 -- Collected first and numbered afterwards: numbers run per issue year in the
 -- order the invoices were issued (`2026-0001`, …), as InvoiceService assigns
 -- them, and the counters continue from the highest one.
+--
+-- Every invoice carries a pdf_r2_key, as an issued one always does: the API
+-- renders the PDF before it inserts the row, and the row cannot change after
+-- (V13). seed-demo-media.sh uploads a placeholder PDF to each key. pdf_sha256
+-- stays empty, since the placeholder is not the document InvoicePdfRenderer
+-- would have rendered.
 CREATE TEMP TABLE seed_inv (
     id uuid, booking_id uuid, status text, total int, storno_of uuid,
     issued_at timestamptz, line text, extra_line text, extra_cents int
@@ -1232,10 +1245,10 @@ INSERT INTO invoices (id, tenant_id, booking_id, invoice_number, issue_year, seq
                       issuer_postal_code, issuer_city, issuer_country, issuer_tax_id,
                       buyer_name, buyer_email, buyer_address_line1, buyer_postal_code, buyer_city,
                       buyer_country, payment_terms, currency, subtotal_cents, tax_cents,
-                      total_cents, storno_of_id, issued_at, created_at)
+                      total_cents, storno_of_id, pdf_r2_key, issued_at, created_at)
 SELECT n.id, b.tenant_id, b.id, n.yr || '-' || lpad(n.seq::text, 4, '0'), n.yr, n.seq,
        n.status, 'KLEINUNTERNEHMER',
-       COALESCE(NULLIF(t.business_name, ''), 'Fotolio'),
+       COALESCE(NULLIF(t.business_name, ''), 'Lichtwerk Fotografie'),
        COALESCE(NULLIF(t.address_line1, ''), 'Aktienstraße 12'),
        COALESCE(NULLIF(t.postal_code, ''), '45473'),
        COALESCE(NULLIF(t.city, ''), 'Mülheim an der Ruhr'),
@@ -1248,7 +1261,10 @@ SELECT n.id, b.tenant_id, b.id, n.yr || '-' || lpad(n.seq::text, 4, '0'), n.yr, 
        (ARRAY['Essen', 'Bochum', 'Düsseldorf', 'Mülheim an der Ruhr', 'Oberhausen', 'Dortmund',
               'Duisburg', 'Bottrop'])[h.h % 8 + 1],
        'DE', 'Zahlbar innerhalb von 14 Tagen ohne Abzug.', 'EUR', n.total, 0,
-       n.total, n.storno_of, n.issued_at, n.issued_at
+       n.total, n.storno_of,
+       -- InvoiceService's key; seed-demo-media.sh puts a placeholder PDF there
+       b.tenant_id::text || '/invoices/' || n.yr || '-' || lpad(n.seq::text, 4, '0') || '.pdf',
+       n.issued_at, n.issued_at
 FROM (
     SELECT si.*,
            EXTRACT(YEAR FROM si.issued_at)::int AS yr,

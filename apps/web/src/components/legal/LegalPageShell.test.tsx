@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '@/test-utils/render';
 import { useThemeStore } from '@/store/themeStore';
 import { LegalPageShell } from './LegalPageShell';
-import { AGB } from '@/lib/legal-content';
+import { AGB, IMPRESSUM } from '@/lib/legal-content';
 
 describe('LegalPageShell', () => {
   // The marketing pages behave the same way: the landing nav and the legal
@@ -19,5 +19,20 @@ describe('LegalPageShell', () => {
 
     expect(useThemeStore.getState().preference).toBe('dark');
     expect(screen.getByRole('button', { name: toLight })).toBeInTheDocument();
+  });
+
+  // A plain `1fr` value track never shrank below its longest word, so on a
+  // phone one address widened the whole page and every paragraph ran off it.
+  it('lets label/value rows and long words shrink to the screen', () => {
+    const { container } = renderWithProviders(<LegalPageShell doc={IMPRESSUM} />, { lang: 'de' });
+
+    const dl = container.querySelector('dl');
+    expect(dl).toHaveClass('legal-defs');
+    expect(dl?.style.gridTemplateColumns).toBe('minmax(120px, 200px) minmax(0, 1fr)');
+    expect(screen.getByRole('main')).toHaveStyle({
+      overflowWrap: 'anywhere',
+      boxSizing: 'border-box',
+    });
+    expect(screen.getByRole('link', { name: 'Zur Startseite' })).toBeInTheDocument();
   });
 });

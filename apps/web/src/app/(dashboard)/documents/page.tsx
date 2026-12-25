@@ -91,7 +91,9 @@ function Documents() {
                     </div>
                   )}
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                {/* Wraps: on a phone the badge and "Lesen und unterzeichnen"
+                    together are wider than the card. */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   <Badge tone={contract.status === 'SIGNED' ? c.successText : c.warningText}>
                     {t(`contracts.status.${contract.status}` as never)}
                   </Badge>
@@ -202,7 +204,15 @@ function ContractDetail({ contract, onBack }: { contract: Contract; onBack: () =
         )}
 
         {contract.status === 'SIGNED' && (
-          <div style={{ marginTop: 16, display: 'flex', gap: 10, alignItems: 'center' }}>
+          <div
+            style={{
+              marginTop: 16,
+              display: 'flex',
+              gap: 10,
+              alignItems: 'center',
+              flexWrap: 'wrap',
+            }}
+          >
             <Button variant="secondary" onClick={download}>
               {t('contracts.action.download')}
             </Button>

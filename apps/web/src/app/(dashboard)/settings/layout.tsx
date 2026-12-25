@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useIsPhotographer } from '@/store/authStore';
@@ -34,6 +34,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
 
   const { entitlements } = useEntitlements();
   const tabs = SETTINGS_TABS.filter((tab) => isPhotographer || !tab.photographerOnly);
+  const strip = useTabStrip(pathname, tabs.length);
 
   // Only once the plan is actually known — `entitlements` is undefined until
   // the query lands, and badging a Studio photographer's own Team tab for a
@@ -62,8 +63,11 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
           gets no strip at all rather than a control that does nothing. */}
       {tabs.length > 1 && (
         <nav
+          ref={strip.ref}
+          onScroll={strip.measure}
           aria-label={t('settings.tab.aria')}
           style={{
+            position: 'relative',
             display: 'flex',
             gap: '2px',
             marginBottom: '26px',
@@ -72,6 +76,10 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
             // reads as a second level of navigation, which it is not.
             overflowX: 'auto',
             scrollbarWidth: 'none',
+            // The fade says "there is more this way"; a tab cut off at a hard
+            // edge read as the whole label ("Zahlung" for "Zahlungen").
+            maskImage: strip.mask,
+            WebkitMaskImage: strip.mask,
           }}
         >
           {tabs.map((tab) => {
@@ -126,4 +134,49 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
       <RouteSlot>{children}</RouteSlot>
     </div>
   );
+}
+
+const FADE = '28px';
+
+/**
+ * Keeps the tab strip honest on a narrow screen: the active tab is scrolled
+ * into view — on Tarif, Team or Datenschutz it sat off screen, so no tab looked
+ * selected — and whichever end still has tabs beyond it fades out.
+ */
+function useTabStrip(pathname: string, tabCount: number) {
+  const ref = useRef<HTMLElement>(null);
+  const [more, setMore] = useState({ start: false, end: false });
+
+  const measure = useCallback(() => {
+    const nav = ref.current;
+    if (!nav) return;
+    const start = nav.scrollLeft > 1;
+    const end = nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1;
+    setMore((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
+  }, []);
+
+  useEffect(() => {
+    const nav = ref.current;
+    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (nav && active) {
+      // Set directly rather than `scrollIntoView`, which would also scroll the
+      // page vertically to bring the strip itself into view. The nav is
+      // positioned, so `offsetLeft` is measured from its own edge.
+      const left = active.offsetLeft;
+      if (left < nav.scrollLeft || left + active.offsetWidth > nav.scrollLeft + nav.clientWidth) {
+        nav.scrollLeft = left - (nav.clientWidth - active.offsetWidth) / 2;
+      }
+    }
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+    // tabCount: the strip only mounts once the signed-in role is known.
+  }, [pathname, tabCount, measure]);
+
+  const mask =
+    more.start || more.end
+      ? `linear-gradient(to right, ${more.start ? 'transparent' : '#000'}, #000 ${FADE}, #000 calc(100% - ${FADE}), ${more.end ? 'transparent' : '#000'})`
+      : undefined;
+
+  return { ref, measure, mask };
 }

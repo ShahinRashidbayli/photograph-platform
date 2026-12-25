@@ -315,4 +315,5 @@ export const settings: Record<keyof EnSettings, string> = {
 
   'settings.subscription.yourPlan': 'Ihr Tarif',
   'settings.subscription.perMonth': '/ Monat',
+  'settings.subscription.vatNote': 'Alle Preise zzgl. gesetzlicher MwSt.',
 };

@@ -317,6 +317,7 @@ export const settings = {
 
   'settings.subscription.yourPlan': 'Your plan',
   'settings.subscription.perMonth': '/ month',
+  'settings.subscription.vatNote': 'Prices exclude VAT.',
 } as const;
 
 export type EnSettings = typeof settings;

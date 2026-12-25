@@ -160,7 +160,11 @@ export function BookingsOverview({
       >
         <span style={label}>{t('bookings.overview.nextShoot')}</span>
         <span style={value}>
-          {next ? format.weekdayDayMonth(next.eventDate) : t('bookings.overview.nothingScheduled')}
+          {next
+            ? [format.weekdayDayMonth(next.eventDate), next.eventTime?.slice(0, 5)]
+                .filter(Boolean)
+                .join(' · ')
+            : t('bookings.overview.nothingScheduled')}
         </span>
         {next && (
           <span style={sub}>

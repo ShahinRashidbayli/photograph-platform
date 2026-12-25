@@ -251,6 +251,7 @@ describe('BookingsPage default selection', () => {
     const upcoming = {
       ...booking('next', 'Jonas Keller'),
       eventDate: nextMonth.toISOString().slice(0, 10),
+      eventTime: '14:30:00',
     };
     server.use(
       // API order: the old booking first.
@@ -289,5 +290,16 @@ describe('BookingsPage default selection', () => {
 
     expect(await screen.findByRole('heading', { name: /Jonas Keller/ })).toBeVisible();
     expect(screen.queryByRole('heading', { name: /Maria Weber/ })).toBeNull();
+  });
+
+  it('shows the time of the shoot in the list and on "Next shoot"', async () => {
+    renderWithProviders(<BookingsPage />, { lang: 'en' });
+
+    await screen.findByRole('heading', { name: /Jonas Keller/ });
+    // The selected row: the upcoming shoot (see above).
+    const row = document.querySelector('.bk-row[aria-current]') as HTMLElement;
+    expect(within(row).getByText('14:30')).toBeVisible();
+    const overview = screen.getByRole('region', { name: 'Overview' });
+    expect(within(overview).getByText(/· 14:30$/)).toBeVisible();
   });
 });

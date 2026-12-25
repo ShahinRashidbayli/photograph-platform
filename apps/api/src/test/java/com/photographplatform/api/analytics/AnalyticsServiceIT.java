@@ -480,6 +480,25 @@ class AnalyticsServiceIT extends IntegrationTestBase {
         assertThat(report.year()).isEqualTo(YEAR - 1);
     }
 
+    /**
+     * An Enquiry for next year does not open the screen on next year either:
+     * a single one dated January used to be enough to show an empty year in
+     * front of this year's invoices.
+     */
+    @Test
+    void anEnquiryNextYearDoesNotChangeTheYearTheScreenOpensOn() {
+        Fixture fx = createStudio();
+        issueInvoice(fx, 100_000, berlin(YEAR, 3, 2, 10, 0));
+        createLead(fx, "FORM", berlin(YEAR + 1, 1, 2, 10, 0));
+        createPortalEnquiry(fx, berlin(YEAR + 1, 1, 3, 10, 0));
+
+        AnalyticsResponse report = reportOn(fx, null, AUGUST_1);
+
+        assertThat(report.availableYears()).containsExactly(YEAR + 1, YEAR);
+        assertThat(report.year()).isEqualTo(YEAR);
+        assertThat(report.current().invoicedCents()).isEqualTo(100_000L);
+    }
+
     /** The chart and the tiles are one set of numbers: a past year's months add up to its figures. */
     @Test
     void aPastYearsMonthsAddUpToItsFigures() {
@@ -598,6 +617,29 @@ class AnalyticsServiceIT extends IntegrationTestBase {
         assertThat(summary.bookedCents()).isZero();
         assertThat(summary.invoicedCents()).isZero();
         assertThat(summary.collectedCents()).isZero();
+        assertThat(summary.billableBookingsThisMonth()).isZero();
+    }
+
+    /**
+     * "Bookings this month" counts the Billable bookings with a shoot in the
+     * current Berlin month (1 August here), first and last day included. The
+     * dashboard once counted every booking from the first of the month on,
+     * so next year's and cancelled ones showed up in it.
+     */
+    @Test
+    void billableBookingsThisMonthCountsOnlyThisMonthsBillableShoots() {
+        Fixture fx = createStudio(Plan.STARTER);
+        createBooking(fx, "CONFIRMED", 100_000, LocalDate.of(YEAR, 8, 1));
+        createBooking(fx, "POSTPONED", 40_000, LocalDate.of(YEAR, 8, 31));
+        createBooking(fx, "COMPLETED", 20_000, LocalDate.of(YEAR, 8, 14));
+        createBooking(fx, "ENQUIRY", 50_000, LocalDate.of(YEAR, 8, 14));
+        createBooking(fx, "CANCELLED", 30_000, LocalDate.of(YEAR, 8, 14));
+        createBooking(fx, "DECLINED", 25_000, LocalDate.of(YEAR, 8, 14));
+        createBooking(fx, "CONFIRMED", 60_000, LocalDate.of(YEAR, 7, 31));
+        createBooking(fx, "CONFIRMED", 70_000, LocalDate.of(YEAR, 9, 1));
+        createBooking(fx, "CONFIRMED", 80_000, LocalDate.of(YEAR + 1, 8, 14));
+
+        assertThat(summary(fx).billableBookingsThisMonth()).isEqualTo(3);
     }
 
     // ── fixtures ──────────────────────────────────────────────────────────

@@ -7,13 +7,15 @@ import com.photographplatform.api.common.util.BusinessZone;
 import com.photographplatform.api.invoice.domain.YearSettlement;
 import com.photographplatform.api.invoice.service.SettlementPeriods;
 import java.time.Clock;
-import java.time.Year;
+import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Booked, Invoiced and Collected for the current year, for the dashboard.
+ * Booked, Invoiced and Collected for the current year, and the current
+ * month's Billable bookings, for the dashboard.
  *
  * <p>Not plan-gated, unlike {@link AnalyticsService}: the dashboard tiles are on
  * every plan, so a STARTER studio keeps them (ADR-004, Consequences). The role
@@ -44,12 +46,14 @@ public class YearSummaryService {
         UUID tenantId = SecurityUtils.requireCurrentTenantId();
         // The studio's calendar year, not the server's: at 00:30 on 1 January
         // in Berlin it is still last year in UTC.
-        int year = Year.now(clock.withZone(BusinessZone.ID)).getValue();
+        YearMonth month = YearMonth.from(LocalDate.now(clock.withZone(BusinessZone.ID)));
+        int year = month.getYear();
         YearSettlement settled = settlementPeriods.ofYear(tenantId, year);
         return new YearSummaryResponse(
             year,
             bookingQueryService.bookedCents(tenantId, year),
             settled.invoicedCents(),
-            settled.collectedCents());
+            settled.collectedCents(),
+            bookingQueryService.billableBetween(tenantId, month.atDay(1), month.atEndOfMonth()).count());
     }
 }

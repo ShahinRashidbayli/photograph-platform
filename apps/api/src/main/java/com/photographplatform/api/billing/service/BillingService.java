@@ -19,7 +19,6 @@ import com.photographplatform.api.tenant.repository.TenantRepository;
 import com.stripe.StripeClient;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Customer;
-import com.stripe.model.Subscription;
 import com.stripe.model.SubscriptionItem;
 import com.stripe.model.billingportal.Session;
 import com.stripe.param.CustomerCreateParams;
@@ -33,7 +32,6 @@ import com.stripe.param.checkout.SessionCreateParams.SubscriptionData;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -303,7 +301,7 @@ public class BillingService {
 
         try {
             StripeClient stripe = requireStripe();
-            SubscriptionItem item = firstItem(
+            SubscriptionItem item = SubscriptionItems.first(
                 stripe.subscriptions().retrieve(live.subscriptionId())).orElseThrow(
                     () -> new ConflictException("The subscription has no plan to change."));
             if (item.getPrice() != null && priceId.equals(item.getPrice().getId())) {
@@ -338,14 +336,6 @@ public class BillingService {
             throw new UpstreamServiceException("stripe",
                 "Stripe couldn't open the plan change just now. Please try again in a moment.", ex);
         }
-    }
-
-    private static Optional<SubscriptionItem> firstItem(Subscription subscription) {
-        if (subscription == null || subscription.getItems() == null) {
-            return Optional.empty();
-        }
-        List<SubscriptionItem> items = subscription.getItems().getData();
-        return items == null || items.isEmpty() ? Optional.empty() : Optional.of(items.get(0));
     }
 
     /** The two ids a plan change needs, read once. */

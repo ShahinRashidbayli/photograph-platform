@@ -20,7 +20,6 @@ import com.stripe.net.Webhook;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -215,7 +214,7 @@ public class BillingWebhookService {
     }
 
     private Optional<String> priceIdOf(Subscription subscription) {
-        return firstItem(subscription)
+        return SubscriptionItems.first(subscription)
             .map(SubscriptionItem::getPrice)
             .map(com.stripe.model.Price::getId);
     }
@@ -229,19 +228,11 @@ public class BillingWebhookService {
      * is correct for our single-price subscriptions.
      */
     private OffsetDateTime currentPeriodEnd(Subscription subscription) {
-        return firstItem(subscription)
+        return SubscriptionItems.first(subscription)
             .map(SubscriptionItem::getCurrentPeriodEnd)
             .map(epochSeconds -> OffsetDateTime.ofInstant(
                 Instant.ofEpochSecond(epochSeconds), ZoneOffset.UTC))
             .orElse(null);
-    }
-
-    private Optional<SubscriptionItem> firstItem(Subscription subscription) {
-        if (subscription.getItems() == null) {
-            return Optional.empty();
-        }
-        List<SubscriptionItem> items = subscription.getItems().getData();
-        return items == null || items.isEmpty() ? Optional.empty() : Optional.of(items.get(0));
     }
 
     /**

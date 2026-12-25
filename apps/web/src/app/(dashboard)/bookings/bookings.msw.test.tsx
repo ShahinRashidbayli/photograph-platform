@@ -217,3 +217,77 @@ describe('BookingsPage declining an enquiry', () => {
     await waitFor(() => expect(patches).toEqual(['DECLINED']));
   });
 });
+
+/**
+ * With no `?id=`, the detail opens on the first row the list shows. It used to
+ * take the first booking in API order, so the list started at the next shoot
+ * while the detail showed a completed booking from 2023.
+ */
+describe('BookingsPage default selection', () => {
+  beforeEach(() => {
+    // Desktop: list and detail side by side.
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: (query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }),
+    });
+    mockQuery = '';
+    useAuthStore.setState({ user: ANNA });
+    const nextMonth = new Date();
+    nextMonth.setDate(nextMonth.getDate() + 30);
+    const past = {
+      ...booking('old', 'Maria Weber'),
+      eventDate: '2023-05-20',
+      status: 'COMPLETED' as const,
+    };
+    const upcoming = {
+      ...booking('next', 'Jonas Keller'),
+      eventDate: nextMonth.toISOString().slice(0, 10),
+    };
+    server.use(
+      // API order: the old booking first.
+      http.get('/api/photographerBookings', () => HttpResponse.json([past, upcoming])),
+      http.get('/api/entitlements', () =>
+        HttpResponse.json({
+          plan: 'STARTER',
+          capabilities: [],
+          galleryRetentionDays: 60,
+          seats: 1,
+          commissionBps: 0,
+          writable: true,
+        })
+      ),
+      http.get('/api/analytics/summary', () =>
+        HttpResponse.json({ year: 2027, bookedCents: 0, invoicedCents: 0, collectedCents: 0 })
+      ),
+      ...[
+        '/api/galleries',
+        '/api/packages',
+        '/api/resources',
+        '/api/bookings/:id/invoices',
+        '/api/bookings/conflicts',
+        '/api/clients',
+      ].map((path) => http.get(path, () => HttpResponse.json([])))
+    );
+  });
+  afterEach(() => {
+    cleanup();
+    useAuthStore.setState({ user: null });
+    mockQuery = 'id=b2';
+  });
+
+  it('opens the detail on the first visible row, not the first booking the API sent', async () => {
+    renderWithProviders(<BookingsPage />, { lang: 'en' });
+
+    expect(await screen.findByRole('heading', { name: /Jonas Keller/ })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: /Maria Weber/ })).toBeNull();
+  });
+});

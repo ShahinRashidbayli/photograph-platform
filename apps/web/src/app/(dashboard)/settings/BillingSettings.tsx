@@ -794,8 +794,10 @@ export function SubscriptionSection() {
                       currentPlan={status.plan}
                       busy={busy}
                       onSelect={subscribe}
-                      label={t('settings.subscription.choose', { plan })}
-                      currentLabel={t('settings.subscription.currentPlan', { plan })}
+                      label={t('settings.subscription.choose', { plan: planName(plan) })}
+                      currentLabel={t('settings.subscription.currentPlan', {
+                        plan: planName(plan),
+                      })}
                     />
                   );
                 }
@@ -806,8 +808,10 @@ export function SubscriptionSection() {
                       currentPlan={status.plan}
                       busy={busy}
                       onSelect={devSetPlan}
-                      label={t('settings.subscription.switchTo', { plan })}
-                      currentLabel={t('settings.subscription.currentPlan', { plan })}
+                      label={t('settings.subscription.switchTo', { plan: planName(plan) })}
+                      currentLabel={t('settings.subscription.currentPlan', {
+                        plan: planName(plan),
+                      })}
                     />
                   );
                 }

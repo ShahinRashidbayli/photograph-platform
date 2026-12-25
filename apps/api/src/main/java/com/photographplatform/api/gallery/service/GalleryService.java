@@ -453,7 +453,7 @@ public class GalleryService {
                 tombstone.getEventType(),
                 tombstone.getShootDate(),
                 gallery.getExpiresAt(),
-                brandingService.forTenant(gallery.getTenantId()));
+                brandingService.forCustomers(gallery.getTenantId()));
         }
 
         galleryRepository.incrementViewCount(gallery.getId());
@@ -480,7 +480,7 @@ public class GalleryService {
             false,
             photos,
             // The studio's own mark on the surface its clients look at longest.
-            brandingService.forTenant(gallery.getTenantId())
+            brandingService.forCustomers(gallery.getTenantId())
         );
     }
 

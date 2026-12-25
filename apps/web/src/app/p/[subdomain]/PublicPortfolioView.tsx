@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from '@/lib/i18n';
+import { StudioLogo } from '@/components/StudioLogo';
 import RequestForm from '../../r/[subdomain]/RequestForm';
 import type { PublicPortfolioPayload } from './page';
 
@@ -131,6 +132,7 @@ export default function PublicPortfolioView({ data }: { data: PublicPortfolioPay
 
       <Nav
         photographer={photographer}
+        logoUrl={branding?.logoUrl ?? null}
         palette={palette}
         scrolled={scrolled}
         theme={theme}
@@ -209,6 +211,7 @@ function GlobalStyles({ palette }: { palette: Palette }) {
 
 function Nav({
   photographer,
+  logoUrl,
   palette,
   scrolled,
   theme,
@@ -216,6 +219,8 @@ function Nav({
   hasHero,
 }: {
   photographer: PublicPortfolioPayload['photographer'];
+  /** Set by the API only when the studio's plan puts its logo here. */
+  logoUrl: string | null;
   palette: Palette;
   scrolled: boolean;
   theme: Theme;
@@ -261,9 +266,16 @@ function Nav({
             color: hasHero && !scrolled ? '#FAFAFA' : palette.text,
             textDecoration: 'none',
             textShadow: hasHero && !scrolled ? '0 1px 12px rgba(0,0,0,0.4)' : 'none',
+            // The nav row's other side holds the links and the theme toggle;
+            // a long name or a wide logo gives way rather than pushing them off.
+            minWidth: 0,
           }}
         >
-          {photographer.displayName}
+          {logoUrl ? (
+            <StudioLogo src={logoUrl} name={photographer.displayName} height={36} maxWidth={200} />
+          ) : (
+            photographer.displayName
+          )}
         </a>
 
         <nav

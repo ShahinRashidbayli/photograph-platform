@@ -182,7 +182,7 @@ export const settings = {
   // controls appear only for the owner, decided by the server's `canManage`.
   'settings.branding.title': 'Your branding',
   'settings.branding.description':
-    'Your logo and colour on the pages your clients see — the portfolio, the booking form and every gallery you deliver. Fotolio’s name comes off those pages too.',
+    'Your logo heads the pages your clients see — the portfolio, the booking form, every gallery you deliver and their client portal — and the emails they get from you. Your colour is used in those emails. Fotolio’s name comes off your portfolio and galleries.',
   'settings.branding.loading': 'Loading your branding…',
   'settings.branding.loadError': 'Could not load your branding.',
   'settings.branding.saveError': 'Could not save your branding.',
@@ -193,12 +193,12 @@ export const settings = {
   'settings.branding.replaceLogo': 'Replace',
   'settings.branding.removeLogo': 'Remove',
   'settings.branding.color': 'Brand colour',
-  'settings.branding.colorHint': 'Used for buttons and highlights on your client-facing pages.',
+  'settings.branding.colorHint': 'Used in the emails your clients get from you.',
   'settings.branding.save': 'Save',
   'settings.branding.saved': 'Branding saved.',
   'settings.branding.upgradeTitle': 'Put your own name on it',
   'settings.branding.upgradeBody':
-    'With white-label branding your logo and colour appear on your portfolio, booking form and client galleries, and Fotolio’s name comes off them. It is included in the Studio plan.',
+    'With white-label branding your logo heads your portfolio, booking form, client galleries, client portal and the emails your clients get, your colour is used in those emails, and Fotolio’s name comes off your portfolio and galleries. It is included in the Studio plan.',
   'settings.resources.title': 'Rooms & equipment',
   'settings.resources.description':
     'The things a shoot needs besides you — a studio room, a lighting kit, a second body. Once they are listed, a booking can say which ones it uses, and you get warned when two shoots want the same one on the same day.',

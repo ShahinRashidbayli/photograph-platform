@@ -54,4 +54,41 @@ describe('PublicPortfolioView', () => {
     expect(screen.queryByText(/wenigen Stunden/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Tell Studio Berg/)).not.toBeInTheDocument();
   });
+
+  /**
+   * Studio sells "your logo on client pages". The API sends `logoUrl` only
+   * when the plan has white-label branding, so the view shows whatever it gets.
+   */
+  it('heads the page with the studio logo when the API sends one', () => {
+    renderWithProviders(
+      <PublicPortfolioView
+        data={{
+          ...studio,
+          photographer: { ...studio.photographer, plan: 'STUDIO' },
+          branding: { logoUrl: 'https://r2.test/logo.png', brandColor: null, whiteLabel: true },
+        }}
+      />,
+      { lang: 'en' }
+    );
+
+    const logo = screen.getByRole('img', { name: 'Studio Berg' });
+    expect(logo).toHaveAttribute('src', 'https://r2.test/logo.png');
+    expect(logo.closest('a')).toHaveAttribute('href', '#top');
+  });
+
+  it('keeps the name, and no logo, when the plan does not put one there', () => {
+    renderWithProviders(
+      <PublicPortfolioView
+        data={{
+          ...studio,
+          photographer: { ...studio.photographer, plan: 'PRO' },
+          branding: { logoUrl: null, brandColor: null, whiteLabel: false },
+        }}
+      />,
+      { lang: 'en' }
+    );
+
+    expect(screen.queryByRole('img', { name: 'Studio Berg' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('Studio Berg')[0].closest('a')).toHaveAttribute('href', '#top');
+  });
 });

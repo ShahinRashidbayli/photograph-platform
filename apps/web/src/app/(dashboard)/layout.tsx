@@ -13,6 +13,7 @@ import { SidebarLink, SidebarSectionHeader } from '@/components/layout/SidebarLi
 import { DashboardHeader } from '@/components/layout/DashboardHeader';
 import { RouteSlot } from '@/components/layout/RouteSlot';
 import { SidebarModeSwitch } from '@/components/layout/SidebarModeSwitch';
+import { ShellBrand } from '@/components/layout/ShellBrand';
 import { EmailVerifyToast, VerifyEmailBanner } from '@/components/layout/VerifyEmail';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -20,7 +21,6 @@ import { Suspense, useEffect, useState } from 'react';
 import { PaymentReturnNotice } from '@/components/PaymentReturnNotice';
 import { LanguageSync } from '@/components/LanguageSync';
 import { UserAvatar } from '@/components/UserAvatar';
-import { FotolioLogo } from '@/components/FotolioLogo';
 import { AccountLockNotice } from '@/components/AccountLockNotice';
 import { PlanUpgradeDialog } from '@/components/PlanUpgradeDialog';
 import { planThatGrants } from '@/lib/plan-gate';
@@ -282,7 +282,7 @@ export default function DashboardLayout({ children }: Readonly<{ children: React
             borderBottom: '1px solid transparent',
           }}
         >
-          <FotolioLogo theme={theme} showText={true} />
+          <ShellBrand theme={theme} />
         </div>
         <div
           style={{

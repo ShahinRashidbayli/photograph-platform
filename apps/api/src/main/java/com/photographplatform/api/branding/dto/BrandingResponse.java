@@ -9,7 +9,9 @@ package com.photographplatform.api.branding.dto;
  * things the studio is publishing on purpose.
  *
  * @param logoUrl        a pre-signed view URL, regenerated per response because
- *                       it expires; null when no logo is set
+ *                       it expires; null when no logo is set. On the Customer
+ *                       surfaces also null when the plan lacks white-label
+ *                       branding: there, a non-null value means "show it"
  * @param brandColor     `#RRGGBB`, or null for the surface's own default
  * @param whiteLabel     whether the plan lets the platform's name come off.
  *                       Sent rather than inferred from the presence of a logo:

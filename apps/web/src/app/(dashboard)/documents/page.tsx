@@ -7,6 +7,7 @@ import { getColors, pageTitle } from '@/lib/design-tokens';
 import { extractApiError } from '@/lib/helpers';
 import { Alert, Badge, Button, Card, EmptyState, Note } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
+import { signedOnParams } from '@/lib/contract-status';
 import {
   downloadContractPdf,
   useCustomerContracts,
@@ -162,9 +163,7 @@ function ContractDetail({ contract, onBack }: { contract: Contract; onBack: () =
         )}
         {contract.status === 'SIGNED' && contract.signedAt && (
           <div style={{ fontSize: '0.85rem', color: c.successText, marginBottom: 4 }}>
-            {t('contracts.signedOn' as never, {
-              date: format.monthDayYear(contract.signedAt),
-            })}
+            {t('contracts.signedOn', signedOnParams(contract, contract.signedAt, format))}
           </div>
         )}
 

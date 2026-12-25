@@ -40,7 +40,7 @@ export const contracts = {
   'contracts.draftFor': 'Draft for {name}',
   'contracts.withdrawnFor': 'Withdrawn, was for {name}',
   'contracts.sentTo': 'Sent to {name}',
-  'contracts.signedOn': 'Signed {date}',
+  'contracts.signedOn': 'Signed by {name} on {date}',
 
   // Shown before the photographer sends. It is the one moment they can still
   // read the text as their client will, and the platform is not their lawyer.

@@ -23,9 +23,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionStatus;
-import org.springframework.transaction.support.SimpleTransactionStatus;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -81,7 +78,7 @@ class BillingWebhookServiceTest {
 
         service = new BillingWebhookService(
             tenantRepository, processedEvents, properties, auditService, mock(GateCache.class),
-            Optional.of(stripeClient), immediateTransactionManager());
+            Optional.of(stripeClient), ImmediateTransactions.manager());
 
         tenant = new Tenant("anna-foto", "anna@example.de");
         tenantId = UUID.randomUUID();
@@ -108,25 +105,6 @@ class BillingWebhookServiceTest {
         return p;
     }
 
-    private PlatformTransactionManager immediateTransactionManager() {
-        return new PlatformTransactionManager() {
-            @Override
-            public TransactionStatus getTransaction(
-                org.springframework.transaction.TransactionDefinition definition) {
-                return new SimpleTransactionStatus();
-            }
-
-            @Override
-            public void commit(TransactionStatus status) {
-                // nothing to commit — the mocks record the writes
-            }
-
-            @Override
-            public void rollback(TransactionStatus status) {
-                // nothing to roll back
-            }
-        };
-    }
 
     private void deliver(String payload) {
         service.handle(payload, StripeEventFixture.signature(payload, SECRET));
@@ -236,7 +214,7 @@ class BillingWebhookServiceTest {
         noSecret.setPrices(prices());
         BillingWebhookService unconfigured = new BillingWebhookService(
             tenantRepository, processedEvents, noSecret, auditService, mock(GateCache.class),
-            Optional.empty(), immediateTransactionManager());
+            Optional.empty(), ImmediateTransactions.manager());
 
         assertThatThrownBy(() -> unconfigured.handle("{}", "t=1,v1=abc"))
             .isInstanceOf(IllegalStateException.class);
@@ -349,7 +327,7 @@ class BillingWebhookServiceTest {
         properties.setPrices(prices());
         BillingWebhookService noClient = new BillingWebhookService(
             tenantRepository, processedEvents, properties, auditService, mock(GateCache.class),
-            Optional.empty(), immediateTransactionManager());
+            Optional.empty(), ImmediateTransactions.manager());
         String payload = staleEvent("customer.subscription.updated", PRICE_PRO_MONTHLY, "active",
             tenantId.toString());
 

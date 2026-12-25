@@ -132,6 +132,7 @@ export function Story() {
   const [active, setActive] = useState(0);
   const bodyRef = useReadProgress<HTMLDivElement>();
   const chapterRefs = useRef<(HTMLElement | null)[]>([]);
+  const indexRef = useRef<HTMLOListElement>(null);
 
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return;
@@ -147,6 +148,20 @@ export function Story() {
     return () => io.disconnect();
   }, []);
 
+  // On a phone the index scrolls sideways (globals.css): keep the step being
+  // read in view. Scrolls the row only, never the page.
+  useEffect(() => {
+    const ol = indexRef.current;
+    const li = ol?.children[active] as HTMLElement | undefined;
+    if (!ol || !li || ol.scrollWidth <= ol.clientWidth) return;
+    const left = li.getBoundingClientRect().left - ol.getBoundingClientRect().left + ol.scrollLeft;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    ol.scrollTo({
+      left: left - (ol.clientWidth - li.offsetWidth) / 2,
+      behavior: reduce ? 'auto' : 'smooth',
+    });
+  }, [active]);
+
   return (
     <section id="product" className="lp-story" data-tone="theme" aria-labelledby="lp-story-title">
       <div className="lp-wrap lp-story-intro">
@@ -158,7 +173,7 @@ export function Story() {
 
       <div ref={bodyRef} id="workflow" className="lp-story-body">
         <nav className="lp-index" aria-label={t('landing.aria.steps')}>
-          <ol className="lp-wrap">
+          <ol ref={indexRef} className="lp-wrap">
             {chapters.map((c, i) => (
               <li
                 key={c.id}

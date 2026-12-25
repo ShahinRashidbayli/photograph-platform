@@ -247,6 +247,34 @@ describe('progressSteps', () => {
     expect(steps?.filter((s) => s.state === 'current').map((s) => s.key)).toEqual(['contract']);
   });
 
+  /** An Enquiry from 12 Nov 2023, accepted now: the contract comes next, not the gallery. */
+  it('waits on the contract of a confirmed booking whose date has passed', () => {
+    const steps = progressSteps(booking({ eventDate: '2023-11-12' }), ctx());
+    expect(steps?.map((s) => [s.key, s.state])).toEqual([
+      ['confirmed', 'done'],
+      ['contract', 'current'],
+      ['payment', 'todo'],
+      ['shoot', 'todo'],
+      ['gallery', 'todo'],
+    ]);
+  });
+
+  it('marks the shoot done once a past booking is completed', () => {
+    const steps = progressSteps(booking({ eventDate: '2023-11-12', status: 'COMPLETED' }), ctx());
+    expect(steps?.find((s) => s.key === 'shoot')?.state).toBe('done');
+  });
+
+  it('waits on the contract of an upcoming booking that has none', () => {
+    const steps = progressSteps(booking(), ctx());
+    expect(steps?.filter((s) => s.state === 'current').map((s) => s.key)).toEqual(['contract']);
+  });
+
+  it('leaves the contract step to do while the booking is still an Enquiry', () => {
+    const steps = progressSteps(booking({ status: 'ENQUIRY' }), ctx());
+    expect(steps?.find((s) => s.key === 'contract')?.state).toBe('todo');
+    expect(steps?.filter((s) => s.state === 'current').map((s) => s.key)).toEqual(['confirmed']);
+  });
+
   it('leaves the contract step out on plans without contracts', () => {
     const steps = progressSteps(booking(), ctx({ contractsEnabled: false }));
     expect(steps?.map((s) => s.key)).toEqual(['confirmed', 'payment', 'shoot', 'gallery']);

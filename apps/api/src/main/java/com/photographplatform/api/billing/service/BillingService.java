@@ -20,9 +20,13 @@ import com.stripe.model.Customer;
 import com.stripe.model.billingportal.Session;
 import com.stripe.param.CustomerCreateParams;
 import com.stripe.param.billingportal.SessionCreateParams;
+import com.stripe.param.checkout.SessionCreateParams.AutomaticTax;
+import com.stripe.param.checkout.SessionCreateParams.BillingAddressCollection;
+import com.stripe.param.checkout.SessionCreateParams.CustomerUpdate;
 import com.stripe.param.checkout.SessionCreateParams.LineItem;
 import com.stripe.param.checkout.SessionCreateParams.Mode;
 import com.stripe.param.checkout.SessionCreateParams.SubscriptionData;
+import com.stripe.param.checkout.SessionCreateParams.TaxIdCollection;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
@@ -201,6 +205,23 @@ public class BillingService {
             .setCustomer(customerId)
             .addLineItem(LineItem.builder().setPrice(priceId).setQuantity(1L).build())
             .setSubscriptionData(subscriptionData.build())
+            // Plan prices are net ("zzgl. MwSt." on the landing and Plan pages);
+            // Stripe Tax adds the VAT for where the customer is. The
+            // subscription Checkout creates inherits automatic tax, so renewals
+            // are taxed too — SubscriptionData has no field for it to set.
+            .setAutomaticTax(AutomaticTax.builder().setEnabled(true).build())
+            // Stripe Tax needs an address to place the customer; a business
+            // elsewhere in the EU enters its VAT ID and gets reverse charge.
+            .setBillingAddressCollection(BillingAddressCollection.REQUIRED)
+            .setTaxIdCollection(TaxIdCollection.builder().setEnabled(true).build())
+            // Write what was entered back to the Stripe customer, so renewal
+            // invoices are taxed against the same address and name. Stripe
+            // also refuses tax ID collection on an existing customer without
+            // the name update.
+            .setCustomerUpdate(CustomerUpdate.builder()
+                .setAddress(CustomerUpdate.Address.AUTO)
+                .setName(CustomerUpdate.Name.AUTO)
+                .build())
             .putMetadata("tenant_id", tenantId.toString())
             .putMetadata("plan", plan.name())
             .putMetadata("interval", interval.name())

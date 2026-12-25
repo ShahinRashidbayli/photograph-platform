@@ -128,7 +128,11 @@ export function progressSteps(booking: Booking, ctx: BookingContext): ProgressSt
   if (isNotHappening(booking.status)) return null;
   const isEnquiry = booking.status === 'ENQUIRY';
   const days = daysFromToday(booking.eventDate, ctx.today);
-  const shootDone = booking.status === 'COMPLETED' || (!isEnquiry && days < 0);
+  // Only a completed booking has had its shoot. A passed date on a confirmed
+  // one means nobody marked it yet, which is what "Mark completed" asks for;
+  // ticking it here put the ring on the gallery right after an old Enquiry was
+  // accepted, with the contract still to write.
+  const shootDone = booking.status === 'COMPLETED';
   const steps: ProgressStep[] = [{ key: 'confirmed', state: isEnquiry ? 'current' : 'done' }];
 
   if (ctx.contractsEnabled) {
@@ -140,7 +144,14 @@ export function progressSteps(booking: Booking, ctx: BookingContext): ProgressSt
     } else if (c?.status === 'DRAFT') {
       steps.push({ key: 'contract', state: 'current', status: 'DRAFT', at: null });
     } else {
-      steps.push({ key: 'contract', state: 'todo', status: 'NONE', at: null });
+      // A confirmed booking without a contract waits on one: the contract is
+      // the next thing the Studio does, so the ring sits here.
+      steps.push({
+        key: 'contract',
+        state: isEnquiry ? 'todo' : 'current',
+        status: 'NONE',
+        at: null,
+      });
     }
   }
 

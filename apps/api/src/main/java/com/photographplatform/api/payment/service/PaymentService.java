@@ -163,9 +163,9 @@ public class PaymentService {
             // leaves intents behind on the old one — unreachable for the
             // client, and crediting the wrong merchant if they somehow
             // weren't. And an intent is created with a fixed
-            // payment_method_types: handing back the card intent to someone
-            // who just chose SEPA-Lastschrift renders a card form under a
-            // SEPA heading.
+            // allowed_payment_method_types: handing back the card intent to
+            // someone who just chose SEPA-Lastschrift renders a card form
+            // under a SEPA heading.
             boolean sameAccount = Objects.equals(connectedAccountId, pending.getStripeAccountId());
             boolean sameMethod = pending.getMethod() == req.method();
             if (pending.getAmountCents() == outstanding && sameAccount && sameMethod) {
@@ -211,7 +211,9 @@ public class PaymentService {
             PaymentIntentCreateParams.Builder params = PaymentIntentCreateParams.builder()
                 .setAmount(outstanding)
                 .setCurrency(Normalize.lower(invoice.getCurrency()))
-                .addPaymentMethodType(req.method() == PaymentMethod.CARD ? "card" : "sepa_debit")
+                .addAllowedPaymentMethodType(req.method() == PaymentMethod.CARD
+                    ? PaymentIntentCreateParams.AllowedPaymentMethodType.CARD
+                    : PaymentIntentCreateParams.AllowedPaymentMethodType.SEPA_DEBIT)
                 .setReceiptEmail(invoice.getBuyerEmail())
                 .setDescription("Rechnung " + invoice.getInvoiceNumber())
                 .putMetadata("tenant_id", tenantId.toString())

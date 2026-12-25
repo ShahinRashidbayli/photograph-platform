@@ -82,6 +82,8 @@ describe('Settings: closing the account', () => {
       'href',
       'mailto:hallo@anna-foto.de'
     );
+    // The sentence ends after the address, as every other one in the section.
+    expect(section).toHaveTextContent(/hallo@anna-foto\.de\.$/);
   });
 });
 

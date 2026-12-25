@@ -447,6 +447,7 @@ export default function SettingsPage() {
                   <a href={`mailto:${studioEmail}`} style={{ color: c.text }}>
                     {studioEmail}
                   </a>
+                  .
                 </>
               )}
             </>

@@ -36,9 +36,10 @@ export function CustomerGalleries() {
   const galleries = galleriesQ.data ?? NONE;
   const today = startOfToday();
   // A shoot still ahead has no gallery yet; it gets a quiet placeholder so the
-  // client knows where the photos will turn up.
+  // client knows where the photos will turn up. Not an Enquiry: the studio has
+  // not said yes, so promising photos "after the shoot" was premature.
   const upcoming = splitShoots(bookingsQ.data ?? [], today).upcoming.filter(
-    (b) => galleryFor(b.id, galleries) === null
+    (b) => b.status !== 'ENQUIRY' && galleryFor(b.id, galleries) === null
   );
 
   return (

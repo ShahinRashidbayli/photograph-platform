@@ -24,6 +24,7 @@ import { FotolioLogo } from '@/components/FotolioLogo';
 import { AccountLockNotice } from '@/components/AccountLockNotice';
 import { PlanUpgradeDialog } from '@/components/PlanUpgradeDialog';
 import { planThatGrants } from '@/lib/plan-gate';
+import { Button } from '@/components/ui';
 
 /**
  * The dashboard shell: authentication, role routing, the sidebar, and the
@@ -478,41 +479,16 @@ export default function DashboardLayout({ children }: Readonly<{ children: React
                   >
                     {t('chrome.accessDenied.body', { email: user?.email ?? '' })}
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleSwitchToPhotographer}
-                    style={{
-                      width: '100%',
-                      padding: '11px 16px',
-                      borderRadius: 10,
-                      border: 'none',
-                      background: colors.primary,
-                      color: colors.onPrimary,
-                      fontSize: '0.9rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      marginBottom: 10,
-                    }}
-                  >
-                    {t('chrome.accessDenied.switch')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => router.replace('/bookings')}
-                    style={{
-                      width: '100%',
-                      padding: '11px 16px',
-                      borderRadius: 10,
-                      border: `1px solid ${colors.border}`,
-                      background: 'transparent',
-                      color: colors.text,
-                      fontSize: '0.9rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {t('chrome.accessDenied.myBookings')}
-                  </button>
+                  {/* A Customer who lands here is most likely lost, not in the
+                      wrong account: her own way back is the primary action. */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <Button variant="primary" fullWidth onClick={() => router.replace('/bookings')}>
+                      {t('chrome.accessDenied.myBookings')}
+                    </Button>
+                    <Button fullWidth onClick={handleSwitchToPhotographer}>
+                      {t('chrome.accessDenied.switch')}
+                    </Button>
+                  </div>
                 </div>
               </div>
             ) : (

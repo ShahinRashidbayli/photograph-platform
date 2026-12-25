@@ -6,6 +6,8 @@ import { useAuthStore, useIsPhotographer } from '@/store/authStore';
 import { useThemeStore } from '@/store/themeStore';
 import { parseApiDate, startOfToday } from '@/lib/date';
 import { useBookings } from '@/hooks/useBookings';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { compareShootStart } from '../bookings/bookings.calendar';
 import { useLeads } from '@/hooks/useLeads';
 import { summaryYear, useYearSummary } from '@/hooks/useAnalytics';
 import { Lead } from '@/types/api';
@@ -116,7 +118,7 @@ export default function DashboardPage() {
         if (isNotHappening(b.status) || b.status === 'COMPLETED') return false;
         return parseApiDate(b.eventDate) >= now;
       })
-      .sort((a, b) => parseApiDate(a.eventDate).getTime() - parseApiDate(b.eventDate).getTime())
+      .sort(compareShootStart)
       .slice(0, 4);
   }, [bookings]);
 
@@ -127,6 +129,7 @@ export default function DashboardPage() {
   }, [leads]);
 
   const getDay = (date: string) => new Date(date).getDate();
+  const isPhone = useMediaQuery('(max-width: 640px)');
 
   const formatBudget = (range?: string | null) => {
     switch (range) {
@@ -195,6 +198,86 @@ export default function DashboardPage() {
     );
   }
 
+  // On a phone the next shoots come first: the six figures filled the whole
+  // first screen, and what a photographer opens the app for on the go is
+  // where to be next. Moved in the markup, not with CSS `order`, so the
+  // reading and tab order follow what is on screen.
+  const upcomingSection = (
+    <section
+      style={{ ...styles.sectionCard, ...(isPhone ? { marginBottom: '16px' } : {}) }}
+      aria-labelledby="upcoming-bookings"
+    >
+      <div style={styles.cardHeader}>
+        <h3 id="upcoming-bookings" style={styles.cardTitle}>
+          {t('dashboard.upcomingBookings')}
+        </h3>
+        <Link href="/bookings" style={styles.cardLink} className="dash-card-link">
+          {t('dashboard.viewAll')} {ICONS.arrowRight}
+        </Link>
+      </div>
+
+      {loading ? (
+        <ListSkeleton styles={styles} colors={colors} kind="booking" />
+      ) : upcomingBookings.length === 0 ? (
+        <div style={styles.emptyState}>{t('dashboard.emptyBookings')}</div>
+      ) : (
+        <div style={styles.listContainer}>
+          {upcomingBookings.map((booking, idx) => {
+            const status = getBookingStatusStyle(booking.status);
+            return (
+              <Link
+                key={booking.id}
+                href={`/bookings?id=${encodeURIComponent(booking.id)}`}
+                className="ui-row-hover"
+                style={{
+                  ...styles.listRow,
+                  ...(idx > 0 ? styles.listRowDivider : {}),
+                  ['--ui-row-hover' as string]: colors.surfaceHover,
+                }}
+              >
+                <div style={styles.listRowLeft}>
+                  <div style={styles.bookingDatePill}>
+                    <span style={styles.bookingDateMonth}>
+                      {format.monthAbbrUpper(booking.eventDate)}
+                    </span>
+                    <span style={styles.bookingDateDay}>{getDay(booking.eventDate)}</span>
+                  </div>
+                  <div style={styles.rowMetaInfo}>
+                    <div style={styles.rowName}>{booking.clientName}</div>
+                    <div style={styles.rowMeta}>
+                      {[
+                        booking.eventTime?.slice(0, 5),
+                        booking.eventType || t('dashboard.eventFallback'),
+                        booking.location,
+                      ]
+                        .filter(Boolean)
+                        .join(' • ')}
+                    </div>
+                  </div>
+                </div>
+                <span
+                  style={{
+                    ...styles.badge,
+                    background: status.bg,
+                    color: status.color,
+                  }}
+                >
+                  <span
+                    style={{
+                      ...styles.badgeDot,
+                      background: status.dot,
+                    }}
+                  />
+                  {status.label}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+
   return (
     <div style={styles.main}>
       <style>{`
@@ -245,6 +328,8 @@ export default function DashboardPage() {
           </Button>
         </div>
       </header>
+
+      {isPhone && upcomingSection}
 
       {/* Metrics Grid */}
       <div
@@ -303,72 +388,7 @@ export default function DashboardPage() {
 
       {/* Upcoming bookings + recent leads */}
       <div className="dash-section-grid" style={styles.sectionGrid}>
-        {/* Upcoming Bookings */}
-        <section style={styles.sectionCard} aria-labelledby="upcoming-bookings">
-          <div style={styles.cardHeader}>
-            <h3 id="upcoming-bookings" style={styles.cardTitle}>
-              {t('dashboard.upcomingBookings')}
-            </h3>
-            <Link href="/bookings" style={styles.cardLink} className="dash-card-link">
-              {t('dashboard.viewAll')} {ICONS.arrowRight}
-            </Link>
-          </div>
-
-          {loading ? (
-            <ListSkeleton styles={styles} colors={colors} kind="booking" />
-          ) : upcomingBookings.length === 0 ? (
-            <div style={styles.emptyState}>{t('dashboard.emptyBookings')}</div>
-          ) : (
-            <div style={styles.listContainer}>
-              {upcomingBookings.map((booking, idx) => {
-                const status = getBookingStatusStyle(booking.status);
-                return (
-                  <Link
-                    key={booking.id}
-                    href={`/bookings?id=${encodeURIComponent(booking.id)}`}
-                    className="ui-row-hover"
-                    style={{
-                      ...styles.listRow,
-                      ...(idx > 0 ? styles.listRowDivider : {}),
-                      ['--ui-row-hover' as string]: colors.surfaceHover,
-                    }}
-                  >
-                    <div style={styles.listRowLeft}>
-                      <div style={styles.bookingDatePill}>
-                        <span style={styles.bookingDateMonth}>
-                          {format.monthAbbrUpper(booking.eventDate)}
-                        </span>
-                        <span style={styles.bookingDateDay}>{getDay(booking.eventDate)}</span>
-                      </div>
-                      <div style={styles.rowMetaInfo}>
-                        <div style={styles.rowName}>{booking.clientName}</div>
-                        <div style={styles.rowMeta}>
-                          {booking.eventType || t('dashboard.eventFallback')}
-                          {booking.location ? ` • ${booking.location}` : ''}
-                        </div>
-                      </div>
-                    </div>
-                    <span
-                      style={{
-                        ...styles.badge,
-                        background: status.bg,
-                        color: status.color,
-                      }}
-                    >
-                      <span
-                        style={{
-                          ...styles.badgeDot,
-                          background: status.dot,
-                        }}
-                      />
-                      {status.label}
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </section>
+        {!isPhone && upcomingSection}
 
         {/* Recent Leads */}
         <section style={styles.sectionCard} aria-labelledby="recent-leads">

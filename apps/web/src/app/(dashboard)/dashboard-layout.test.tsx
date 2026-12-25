@@ -23,6 +23,12 @@ jest.mock('@/hooks/useBookings', () => ({
   useBookings: () => ({ data: [], bookings: [], isLoading: false, error: null }),
 }));
 
+// jsdom has no matchMedia; the page asks whether it is on a phone.
+jest.mock('@/hooks/useMediaQuery', () => ({
+  ...jest.requireActual('@/hooks/useMediaQuery'),
+  useMediaQuery: () => false,
+}));
+
 import DashboardPage from './dashboard/page';
 
 const PHOTOGRAPHER: AuthUser = {

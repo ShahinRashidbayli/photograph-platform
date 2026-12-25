@@ -67,6 +67,9 @@ export const settings = {
     "Closing a studio is not available in the app yet. The studio's owner can ask us to close it by writing from their own account's email address. Invoices must be kept for the 10 years the law requires (GoBD); before anything is removed, we agree with the owner what happens to the studio's customers and galleries:",
   'settings.closeAccount.client':
     'Your account belongs to the studio you work with. To have it and your data removed, ask the studio directly.',
+  'settings.closeAccount.clientNamed':
+    'Your account belongs to {studio}. To have it and your data removed, ask the studio directly.',
+  'settings.closeAccount.clientEmail': 'The easiest way is an email to',
 
   // ── Packages ──────────────────────────────────────────────────────────
   'settings.packages.title': 'Packages',

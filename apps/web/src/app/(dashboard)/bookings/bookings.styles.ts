@@ -206,7 +206,9 @@ export const getBookingsStyles = (theme: BookingsTheme): Record<string, React.CS
     },
     listItemDate: {
       width: '52px',
-      height: '60px',
+      // Grows by a line when the booking has a time; 60px is the day-only chip.
+      minHeight: '60px',
+      padding: '6px 0',
       boxSizing: 'border-box',
       borderRadius: radius.control,
       display: 'flex',
@@ -225,6 +227,14 @@ export const getBookingsStyles = (theme: BookingsTheme): Record<string, React.CS
       fontSize: fontSize.xs,
       color: c.textSubtle,
       lineHeight: leading.tight,
+    },
+    listItemDateTime: {
+      fontSize: fontSize.xs,
+      fontWeight: 600,
+      color: c.text,
+      lineHeight: leading.tight,
+      marginTop: '2px',
+      fontVariantNumeric: 'tabular-nums',
     },
     listItemDateDay: {
       fontSize: '19px',

@@ -17,6 +17,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SettingsSection } from './SettingsSection';
 import { COMPANY } from '@/lib/legal-content';
+import { usePublicTenantLegal } from '@/hooks/useTenantLegal';
 
 /**
  * Where each pre-split `#settings-*` fragment now lives. Account and account
@@ -46,6 +47,12 @@ export default function SettingsPage() {
   // packages or billing surfaces — those are the photographer's tenant-level
   // concerns (subdomain, plan tier). A client only manages their own account.
   const isPhotographer = useIsPhotographer();
+  // A Customer closes her account through the studio, so "Close account" names
+  // it and gives its address: the studio's published Impressum, as the portal
+  // reads it. Not asked for a photographer, who writes to us instead.
+  const studioLegalQ = usePublicTenantLegal(isPhotographer ? null : user?.tenant?.subdomain);
+  const studioName = studioLegalQ.data?.legalName?.trim() || null;
+  const studioEmail = studioLegalQ.data?.legalEmail?.trim() || null;
 
   // Controlled inputs — kept in state so we can submit and reset them.
   const [fullNameInput, setFullNameInput] = useState(user?.fullName ?? '');
@@ -429,7 +436,21 @@ export default function SettingsPage() {
               </a>
             </>
           ) : (
-            t('settings.closeAccount.client')
+            <>
+              {studioName
+                ? t('settings.closeAccount.clientNamed', { studio: studioName })
+                : t('settings.closeAccount.client')}
+              {studioEmail && (
+                <>
+                  {' '}
+                  {t('settings.closeAccount.clientEmail')}{' '}
+                  <a href={`mailto:${studioEmail}`} style={{ color: c.text }}>
+                    {studioEmail}
+                  </a>
+                  .
+                </>
+              )}
+            </>
           )}
         </p>
       </SettingsSection>

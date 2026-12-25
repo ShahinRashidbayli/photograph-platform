@@ -162,6 +162,10 @@ export function InboxDetail({
     availStyle = statusPill(c.neutralText, c.neutralBg);
   }
 
+  const occasionText = [occasionOf(item, t), budgetOf(item, t), f.location]
+    .filter(Boolean)
+    .join(' · ');
+
   // ── why it scored as it did ──
   const factors = priorityFactors(item);
   const list = (fs: Factor[]) => fs.map((x) => t(FACTOR_KEY[x])).join(', ');
@@ -347,14 +351,16 @@ export function InboxDetail({
               {item.group !== 'closed' && <span style={availStyle}>{availText}</span>}
             </span>
           </div>
-          <div style={s.factLine}>
-            <CameraIcon />
-            <span style={s.factText}>
-              <span style={s.factStrong}>
-                {[occasionOf(item, t), budgetOf(item, t), f.location].filter(Boolean).join(' · ')}
+          {/* Only when there is something to say: an empty line left the icon
+              standing alone and pushed the priority a line further down. */}
+          {occasionText && (
+            <div style={s.factLine}>
+              <CameraIcon />
+              <span style={s.factText}>
+                <span style={s.factStrong}>{occasionText}</span>
               </span>
-            </span>
-          </div>
+            </div>
+          )}
           <p style={s.prio}>{prio}</p>
         </div>
 

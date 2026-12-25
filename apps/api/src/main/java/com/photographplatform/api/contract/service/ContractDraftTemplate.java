@@ -45,8 +45,35 @@ public final class ContractDraftTemplate {
     }
 
     public static String defaultTitle(Booking booking) {
-        String type = blankToNull(booking.getEventType());
-        return type == null ? "Fotografie-Vertrag" : "Fotografie-Vertrag — " + type;
+        String occasion = occasion(booking.getEventType());
+        return occasion == null ? "Fotografie-Vertrag" : "Fotografie-Vertrag — " + occasion;
+    }
+
+    /**
+     * The booking's occasion as a German word. A booking's {@code eventType} is
+     * free text, but bookings made from an Enquiry carry its wire code
+     * ({@code HOCHZEIT}) and those converted from a lead the older English one
+     * ({@code WEDDING}); printed raw, the customer read "Fotografie-Vertrag —
+     * HOCHZEIT". The labels match the web app's German ones
+     * ({@code requestSession.type.*}, {@code leadEvent.*}). Anything else is
+     * what the photographer typed and stays as it is.
+     */
+    static String occasion(String eventType) {
+        String type = blankToNull(eventType);
+        if (type == null) {
+            return null;
+        }
+        return switch (type) {
+            case "HOCHZEIT", "WEDDING" -> "Hochzeit";
+            case "ENGAGEMENT" -> "Verlobung";
+            case "PORTRAIT" -> "Portrait";
+            case "FAMILIE", "FAMILY" -> "Familie";
+            case "NEWBORN" -> "Neugeborene";
+            case "CORPORATE" -> "Business";
+            case "EVENT" -> "Event";
+            case "ANDERES", "OTHER" -> "Sonstiges";
+            default -> type;
+        };
     }
 
     public static String render(Booking booking, Tenant tenant) {
@@ -73,8 +100,9 @@ public final class ContractDraftTemplate {
 
         b.append("1. LEISTUNG\n");
         b.append("Der Fotograf erbringt die folgende fotografische Leistung:\n");
-        if (blankToNull(booking.getEventType()) != null) {
-            b.append("  Anlass: ").append(booking.getEventType()).append("\n");
+        String occasion = occasion(booking.getEventType());
+        if (occasion != null) {
+            b.append("  Anlass: ").append(occasion).append("\n");
         }
         if (booking.getEventDate() != null) {
             b.append("  Termin: ").append(booking.getEventDate().format(DATE));

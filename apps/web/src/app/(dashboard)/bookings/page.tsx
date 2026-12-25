@@ -25,6 +25,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Button } from '@/components/ui';
 import { Toast } from '@/components/Toast';
 import { getBookingsColors, getBookingsStyles } from './bookings.styles';
+import { compareShootStart } from './bookings.calendar';
 import {
   FILTERS,
   GROUP_LABEL_KEY,
@@ -227,27 +228,6 @@ function BookingsView() {
     urlSelectedId ? 'detail' : 'list'
   );
 
-  // Keep the selection valid as data loads or changes: keep the current pick if
-  // it still exists, otherwise fall back to the first booking — and on a narrow
-  // screen show the list rather than the fallback's detail. (Previously this
-  // lived inside the fetch; now it reacts to the cached data.)
-  useEffect(() => {
-    // A link to a booking that is gone opens the list on a narrow screen, not
-    // the detail of whichever booking the selection falls back to — nor an
-    // empty detail when it was the studio's last booking.
-    if (!loading && selectedId && !bookings.some((b) => b.id === selectedId)) {
-      setMobilePane('list');
-    }
-    // Not while the list is still empty: on a fresh load the first pass sees
-    // no bookings yet, and "keep it if it exists" then threw away the `?id=`
-    // a deep link (or the "Next shoot" tile) had just put in the URL.
-    if (bookings.length === 0) return;
-    setSelectedId((prev) =>
-      prev && bookings.some((b) => b.id === prev) ? prev : (bookings[0]?.id ?? null)
-    );
-    // `selectedId` too: back/forward to a deleted booking changes only the URL.
-  }, [bookings, loading, selectedId]);
-
   // Recomputed per mount rather than per render — the bucket boundaries only
   // move at midnight, and a fresh `new Date()` on every render would make the
   // memo below useless.
@@ -294,10 +274,34 @@ function BookingsView() {
       const rankB = GROUP_ORDER.indexOf(groupFor(b.eventDate, today));
       if (rankA !== rankB) return rankA - rankB;
       return rankA === GROUP_ORDER.indexOf('past')
-        ? b.eventDate.localeCompare(a.eventDate)
-        : a.eventDate.localeCompare(b.eventDate);
+        ? compareShootStart(b, a)
+        : compareShootStart(a, b);
     });
   }, [bookings, filter, search, today, ctxFor]);
+
+  // Keep the selection valid as data loads or changes: keep the current pick if
+  // it still exists, otherwise fall back to the first row the list shows — and
+  // on a narrow screen show the list rather than the fallback's detail. The
+  // fallback used to be `bookings[0]` in API order, so the list opened on
+  // today's shoot while the detail showed a completed booking from years ago.
+  useEffect(() => {
+    // A link to a booking that is gone opens the list on a narrow screen, not
+    // the detail of whichever booking the selection falls back to — nor an
+    // empty detail when it was the studio's last booking.
+    if (!loading && selectedId && !bookings.some((b) => b.id === selectedId)) {
+      setMobilePane('list');
+    }
+    // Not while the list is still empty: on a fresh load the first pass sees
+    // no bookings yet, and "keep it if it exists" then threw away the `?id=`
+    // a deep link (or the "Next shoot" tile) had just put in the URL.
+    if (bookings.length === 0) return;
+    setSelectedId((prev) =>
+      prev && bookings.some((b) => b.id === prev)
+        ? prev
+        : (filteredBookings[0]?.id ?? bookings[0]?.id ?? null)
+    );
+    // `selectedId` too: back/forward to a deleted booking changes only the URL.
+  }, [bookings, filteredBookings, loading, selectedId]);
 
   const upcomingCount = useMemo(
     () => bookings.filter((b) => isUpcoming(b, today)).length,

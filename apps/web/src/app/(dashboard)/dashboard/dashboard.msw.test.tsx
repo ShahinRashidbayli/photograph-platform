@@ -21,6 +21,24 @@ const ANNA: AuthUser = {
   tenant: { subdomain: 'anna-foto', plan: 'STARTER' },
 };
 
+// jsdom has no matchMedia; the page asks it whether it is on a phone.
+// A wide screen unless a test says otherwise.
+function screenWidth(phone: boolean) {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: (query: string) => ({
+      matches: phone && query.includes('640px'),
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }),
+  });
+}
+
 /** An ISO date `days` from today, so every booking below is upcoming whenever this runs. */
 function inDays(days: number): string {
   const d = new Date();
@@ -71,6 +89,7 @@ async function tile(label: string): Promise<HTMLElement> {
  */
 describe('DashboardPage', () => {
   beforeEach(() => {
+    screenWidth(false);
     useAuthStore.setState({ user: ANNA });
     server.use(
       http.get('/api/photographerBookings', () =>
@@ -155,5 +174,29 @@ describe('DashboardPage', () => {
     expect(screen.getByText('Maria Weber')).toBeInTheDocument();
     expect(screen.queryByText('Lea Brandt')).not.toBeInTheDocument();
     expect(screen.getByText('2 upcoming in total')).toBeInTheDocument();
+  });
+
+  it('shows the time of a shoot next to its type', async () => {
+    server.use(
+      http.get('/api/photographerBookings', () =>
+        HttpResponse.json([
+          { ...booking('b1', 'Maria Weber', 'CONFIRMED', 100_000, 0), eventTime: '14:30:00' },
+        ])
+      )
+    );
+    renderWithProviders(<DashboardPage />, { lang: 'en' });
+
+    expect(await screen.findByText('14:30 • WEDDING')).toBeInTheDocument();
+  });
+
+  it('puts the upcoming bookings above the figures on a phone', async () => {
+    screenWidth(true);
+    renderWithProviders(<DashboardPage />, { lang: 'en' });
+
+    const upcoming = await screen.findByRole('heading', { name: 'Upcoming bookings' });
+    const figure = await screen.findByText('Booked', { selector: 'span' });
+    expect(
+      upcoming.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 });

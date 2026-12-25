@@ -33,7 +33,7 @@ export const contracts: Record<keyof EnContracts, string> = {
   'contracts.draftFor': 'Entwurf für {name}',
   'contracts.withdrawnFor': 'Zurückgezogen, war für {name}',
   'contracts.sentTo': 'Gesendet an {name}',
-  'contracts.signedOn': 'Unterzeichnet am {date}',
+  'contracts.signedOn': 'Unterzeichnet von {name} am {date}',
 
   'contracts.disclaimer':
     'Dieser Entwurf ist ein Ausgangspunkt, keine Rechtsberatung. Lesen Sie ihn vor dem Senden — gebunden sind Sie.',

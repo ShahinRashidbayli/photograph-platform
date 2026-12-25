@@ -1,4 +1,10 @@
-import { bookingsByDay, dayClickAction, normaliseTime, yearDayLine } from './bookings.calendar';
+import {
+  bookingsByDay,
+  compareShootStart,
+  dayClickAction,
+  normaliseTime,
+  yearDayLine,
+} from './bookings.calendar';
 import type { Booking } from '@/types/api';
 
 /**
@@ -69,6 +75,19 @@ describe('bookingsByDay', () => {
     ]).get('2027-06-12');
 
     expect(day?.map((b) => b.id)).toEqual(['all-day', 'morning', 'evening']);
+  });
+});
+
+describe('compareShootStart', () => {
+  it('orders by day, then by start time with all-day first', () => {
+    const sorted = [
+      booking({ id: 'tomorrow', eventDate: '2027-06-13', eventTime: '08:00' }),
+      booking({ id: 'afternoon', eventTime: '16:00' }),
+      booking({ id: 'all-day', eventTime: undefined }),
+      booking({ id: 'morning', eventTime: '9:00' }),
+    ].sort(compareShootStart);
+
+    expect(sorted.map((b) => b.id)).toEqual(['all-day', 'morning', 'afternoon', 'tomorrow']);
   });
 });
 

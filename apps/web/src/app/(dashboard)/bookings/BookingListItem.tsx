@@ -48,6 +48,7 @@ export function BookingListItem({
 }: ListItemProps) {
   const { t, format } = useTranslation();
   const date = parseApiDate(booking.eventDate);
+  const time = booking.eventTime?.slice(0, 5) ?? null;
   const status = getStatusVisual(booking.status, colors, 'list');
   // The server's figure (ADR-004). A Customer's booking omits it, so a row in a
   // client's own list shows no amount due.
@@ -94,6 +95,7 @@ export function BookingListItem({
         <span style={styles.listItemDateMonth}>{format.weekdayShort(date)}</span>
         <span style={styles.listItemDateDay}>{date.getDate()}</span>
         <span style={styles.listItemDateMonth}>{format.monthAbbr(date)}</span>
+        {time && <span style={styles.listItemDateTime}>{time}</span>}
       </div>
       <div style={styles.listItemContent}>
         <div style={styles.listItemTopRow}>

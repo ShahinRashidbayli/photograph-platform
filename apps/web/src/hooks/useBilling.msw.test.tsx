@@ -22,6 +22,7 @@ function billing(
     currentPeriodEnd,
     subscriptionConfigured: true,
     manageable: true,
+    liveSubscription: false,
     writable: true,
     devPlanSwitch: false,
     lockReason: null,

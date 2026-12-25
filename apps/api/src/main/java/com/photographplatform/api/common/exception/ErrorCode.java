@@ -58,6 +58,13 @@ public final class ErrorCode {
      */
     public static final String CONCURRENT_MODIFICATION = "CONCURRENT_MODIFICATION";
 
+    /**
+     * A checkout was asked for while the Studio already has a live Stripe
+     * subscription. A plan change goes through the billing portal instead;
+     * a second checkout would open a second subscription and charge twice.
+     */
+    public static final String SUBSCRIPTION_ALREADY_LIVE = "SUBSCRIPTION_ALREADY_LIVE";
+
     /** Rate limit or lockout. */
     public static final String TOO_MANY_REQUESTS = "TOO_MANY_REQUESTS";
 

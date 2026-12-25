@@ -42,6 +42,14 @@ export function asyncError(err: unknown, fallbackKey: TranslationKey): AsyncErro
     : { key: fallbackKey };
 }
 
+/**
+ * The API's stable error code (`ErrorCode` on the server), when it sent one —
+ * for the failures a screen answers in its own words instead of the server's.
+ */
+export function apiErrorCode(err: unknown): string | undefined {
+  return (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
+}
+
 /** Renders an {@link AsyncError} with the caller's active `t`. */
 export function asyncErrorText(
   error: AsyncError | null | undefined,

@@ -141,7 +141,11 @@ export function PlanComparison({
   );
 }
 
-/** Convenience for the common action: a button that is disabled on the current plan. */
+/**
+ * Convenience for the common action: a button that is disabled on the current
+ * plan — unless `currentSelectable`, for a current plan that is not yet paid
+ * for (a trial, live or lapsed), which must stay buyable.
+ */
 export function PlanActionButton({
   plan,
   currentPlan,
@@ -149,6 +153,7 @@ export function PlanActionButton({
   onSelect,
   label,
   currentLabel,
+  currentSelectable = false,
 }: {
   plan: Plan;
   currentPlan: Plan | string;
@@ -156,13 +161,14 @@ export function PlanActionButton({
   onSelect: (_plan: Plan) => void;
   label: string;
   currentLabel: string;
+  currentSelectable?: boolean;
 }) {
   const current = plan === currentPlan;
   return (
     <Button
       size="sm"
-      variant={current ? 'secondary' : 'primary'}
-      disabled={busy || current}
+      variant={current && !currentSelectable ? 'secondary' : 'primary'}
+      disabled={busy || (current && !currentSelectable)}
       onClick={() => onSelect(plan)}
       style={{ width: '100%' }}
     >

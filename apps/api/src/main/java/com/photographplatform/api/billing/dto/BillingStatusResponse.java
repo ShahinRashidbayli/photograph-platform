@@ -12,6 +12,10 @@ import java.time.OffsetDateTime;
  * @param manageable             true once there is a Stripe customer to open
  *                               the billing portal for; before the first
  *                               checkout there is nothing to manage
+ * @param liveSubscription       true while a Stripe subscription exists that
+ *                               may still bill (Stripe's trial included, our
+ *                               own trial not). The UI then changes plan
+ *                               through the portal; checkout would 409
  * @param writable               mirrors the read-only lock, so the settings
  *                               page can explain a lock the rest of the app is
  *                               already enforcing
@@ -27,6 +31,7 @@ public record BillingStatusResponse(
     OffsetDateTime currentPeriodEnd,
     boolean subscriptionConfigured,
     boolean manageable,
+    boolean liveSubscription,
     boolean writable,
     String lockReason,
     boolean devPlanSwitch

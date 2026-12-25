@@ -51,6 +51,7 @@ export const settings = {
   'settings.subscription.manage': 'Manage billing',
   'settings.subscription.choose': 'Choose {plan}',
   'settings.subscription.currentPlan': '{plan} (current)',
+  'settings.subscription.subscribeTo': 'Subscribe to {plan}',
   'settings.subscription.yearly': 'Pay yearly',
   'settings.subscription.switchTo': 'Switch to {plan}',
   'settings.subscription.devSwitchWarning':
@@ -59,6 +60,8 @@ export const settings = {
     'Subscriptions are not enabled on this deployment yet. Your account keeps working; contact support to arrange billing.',
   'settings.subscription.loadError': 'Could not load your subscription.',
   'settings.subscription.checkoutError': 'Could not open the checkout. Please try again.',
+  'settings.subscription.alreadySubscribed':
+    'This studio already has a subscription. Choose another plan below to switch, or open Manage billing.',
   'settings.subscription.portalError': 'Could not open the billing portal. Please try again.',
 
   'settings.closeAccount.title.photographer': 'Close studio',

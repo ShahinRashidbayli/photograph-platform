@@ -5,8 +5,10 @@ import com.photographplatform.api.billing.config.BillingProperties;
 import com.photographplatform.api.billing.domain.BillingInterval;
 import com.photographplatform.api.billing.dto.BillingStatusResponse;
 import com.photographplatform.api.billing.dto.CheckoutSessionResponse;
+import com.photographplatform.api.billing.dto.PlanChangeRequest;
 import com.photographplatform.api.billing.dto.StartCheckoutRequest;
 import com.photographplatform.api.common.exception.ConflictException;
+import com.photographplatform.api.common.exception.ErrorCode;
 import com.photographplatform.api.common.exception.UpstreamServiceException;
 import com.photographplatform.api.common.security.SecurityUtils;
 import com.photographplatform.api.entitlement.domain.TenantAccess;
@@ -17,9 +19,13 @@ import com.photographplatform.api.tenant.repository.TenantRepository;
 import com.stripe.StripeClient;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Customer;
+import com.stripe.model.SubscriptionItem;
 import com.stripe.model.billingportal.Session;
 import com.stripe.param.CustomerCreateParams;
 import com.stripe.param.billingportal.SessionCreateParams;
+import com.stripe.param.billingportal.SessionCreateParams.FlowData;
+import com.stripe.param.billingportal.SessionCreateParams.FlowData.AfterCompletion;
+import com.stripe.param.billingportal.SessionCreateParams.FlowData.SubscriptionUpdateConfirm;
 import com.stripe.param.checkout.SessionCreateParams.LineItem;
 import com.stripe.param.checkout.SessionCreateParams.Mode;
 import com.stripe.param.checkout.SessionCreateParams.SubscriptionData;
@@ -134,6 +140,7 @@ public class BillingService {
             tenant.getCurrentPeriodEnd(),
             properties.isConfigured() && stripeClient.isPresent(),
             tenant.getStripeCustomerId() != null,
+            tenant.hasLiveSubscription(),
             access.writable(),
             access.lockReason(),
             properties.isDevPlanSwitch());
@@ -149,10 +156,22 @@ public class BillingService {
      * it and the next attempt would create a <em>second</em> customer at
      * Stripe, orphaning the first and splitting one photographer's billing
      * history across two records.
+     *
+     * <p>Refused while a subscription is live: Checkout always opens a
+     * <em>new</em> subscription, and the webhook keeps only one per Studio, so
+     * the Studio would pay twice and be locked out when either one ends. A
+     * plan change goes through {@link #openPlanChange} instead.
      */
     public CheckoutSessionResponse startCheckout(StartCheckoutRequest request, String ipAddress) {
         UUID tenantId = SecurityUtils.requireCurrentTenantId();
         UUID actorId = SecurityUtils.requireCurrentUserId();
+
+        boolean live = Boolean.TRUE.equals(transactionTemplate.execute(
+            status -> tenantRepository.require(tenantId).hasLiveSubscription()));
+        if (live) {
+            throw new ConflictException(ErrorCode.SUBSCRIPTION_ALREADY_LIVE,
+                "This studio already has a subscription. Change the plan in the billing portal.");
+        }
 
         Plan plan = Plan.from(request.plan());
         BillingInterval interval = BillingInterval.from(request.interval());
@@ -248,6 +267,79 @@ public class BillingService {
             throw new UpstreamServiceException("stripe",
                 "Stripe couldn't open the billing portal just now. Please try again in a moment.", ex);
         }
+    }
+
+    /**
+     * Opens the billing portal straight on the confirmation of a switch to
+     * another plan — the way a subscribed Studio changes plan. Stripe
+     * prorates and invoices; the plan itself still moves only when the
+     * resulting {@code customer.subscription.updated} webhook arrives.
+     *
+     * <p>{@code subscription_update_confirm} names the subscription
+     * <em>item</em> to reprice, which we do not store, so the subscription is
+     * read from Stripe first. Both calls run outside a transaction, like
+     * {@link #openPortal}.
+     */
+    public CheckoutSessionResponse openPlanChange(PlanChangeRequest request) {
+        UUID tenantId = SecurityUtils.requireCurrentTenantId();
+
+        Plan plan = Plan.from(request.plan());
+        BillingInterval interval = BillingInterval.from(request.interval());
+        String priceId = properties.priceFor(plan, interval).orElseThrow(() -> new ConflictException(
+            "No Stripe price is configured for " + plan + " " + interval + "."));
+
+        LiveSubscription live = transactionTemplate.execute(status -> {
+            Tenant tenant = tenantRepository.require(tenantId);
+            return tenant.hasLiveSubscription()
+                ? new LiveSubscription(tenant.getStripeCustomerId(), tenant.getStripeSubscriptionId())
+                : null;
+        });
+        if (live == null || live.customerId() == null) {
+            throw new ConflictException(
+                "There is no subscription to change yet. Choose a plan first.");
+        }
+
+        try {
+            StripeClient stripe = requireStripe();
+            SubscriptionItem item = SubscriptionItems.first(
+                stripe.subscriptions().retrieve(live.subscriptionId())).orElseThrow(
+                    () -> new ConflictException("The subscription has no plan to change."));
+            if (item.getPrice() != null && priceId.equals(item.getPrice().getId())) {
+                throw new ConflictException("The subscription is already on this plan.");
+            }
+            String returnUrl = webBaseUrl + "/settings/plan?billing=portal";
+            Session session = stripe.billingPortal().sessions().create(
+                SessionCreateParams.builder()
+                    .setCustomer(live.customerId())
+                    .setReturnUrl(returnUrl)
+                    .setFlowData(FlowData.builder()
+                        .setType(FlowData.Type.SUBSCRIPTION_UPDATE_CONFIRM)
+                        .setSubscriptionUpdateConfirm(SubscriptionUpdateConfirm.builder()
+                            .setSubscription(live.subscriptionId())
+                            .addItem(SubscriptionUpdateConfirm.Item.builder()
+                                .setId(item.getId())
+                                .setPrice(priceId)
+                                .setQuantity(1L)
+                                .build())
+                            .build())
+                        .setAfterCompletion(AfterCompletion.builder()
+                            .setType(AfterCompletion.Type.REDIRECT)
+                            .setRedirect(AfterCompletion.Redirect.builder()
+                                .setReturnUrl(returnUrl)
+                                .build())
+                            .build())
+                        .build())
+                    .build());
+            return new CheckoutSessionResponse(session.getUrl());
+        } catch (StripeException ex) {
+            LOG.error("Could not open the Stripe plan change for tenant {}", tenantId, ex);
+            throw new UpstreamServiceException("stripe",
+                "Stripe couldn't open the plan change just now. Please try again in a moment.", ex);
+        }
+    }
+
+    /** The two ids a plan change needs, read once. */
+    private record LiveSubscription(String customerId, String subscriptionId) {
     }
 
     /**

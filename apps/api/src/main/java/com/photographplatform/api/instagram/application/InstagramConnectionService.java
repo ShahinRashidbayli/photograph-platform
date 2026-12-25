@@ -140,10 +140,17 @@ public class InstagramConnectionService {
             try {
                 return connections.saveAndFlush(connection);
             } catch (DataIntegrityViolationException ex) {
-                if (String.valueOf(ex.getMostSpecificCause().getMessage())
-                        .contains("uq_instagram_connections_live_account")) {
+                String cause = String.valueOf(ex.getMostSpecificCause().getMessage());
+                if (cause.contains("uq_instagram_connections_live_account")) {
                     throw new ConflictException(
                         "This Instagram account is already connected to another studio.");
+                }
+                // Two first sign-ins of the same studio finishing at once (a
+                // double-submitted callback, two tabs): both saw no row and
+                // both inserted. The other one won; this is not a 500.
+                if (cause.contains("uq_instagram_connections_tenant")) {
+                    throw new ConflictException(
+                        "Instagram was just connected for this studio. Please reload to see it.");
                 }
                 throw ex;
             }

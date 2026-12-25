@@ -38,4 +38,14 @@ describe('PlanUpgradeDialog', () => {
 
     expect(screen.getByText('Available from Pro upwards.')).toBeInTheDocument();
   });
+
+  it('calls a seat limit a limit, not a missing feature', () => {
+    renderWithProviders(<PlanUpgradeDialog />, { lang: 'de' });
+
+    // StaffInvitationService's limitReached: a plan, no capability.
+    raise({ requiredPlan: 'STUDIO' });
+
+    expect(screen.getByText('Ihr aktueller Tarif ist hier an seiner Grenze.')).toBeInTheDocument();
+    expect(screen.queryByText(/Funktion/)).not.toBeInTheDocument();
+  });
 });

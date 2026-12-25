@@ -30,7 +30,8 @@ interface UpgradeDetail {
  * <p>The text is this component's own, never the 402's `message`: that is
  * written in English by `PlanUpgradeRequiredException`, and showed "This
  * feature is not included in your plan." in the German UI. Only the plan it
- * names comes from the server, by its name rather than its code.
+ * names comes from the server, by its name rather than its code. A 402 with
+ * no capability is a quantity limit (seats), not a missing feature, and says so.
  */
 export function PlanUpgradeDialog() {
   const { t } = useTranslation();
@@ -76,7 +77,7 @@ export function PlanUpgradeDialog() {
       )}
 
       <p style={{ fontSize: '0.92rem', color: c.text, lineHeight: 1.6, margin: '0 0 8px' }}>
-        {t('upgrade.dialogBody')}
+        {t(detail.capability ? 'upgrade.dialogBody' : 'upgrade.dialogBodyLimit')}
       </p>
       {required && (
         <p

@@ -60,8 +60,7 @@ public class BrandingService {
     /** The stored logo and colour, for the owner's settings screen. */
     @Transactional(readOnly = true)
     public BrandingResponse forTenant(UUID tenantId) {
-        Tenant tenant = tenantRepository.findById(tenantId)
-            .orElseThrow(() -> new NotFoundException("Studio not found"));
+        Tenant tenant = requireTenant(tenantId);
         return toResponse(tenant);
     }
 
@@ -76,8 +75,7 @@ public class BrandingService {
      */
     @Transactional(readOnly = true)
     public BrandingResponse forCustomers(UUID tenantId) {
-        return customerBranding(tenantRepository.findById(tenantId)
-            .orElseThrow(() -> new NotFoundException("Studio not found")));
+        return customerBranding(requireTenant(tenantId));
     }
 
     /**
@@ -86,8 +84,7 @@ public class BrandingService {
      */
     @Transactional(readOnly = true)
     public CustomerBrandingResponse forCustomerOf(UUID tenantId) {
-        Tenant tenant = tenantRepository.findById(tenantId)
-            .orElseThrow(() -> new NotFoundException("Studio not found"));
+        Tenant tenant = requireTenant(tenantId);
         String studioName = publicTenantResolver.requirePhotographer(tenant.getSubdomain()).displayName();
         return new CustomerBrandingResponse(studioName, customerBranding(tenant));
     }
@@ -133,8 +130,7 @@ public class BrandingService {
      */
     @Transactional
     public BrandingResponse update(UUID tenantId, UpdateBrandingRequest request) {
-        Tenant tenant = tenantRepository.findById(tenantId)
-            .orElseThrow(() -> new NotFoundException("Studio not found"));
+        Tenant tenant = requireTenant(tenantId);
         entitlementService.requireCapability(tenant, Capability.WHITE_LABEL_BRANDING);
         entitlementService.requireWritable(tenant);
 
@@ -149,6 +145,11 @@ public class BrandingService {
         }
         tenantRepository.save(tenant);
         return toResponse(tenant);
+    }
+
+    private Tenant requireTenant(UUID tenantId) {
+        return tenantRepository.findById(tenantId)
+            .orElseThrow(() -> new NotFoundException("Studio not found"));
     }
 
     private BrandingResponse customerBranding(Tenant tenant) {

@@ -237,6 +237,23 @@ describe('LeadsPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('leaves out the occasion line when there is nothing to put on it', async () => {
+    fakeInbox([{ ...LEAD, eventType: null as never, budgetRange: null as never }]);
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    const facts = await screen.findByRole('group', { name: 'Availability' });
+    // The calendar line only: no camera icon standing alone.
+    expect(facts.querySelectorAll('svg')).toHaveLength(1);
+  });
+
+  it('keeps the occasion line when it has text', async () => {
+    fakeInbox();
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    const facts = await screen.findByRole('group', { name: 'Availability' });
+    expect(facts.querySelectorAll('svg')).toHaveLength(2);
+  });
+
   it('says an Enquiry came from the bio link', async () => {
     fakeInbox([{ ...LEAD, source: 'INSTAGRAM_BIO' }]);
     renderWithProviders(<LeadsPage />, { lang: 'en' });

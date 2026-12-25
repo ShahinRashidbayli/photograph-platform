@@ -3,7 +3,7 @@
 import { FotolioLogo } from '@/components/FotolioLogo';
 import { StudioLogo } from '@/components/StudioLogo';
 import { useCustomerBranding } from '@/hooks/useBranding';
-import { useAuthStore } from '@/store/authStore';
+import { useIsCustomer } from '@/store/authStore';
 
 /**
  * The mark that heads the dashboard shell: the sidebar on desktop, the header
@@ -15,7 +15,7 @@ import { useAuthStore } from '@/store/authStore';
  * studio without one, it stays Fotolio's — the shell looks as it always did.
  */
 export function ShellBrand({ theme }: Readonly<{ theme: 'light' | 'dark' }>) {
-  const isCustomer = useAuthStore((s) => s.user?.role?.toUpperCase() === 'CUSTOMER');
+  const isCustomer = useIsCustomer();
   const { data } = useCustomerBranding(isCustomer);
   const logoUrl = isCustomer ? data?.branding.logoUrl : null;
 

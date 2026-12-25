@@ -39,3 +39,10 @@ export const isPhotographerRole = (role: string | undefined | null): boolean => 
 /** Selector hook: is the current user a photographer/admin (vs. a customer)? */
 export const useIsPhotographer = (): boolean =>
   useAuthStore((s) => isPhotographerRole(s.user?.role));
+
+/**
+ * Selector hook: is a Customer signed in? Not simply `!useIsPhotographer()`,
+ * which is also true while no one is signed in.
+ */
+export const useIsCustomer = (): boolean =>
+  useAuthStore((s) => s.user?.role?.toUpperCase() === 'CUSTOMER');

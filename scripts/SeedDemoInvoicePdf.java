@@ -34,11 +34,13 @@ public class SeedDemoInvoicePdf {
             }
             String[] f = row.split("\t", -1);
             String number = f[0];
+            String issuer = f[1];
+            String buyer = f[2];
             long cents = Long.parseLong(f[3]);
             List<String> lines = List.of(
                 "Rechnung " + number,
-                f[1],
-                "an " + f[2],
+                issuer,
+                "an " + buyer,
                 String.format("Betrag: %s%d,%02d EUR", cents < 0 ? "-" : "",
                     Math.abs(cents) / 100, Math.abs(cents) % 100),
                 "",

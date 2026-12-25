@@ -41,8 +41,6 @@ export function useCustomerBranding(enabled: boolean) {
     queryKey: customerBrandingKey(),
     queryFn: async () => (await api.get<CustomerBranding>('/api/customer/branding')).data,
     enabled,
-    // Changes only when the studio uploads a new logo; no need to refetch per page.
-    staleTime: 5 * 60_000,
   });
 }
 

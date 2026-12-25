@@ -211,4 +211,15 @@ describe('SubscriptionSection', () => {
   it('stays monthly when no period is carried', async () => {
     expect(await checkoutInterval()).toEqual({ checked: false, interval: 'MONTHLY' });
   });
+
+  /** The prices are net and Stripe Tax adds VAT at checkout, so the page has to say so. */
+  it.each([
+    ['en', 'Prices exclude VAT.'],
+    ['de', 'Alle Preise zzgl. gesetzlicher MwSt.'],
+  ] as const)('says the prices exclude VAT (%s)', async (lang, note) => {
+    server.use(http.get('/api/billing', () => HttpResponse.json(billing('TRIALING'))));
+    renderWithProviders(<SubscriptionSection />, { lang });
+
+    expect(await screen.findByText(note)).toBeInTheDocument();
+  });
 });

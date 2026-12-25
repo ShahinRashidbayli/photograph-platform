@@ -4,13 +4,16 @@ import com.photographplatform.api.audit.service.AuditService;
 import com.photographplatform.api.billing.config.BillingProperties;
 import com.photographplatform.api.common.cache.GateCache;
 import com.photographplatform.api.common.exception.ConflictException;
+import com.photographplatform.api.common.exception.UpstreamServiceException;
 import com.photographplatform.api.payment.repository.ProcessedStripeEventRepository;
 import com.photographplatform.api.tenant.domain.Plan;
 import com.photographplatform.api.tenant.domain.SubscriptionStatus;
 import com.photographplatform.api.tenant.domain.Tenant;
 import com.photographplatform.api.tenant.repository.TenantRepository;
+import com.stripe.StripeClient;
 import com.stripe.exception.EventDataObjectDeserializationException;
 import com.stripe.exception.SignatureVerificationException;
+import com.stripe.exception.StripeException;
 import com.stripe.model.Event;
 import com.stripe.model.StripeObject;
 import com.stripe.model.Subscription;
@@ -26,7 +29,8 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Subscription lifecycle from Stripe — the only thing that may change a
@@ -44,6 +48,14 @@ import org.springframework.transaction.annotation.Transactional;
  * a plan name, but that only chooses which tier the free trial runs on — as its
  * own javadoc put it, the plan "must come from a paid subscription, never from
  * this field".
+ *
+ * <p>The state applied is the subscription as Stripe reports it <em>now</em>,
+ * re-read on every event, never the snapshot inside the event. Stripe does not
+ * promise delivery order: a late {@code customer.subscription.updated} carrying
+ * last week's {@code incomplete} would otherwise overwrite today's
+ * {@code active} and lock a paying Studio. Re-reading makes every event a
+ * plain "go and look", so a late or replayed one applies the same current
+ * state as the newest one did.
  */
 @Service
 public class BillingWebhookService {
@@ -66,28 +78,37 @@ public class BillingWebhookService {
     private final BillingProperties properties;
     private final AuditService auditService;
     private final GateCache gateCache;
+    private final Optional<StripeClient> stripeClient;
+    private final TransactionTemplate transactionTemplate;
 
     public BillingWebhookService(
         TenantRepository tenantRepository,
         ProcessedStripeEventRepository processedEventRepository,
         BillingProperties properties,
         AuditService auditService,
-        GateCache gateCache) {
+        GateCache gateCache,
+        Optional<StripeClient> stripeClient,
+        PlatformTransactionManager transactionManager) {
         this.tenantRepository = tenantRepository;
         this.processedEventRepository = processedEventRepository;
         this.properties = properties;
         this.auditService = auditService;
         this.gateCache = gateCache;
+        this.stripeClient = stripeClient;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
     /**
-     * Verifies the signature, then applies the event once.
+     * Verifies the signature, re-reads the subscription from Stripe, then
+     * applies it once.
      *
-     * <p>Unlike the Connect webhook this can be plainly {@code @Transactional}:
-     * every row it touches is in {@code tenants}, which sits outside RLS, so
-     * there is no tenant to bind before the connection is acquired.
+     * <p>The Stripe read happens before the transaction opens, for the reason
+     * {@code BillingService} keeps its Stripe calls outside one: a pooled
+     * connection must not wait on a remote round-trip. The cost is that a
+     * redelivered event also re-reads before its claim fails, which is one
+     * harmless GET. The transaction itself needs no tenant bound: every row it
+     * touches is in {@code tenants}, which sits outside RLS.
      */
-    @Transactional
     public void handle(String payload, String signatureHeader) {
         String secret = properties.getWebhookSecret();
         if (secret == null || secret.isBlank()) {
@@ -100,28 +121,59 @@ public class BillingWebhookService {
             throw new ConflictException("Invalid Stripe webhook signature");
         }
 
-        // Claimed before anything is applied: Stripe documents that the same
-        // event can be delivered more than once, and a redelivered
-        // subscription.updated would re-run the plan change and re-audit it.
-        if (processedEventRepository.tryClaim(event.getId()) == 0) {
-            LOG.info("Ignoring already-processed Stripe billing event {}", event.getId());
-            return;
-        }
-        if (!SUBSCRIPTION_EVENTS.contains(event.getType())) {
-            return;
-        }
+        // Null for event types that carry no subscription: those are only claimed.
+        Subscription subscription = SUBSCRIPTION_EVENTS.contains(event.getType())
+            ? currentSubscription(event)
+            : null;
 
-        Subscription subscription = deserialize(event, Subscription.class);
-        if (subscription == null) {
-            // A retry might deserialize; keeping the claim would guarantee it
-            // never does, stranding a paying customer in the read-only lock.
-            // Throwing rolls the claim back with the transaction and hands the
-            // event to Stripe's retry schedule, where a persistent failure is
-            // visible in the dashboard rather than buried in a log line.
+        transactionTemplate.executeWithoutResult(tx -> {
+            // Claimed before anything is applied: Stripe documents that the
+            // same event can be delivered more than once, and a redelivered
+            // subscription.updated would re-run the plan change and re-audit it.
+            if (processedEventRepository.tryClaim(event.getId()) == 0) {
+                LOG.info("Ignoring already-processed Stripe billing event {}", event.getId());
+                return;
+            }
+            if (subscription != null) {
+                applySubscription(event.getType(), subscription);
+            }
+        });
+    }
+
+    /** The subscription the event names, as Stripe holds it now. */
+    private Subscription currentSubscription(Event event) {
+        Subscription fromEvent = deserialize(event, Subscription.class);
+        if (fromEvent == null) {
+            // A retry might deserialize; claiming it would guarantee it
+            // never does, stranding a paying customer in the read-only
+            // lock. Throwing before the claim hands the event to Stripe's
+            // retry schedule, where a persistent failure is visible in the
+            // dashboard rather than buried in a log line.
             throw new IllegalStateException(
                 "Could not read the Subscription out of Stripe event " + event.getId());
         }
-        applySubscription(event.getType(), subscription);
+        return retrieve(fromEvent.getId(), event.getId());
+    }
+
+    /**
+     * The subscription's current state at Stripe.
+     *
+     * <p>Every failure throws, and nothing is claimed yet when it does: the
+     * event goes back to Stripe's retry schedule. Falling back to the event's
+     * own payload instead would quietly reopen the stale-event hole this read
+     * exists to close.
+     */
+    private Subscription retrieve(String subscriptionId, String eventId) {
+        StripeClient client = stripeClient.orElseThrow(() -> new IllegalStateException(
+            "Stripe billing event " + eventId + " arrived, but no Stripe secret key is "
+                + "configured to read the subscription back"));
+        try {
+            return client.subscriptions().retrieve(subscriptionId);
+        } catch (StripeException ex) {
+            // Logged once, by GlobalExceptionHandler; the 502 is Stripe's cue to retry.
+            throw new UpstreamServiceException("stripe",
+                "Stripe couldn't be reached to confirm the subscription.", ex);
+        }
     }
 
     private void applySubscription(String eventType, Subscription subscription) {
@@ -137,9 +189,9 @@ public class BillingWebhookService {
         Tenant tenant = resolved.get();
 
         SubscriptionStatus status = "customer.subscription.deleted".equals(eventType)
-            // Stripe sends the subscription's last status on the delete event,
-            // which can still read "active". The event itself is the fact:
-            // the subscription is gone.
+            // Deletion is terminal, so a delete event is a fact whenever it
+            // arrives; Stripe can still report the last status ("active") on
+            // the object, and that must not keep a deleted subscription paid.
             ? SubscriptionStatus.CANCELED
             : SubscriptionStatus.fromStripe(subscription.getStatus());
 

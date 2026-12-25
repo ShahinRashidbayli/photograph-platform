@@ -28,7 +28,7 @@ describe('VerifyEmailBanner', () => {
     });
 
     expect(container.querySelector('.verify-banner-short')).toHaveTextContent(
-      'E-Mail bestätigen, um Leads, Buchungen und Portfolio zu bearbeiten.'
+      'E-Mail bestätigen, um Leads und Buchungen zu bearbeiten und Fotos zu veröffentlichen.'
     );
   });
 

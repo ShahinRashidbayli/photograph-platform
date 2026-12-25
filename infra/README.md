@@ -113,10 +113,10 @@ The matching `R2_*` values are already in `infra/.env.example`.
    ]
    ```
 
-**Misconfiguration behaviour is deliberate** (`R2Config`): all-placeholder
-values mean "not configured" — the API boots, warns once, and image URLs come
-back `null`. A *real* endpoint with placeholder keys refuses to start, rather
-than booting healthy and failing at the first upload.
+**Storage is required** (`R2Config`): the API refuses to start while
+`R2_ENDPOINT`, `R2_ACCESS_KEY`, `R2_SECRET_KEY` or `R2_BUCKET` is blank, and the
+error names the missing ones. There is no default endpoint, so an unconfigured
+API never sends uploads or invoice PDFs to a host you did not choose.
 
 ## Email
 

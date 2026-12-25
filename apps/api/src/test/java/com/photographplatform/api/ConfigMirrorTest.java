@@ -40,10 +40,11 @@ import static org.assertj.core.api.Assertions.fail;
  *       back on — reintroducing precisely the escape hatch that setting exists
  *       to refuse.</li>
  *   <li>{@code R2StorageService} is {@code @ConditionalOnProperty("app.r2.endpoint")},
- *       and production defaults that to a placeholder. Inheriting it would
- *       create the bean in every test, where today it is absent — flipping
- *       {@code Optional<R2StorageService>} from empty to present across the
- *       suite.</li>
+ *       and production declares that key (blank unless {@code R2_ENDPOINT} is
+ *       set), so {@code R2Config} refuses to start without storage. Inheriting
+ *       it would either fail every test context or, with values supplied,
+ *       flip {@code Optional<R2StorageService>} from empty to present across
+ *       the suite.</li>
  * </ul>
  *
  * <p>Both are solvable, but not blind, and the migration is worth doing on its

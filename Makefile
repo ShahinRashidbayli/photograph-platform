@@ -8,7 +8,7 @@ export JAVA_HOME := $(or $(shell /usr/libexec/java_home -v $(JAVA_VERSION) 2>/de
 
 # Start infra (postgres + redis + object storage + mail catcher) in background.
 # minio-init is a one-shot that creates the media bucket, so image upload
-# works on a fresh checkout instead of failing on placeholder R2 credentials.
+# works on a fresh checkout with the R2_* values from infra/.env.example.
 infra:
 	docker compose -f infra/docker-compose.yml up -d postgres redis minio mailpit
 	docker compose -f infra/docker-compose.yml up minio-init

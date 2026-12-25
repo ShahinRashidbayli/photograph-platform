@@ -178,6 +178,11 @@ describe('stepsFor', () => {
     expect(steps[0]).toEqual({ key: 'requested', state: 'current' });
   });
 
+  it('asks no payment of an Enquiry, even with a price on it', () => {
+    const steps = stepsFor(booking({ status: 'ENQUIRY', totalAmountCents: 39_000 }), data());
+    expect(steps.map((s) => s.key)).toEqual(['requested', 'shoot', 'photos']);
+  });
+
   it('is complete once the photos are delivered', () => {
     const steps = stepsFor(
       booking({ status: 'COMPLETED', paymentState: 'PAID', amountPaidCents: 100_000 }),

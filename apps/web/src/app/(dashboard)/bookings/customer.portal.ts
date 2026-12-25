@@ -120,7 +120,8 @@ export type Step = { key: StepKey; state: StepState };
  *
  * <p>A step that does not apply is left out rather than shown as pending: a
  * studio that sends no contract would otherwise leave every client staring at
- * a step that never completes. A cancelled shoot has no path at all.
+ * a step that never completes. A cancelled shoot has no path at all, and an
+ * Enquiry no payment step.
  */
 export function stepsFor(booking: Booking, data: PortalData): Step[] {
   if (isCancelled(booking)) return [];
@@ -138,7 +139,9 @@ export function stepsFor(booking: Booking, data: PortalData): Step[] {
   if (contracts.length > 0) {
     parts.push({ key: 'contract', done: contracts.every((k) => k.status === 'SIGNED') });
   }
-  if (total > 0 || invoices.length > 0) {
+  // An Enquiry has nothing Uncollected (GLOSSARY): until the studio confirms,
+  // "0 € of 390 €" read as if the client already owed the fee.
+  if (booking.status !== 'ENQUIRY' && (total > 0 || invoices.length > 0)) {
     parts.push({
       key: 'payment',
       done: booking.paymentState === 'PAID' || (total > 0 && paid >= total),

@@ -24,6 +24,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 API_PORT=8081
 WEB_PORT=3001
+# One value for both `next build` and `next start`: the two drifting apart is
+# how the public pages once asked the wrong API.
+WEB_API_BASE_URL="http://localhost:$API_PORT"
 RUN_DIR="$ROOT/.e2e-run"
 JAVA_HOME_21="$(/usr/libexec/java_home -v "$(cat "$ROOT/.java-version")" 2>/dev/null || echo "${JAVA_HOME:-}")"
 
@@ -104,9 +107,9 @@ up() {
 
   echo "==> web (production build)"
   ( cd "$ROOT/apps/web" \
-      && API_BASE_URL="http://localhost:$API_PORT" NEXT_DIST_DIR=.next-e2e npx next build >/dev/null )
+      && API_BASE_URL="$WEB_API_BASE_URL" NEXT_DIST_DIR=.next-e2e npx next build >/dev/null )
   ( cd "$ROOT/apps/web" \
-      && API_BASE_URL="http://localhost:$API_PORT" NEXT_DIST_DIR=.next-e2e \
+      && API_BASE_URL="$WEB_API_BASE_URL" NEXT_DIST_DIR=.next-e2e \
          nohup npx next start -p "$WEB_PORT" > "$RUN_DIR/web.log" 2>&1 & \
       echo $! > "$RUN_DIR/web.pid" )
   wait_for "http://localhost:$WEB_PORT/login" "web"

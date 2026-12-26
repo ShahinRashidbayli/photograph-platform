@@ -52,6 +52,7 @@ export const analytics = {
   // A chart's series named with its year ("Booked 2026"), and the two a chart
   // compares, as a screen reader hears them.
   'analytics.seriesYear': '{series} {year}',
+  'analytics.toDate': '{figure} to date',
   'analytics.seriesAgainst': '{current} against {previous}',
 
   'analytics.money.title': 'Money by month',

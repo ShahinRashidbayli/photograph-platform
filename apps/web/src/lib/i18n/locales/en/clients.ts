@@ -13,6 +13,7 @@ export const clients = {
   'clients.loadingDetails': 'Loading client details…',
   'clients.stat.total': 'Total clients',
   'clients.stat.totalHint': '{amount} collected in total',
+  'clients.stat.active': 'Active clients',
   'clients.stat.activeHint': 'Clients with upcoming sessions',
   'clients.stat.avgSpend': 'Average collected',
   'clients.stat.avgSpendHint': 'Per client lifetime',

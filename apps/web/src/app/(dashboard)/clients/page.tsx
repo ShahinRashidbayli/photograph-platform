@@ -486,7 +486,7 @@ function ClientsView() {
             trend: t('clients.stat.totalHint', { amount: format.eur(stats.totalRevenueCents) }),
           },
           {
-            label: t('bookings.stat.active'),
+            label: t('clients.stat.active'),
             value: String(stats.active),
             trend: t('clients.stat.activeHint'),
           },

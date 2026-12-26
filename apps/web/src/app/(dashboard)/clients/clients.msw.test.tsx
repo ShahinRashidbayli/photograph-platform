@@ -131,6 +131,17 @@ describe('the directory is derived from bookings', () => {
     expect(screen.getByText('Collected')).toBeInTheDocument();
   });
 
+  // The strip counts clients with a shoot ahead, as Übersicht's "Aktive Kunden"
+  // does; it once borrowed the bookings page's "Aktive Buchungen" label.
+  it('labels the clients with a shoot ahead as clients, not bookings', async () => {
+    server.use(http.get('/api/clients', () => HttpResponse.json([CLIENT])));
+    renderWithProviders(<ClientsPage />, { lang: 'de' });
+
+    expect(await screen.findByText('Aktive Kunden')).toBeInTheDocument();
+    expect(screen.getByText('Kunden mit anstehenden Terminen')).toBeInTheDocument();
+    expect(screen.queryByText('Aktive Buchungen')).toBeNull();
+  });
+
   it('explains where clients come from while there are none', async () => {
     server.use(http.get('/api/clients', () => HttpResponse.json([])));
     renderWithProviders(<ClientsPage />, { lang: 'de' });

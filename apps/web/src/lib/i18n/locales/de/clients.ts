@@ -17,6 +17,7 @@ export const clients: Record<keyof EnClients, string> = {
   'clients.loadingDetails': 'Kundendetails werden geladen…',
   'clients.stat.total': 'Kunden gesamt',
   'clients.stat.totalHint': '{amount} insgesamt eingegangen',
+  'clients.stat.active': 'Aktive Kunden',
   'clients.stat.activeHint': 'Kunden mit anstehenden Terminen',
   'clients.stat.avgSpend': 'Durchschnittlich eingegangen',
   'clients.stat.avgSpendHint': 'Pro Kunde insgesamt',

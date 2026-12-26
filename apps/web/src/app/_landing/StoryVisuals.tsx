@@ -124,7 +124,7 @@ export function BookingVisual() {
         })}
       </div>
       <div className="lp-pop lp-ui" aria-hidden="true">
-        <span className="lp-pop-k">{t('landing.story.justBooked')}</span>
+        <span className="lp-pop-k">{t('landing.story.enquiryAccepted')}</span>
         <b>
           {SAMPLE.couple} · {t('landing.mock.type.wedding')}
         </b>

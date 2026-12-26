@@ -96,7 +96,7 @@ const PAIRS: Pair[] = [
     ['olive', ground, RING, 'the focus ring'],
   ]),
   // The olive as text: the step numbers on the ground, "Recommended" and
-  // "Just booked" on a card. Never on the band, where it falls short.
+  // "Enquiry accepted" on a card. Never on the band, where it falls short.
   ['olive', 'bg', TEXT, 'the step numbers and the italic accent'],
   ['olive', 'surface', TEXT, 'the recommended plan’s flag'],
   ['on-olive', 'olive', TEXT, 'the olive button'],

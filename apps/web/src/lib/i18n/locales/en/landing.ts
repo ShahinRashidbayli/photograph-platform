@@ -126,10 +126,12 @@ export const landing = {
   // Each heading is two halves, the second set in italic.
   'landing.story.enquiryHead': 'The good enquiries ',
   'landing.story.enquiryHeadEm': 'first.',
-  'landing.story.bookingHead': 'The date books ',
-  'landing.story.bookingHeadEm': 'itself.',
+  // Not "the date books itself": there is no availability or slot model. The
+  // client asks for a date, the studio accepts, and only then is it booked.
+  'landing.story.bookingHead': 'Accepted, ',
+  'landing.story.bookingHeadEm': 'in the calendar.',
   'landing.story.bookingText':
-    'Your free times are on your booking page. What gets booked is in your calendar — with the client, the occasion and everything that follows.',
+    'Your clients send an enquiry with their preferred date from your booking page. You accept it, and the booking is in your calendar — with the client, the occasion and everything that follows.',
   'landing.story.contractHead': 'Signed, ',
   'landing.story.contractHeadEm': 'no printer.',
   'landing.story.paymentHead': 'Paid, ',
@@ -139,7 +141,7 @@ export const landing = {
   'landing.story.calendarAria': 'Calendar, {month}',
   'landing.story.month': 'Month',
   'landing.story.week': 'Week',
-  'landing.story.justBooked': 'Just booked',
+  'landing.story.enquiryAccepted': 'Enquiry accepted',
   'landing.client.title': 'For your clients: ',
   'landing.client.titleEm': 'one link, no account.',
   // Its own copy, not the FAQ's answers: those open with "No." to a
@@ -181,7 +183,7 @@ export const landing = {
     '* 2% of what you collect through Fotolio, on top of Stripe’s own fee. Pro and Studio pay nothing.',
   'landing.price.f.portfolioWebsite': 'Your own booking website',
   'landing.price.f.leadMgmt': 'Enquiry inbox & scoring',
-  'landing.price.f.onlineBookings': 'Online booking & calendar',
+  'landing.price.f.bookingRequests': 'Booking requests & calendar',
   'landing.price.f.retention60': 'Galleries online 60 days',
   'landing.price.f.retention1y': 'Galleries online 1 year',
   'landing.price.f.retention2y': 'Galleries online 2 years',

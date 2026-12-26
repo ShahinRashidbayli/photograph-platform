@@ -24,6 +24,7 @@ import { FotolioLogo } from '@/components/FotolioLogo';
 import { AccountLockNotice } from '@/components/AccountLockNotice';
 import { PlanUpgradeDialog } from '@/components/PlanUpgradeDialog';
 import { planThatGrants } from '@/lib/plan-gate';
+import { planName } from '@/lib/plans';
 
 /**
  * The dashboard shell: authentication, role routing, the sidebar, and the
@@ -382,7 +383,7 @@ export default function DashboardLayout({ children }: Readonly<{ children: React
                         marginTop: '2px',
                       }}
                     >
-                      {t('nav.plan', { plan: user.tenant.plan })}
+                      {t('nav.plan', { plan: planName(user.tenant.plan) })}
                     </div>
                   )}
                 </div>

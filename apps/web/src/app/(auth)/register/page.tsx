@@ -567,7 +567,8 @@ function RegisterForm() {
           </p>
           <p style={{ ...s.centerText, marginTop: 8 }}>
             {t('register.bookingQuestion')}{' '}
-            <Link href="/customer/auth/login" style={s.link}>
+            {/* nowrap: on a phone "Als" was left alone at the end of the line. */}
+            <Link href="/customer/auth/login" style={{ ...s.link, whiteSpace: 'nowrap' }}>
               {t('register.clientSignIn')}
             </Link>
           </p>

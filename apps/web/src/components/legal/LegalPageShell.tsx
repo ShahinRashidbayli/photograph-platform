@@ -68,6 +68,7 @@ export function LegalPageShell({ doc }: { doc: LegalDoc }) {
             <ThemeToggle variant="pill" />
             <Link
               href="/"
+              aria-label="Zur Startseite"
               style={{
                 fontSize: '0.88rem',
                 fontWeight: 600,
@@ -75,20 +76,29 @@ export function LegalPageShell({ doc }: { doc: LegalDoc }) {
                 textDecoration: 'none',
               }}
             >
-              ← Zur Startseite
+              {/* On a phone the words pushed the nav past the screen edge
+                  (globals.css hides them there); the arrow still goes home. */}
+              ← <span className="legal-home-label">Zur Startseite</span>
             </Link>
           </div>
         </div>
       </nav>
 
       {/* ── Content ─────────────────────────────────────────── */}
+      {/* lang: the documents are German whatever the UI language, and `hyphens`
+          needs it to break the long compounds a phone cannot fit. */}
       <main
+        lang="de"
         style={{
           flex: 1,
           maxWidth: 820,
           width: '100%',
+          // border-box: `100%` plus the padding made the page 48px wider than a phone.
+          boxSizing: 'border-box',
           margin: '0 auto',
           padding: '40px 24px 72px',
+          // anywhere: a URL or e-mail address is one unbroken word, wider than a phone.
+          overflowWrap: 'anywhere',
         }}
       >
         <p
@@ -103,7 +113,16 @@ export function LegalPageShell({ doc }: { doc: LegalDoc }) {
         >
           Rechtliches
         </p>
-        <h1 style={{ fontSize: '2rem', fontWeight: 800, margin: '10px 0 6px', lineHeight: 1.15 }}>
+        <h1
+          style={{
+            fontSize: '2rem',
+            fontWeight: 800,
+            margin: '10px 0 6px',
+            lineHeight: 1.15,
+            // "Geschäftsbedingungen" alone is wider than a phone at this size.
+            hyphens: 'auto',
+          }}
+        >
           {doc.title}
         </h1>
         <p style={{ fontSize: '1rem', color: c.textMuted, margin: 0 }}>{doc.subtitle}</p>
@@ -215,8 +234,7 @@ function Block({ block, c }: { block: LegalBlock; c: Colors }) {
         }}
       >
         {block.items.map((item, i) => (
-          // anywhere: a credit's source URL is one unbroken word, wider than a phone.
-          <li key={i} style={{ ...pStyle, margin: 0, overflowWrap: 'anywhere' }}>
+          <li key={i} style={{ ...pStyle, margin: 0 }}>
             {renderText(item, c)}
           </li>
         ))}
@@ -224,13 +242,16 @@ function Block({ block, c }: { block: LegalBlock; c: Colors }) {
     );
   }
 
-  // defs — label/value rows.
+  // defs — label/value rows. `minmax(0, 1fr)`, not `1fr`: a plain `1fr` track
+  // never shrinks below its longest word, so one URL widened the whole page. On
+  // a phone `.legal-defs` puts the label above its value (globals.css).
   return (
     <dl
+      className="legal-defs"
       style={{
         margin: '0 0 12px',
         display: 'grid',
-        gridTemplateColumns: 'minmax(120px, 200px) 1fr',
+        gridTemplateColumns: 'minmax(120px, 200px) minmax(0, 1fr)',
         gap: '8px 20px',
       }}
     >

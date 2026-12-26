@@ -261,6 +261,59 @@ textarea::placeholder {
   }
 }
 
+/* ── Email verification banner (components/layout/VerifyEmail.tsx) ─────
+ * Shown on every dashboard page until the address is confirmed, so on a phone
+ * it shrinks to one sentence with the resend button flowing inline as a link:
+ * the full message with a button below it took a quarter of the first screen.
+ * The `!important`s beat the Alert's and Button's inline styles. */
+.verify-banner-short {
+  display: none;
+}
+@media (max-width: 640px) {
+  .verify-banner [role='status'] {
+    margin: 8px 12px 0 !important;
+    padding: 6px 12px !important;
+    font-size: 0.8rem !important;
+  }
+  .verify-banner-row {
+    display: block !important;
+  }
+  .verify-banner-full {
+    display: none;
+  }
+  .verify-banner-short {
+    display: inline;
+  }
+  .verify-banner button {
+    display: inline !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: inherit !important;
+    font-size: inherit !important;
+    text-decoration: underline;
+  }
+}
+
+/* ── Legal pages (components/legal/LegalPageShell.tsx) ─────────────────
+ * Inline styles there; only the phone breakpoint lives here. At 390px the
+ * label column left the value ~150px, and the nav's "Zur Startseite" pushed
+ * the toggles past the edge — the arrow alone still links home. */
+@media (max-width: 640px) {
+  .legal-defs {
+    grid-template-columns: minmax(0, 1fr) !important;
+    row-gap: 2px !important;
+  }
+  .legal-defs dd + dt {
+    margin-top: 10px;
+  }
+  .legal-home-label {
+    display: none;
+  }
+}
+
 /* ── Landing page (app/LandingPage.tsx, app/_landing/*) ────────────────
  * The marketing page has its own palette and faces, set as `--lp-*` custom
  * properties here, light and dark, so the components carry layout and content

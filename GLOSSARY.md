@@ -24,6 +24,10 @@ _Avoid_: Notification, email (as the concept)
 A message Fotolio sends to a studio's owner or staff about their studio.
 _Avoid_: Customer message, alert
 
+**Space**:
+A room a Studio rents out to others for their shoots.
+_Avoid_: Studio (that is the business), room, location (a place to shoot outside)
+
 ## Money a studio earns
 
 "Revenue" is not a term here: it has meant all three of the figures below at
@@ -116,6 +120,15 @@ _Avoid_: Billing status
 A studio paying the platform for its plan. Never a Customer paying a studio.
 _Avoid_: Using it for invoices or payments between a studio and its Customers
 
+**Commission**:
+What Fotolio keeps of a payment made to a Studio, as its fee. On the Starter
+plan, a share of every Collected payment. Only ever money Fotolio takes.
+_Avoid_: Fee (unqualified), cut; using it for what Fotolio gives a partner
+
+**Studio referral**:
+A Studio bringing another photography business to Fotolio as a new Studio.
+_Avoid_: Referral (unqualified), invitation (that adds staff to a Studio)
+
 ## Marketing pages
 
 **Band**:
@@ -177,6 +190,10 @@ _Avoid_: Channel, origin, referrer, lead source, the raw `ref` (it is mapped, ne
 An Enquiry that became a Billable booking. One whose booking was cancelled or
 declined is not won. In German UI copy: *Gewonnene Anfrage*.
 _Avoid_: Converted, became a booking, conversion
+
+**Customer referral**:
+A Customer bringing a friend to a Studio as a new Enquiry.
+_Avoid_: Referral (unqualified), recommendation
 
 **Win rate**:
 The share of the Enquiries that arrived in a period that were won. In German UI

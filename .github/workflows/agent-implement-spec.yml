@@ -5,8 +5,10 @@ name: Agent — Implement A Spec
 #
 # Everything before this ran once, on one ticket, because a person put a label
 # on it. This one takes a *spec*, turns it into a queue of tickets, and then
-# works the queue on its own until there is nothing left in it — and if nobody
-# ever labels anything, a clock starts it anyway.
+# works the queue on its own until there is nothing left in it. Only a person
+# starts it: a label on the spec, or the button. It had a fifteen-minute clock
+# until 2026-12-25; that went, because building a whole spec unattended spends
+# more of the Claude subscription than anything else the factory does.
 #
 # There are two loops here, and they are different loops. Keep them apart in
 # your head while you read:
@@ -23,7 +25,7 @@ name: Agent — Implement A Spec
 #
 # THE SHAPE, AS A PICTURE
 #
-#   label / cron / self-dispatch
+#   label / button / self-dispatch
 #             │
 #             ▼
 #        ┌─────────┐   no queue yet    ┌───────────┐
@@ -93,7 +95,7 @@ name: Agent — Implement A Spec
 #                               match.
 #   The `agent:implement-spec` label. A fresh clone of this repository does
 #     not have it, and no workflow can create the label that starts it. Create
-#     it once (the cron and the button need no label):
+#     it once (the button needs no label):
 #       gh label create "agent:implement-spec" --color 5319E7 \
 #         --description "Work this spec through the implement-spec queue"
 # ═══════════════════════════════════════════════════════════════════════════
@@ -103,23 +105,10 @@ on:
   issues:
     types: [labeled]
 
-  # 2. The clock. Every fifteen minutes it looks at the queue and moves it on
-  #    one ticket, whether or not anyone asked. This is the trigger that makes
-  #    the factory a thing that runs rather than a thing you run: the queue
-  #    drains overnight and you read pull requests in the morning.
-  #
-  #    Two honest caveats, because they will bite you on the day:
-  #      • GitHub schedules are best-effort. A `*/15` cron on a busy hour can
-  #        land several minutes late, and the top of the hour is the worst slot
-  #        there is. Do not stand in front of a camera waiting for :00.
-  #      • GitHub disables scheduled workflows in a repository with no commits
-  #        for sixty days, and emails the owner. A quiet repo stops on its own.
-  schedule:
-    - cron: "*/15 * * * *"
-
-  # 3. The button, and the chain. `workflow_dispatch` is how a human starts it
-  #    without labelling anything — and it is how the `chain` job at the bottom
-  #    starts the next ticket. One trigger, two callers.
+  # 2. The button, and the chain. `workflow_dispatch` is how a human starts
+  #    it without labelling anything — and it is how the `chain` job at the
+  #    bottom starts the next ticket. One trigger, two callers. There is no
+  #    clock: see the top of the file.
   workflow_dispatch:
     inputs:
       spec_issue:
@@ -135,7 +124,7 @@ permissions:
 # One run of this workflow at a time, repo-wide, and never cancelled. The queue
 # is shared state: two runs at once would both pick the same frontier ticket
 # and build it twice. `cancel-in-progress: false` matters just as much — a
-# cron tick must not kill a build that is halfway through.
+# press of the button must not kill a build that is halfway through.
 #
 # Only the runs that can do something join that group. Every label on every
 # issue starts this workflow, and the factory's own labels do too now that
@@ -151,40 +140,88 @@ concurrency:
 jobs:
   # ── survey ────────────────────────────────────────────────────────────────
   # Reads the queue and decides what this run is. No agent, no checkout of
-  # consequence — just `gh` and `jq`, so it is cheap enough to run every
-  # fifteen minutes forever.
+  # consequence — just `gh`, `jq` and the usage gate, so it is cheap.
   survey:
-    # Label runs are filtered here; cron and dispatch runs carry no label and
-    # fall through.
+    # Label runs are filtered here; dispatch runs carry no label and fall
+    # through.
     if: >-
       github.event_name != 'issues' ||
       github.event.label.name == 'agent:implement-spec'
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
+    permissions:
+      contents: read # the usage gate
+      actions: read # counting the agent runs since the last reading
+
     outputs:
-      # 'decompose' | 'implement' | 'drained' | 'no-spec'
+      # 'decompose' | 'implement' | 'drained' | 'no-spec' | 'over-budget'
       mode: ${{ steps.survey.outputs.mode }}
       spec: ${{ steps.survey.outputs.spec }}
       ticket: ${{ steps.survey.outputs.ticket }}
       remaining: ${{ steps.survey.outputs.remaining }}
 
     env:
-      # On the job, which is fine here: this job runs `gh` and `jq` and
-      # nothing else — no checkout, no agent.
+      # On the job, which is fine here: this job runs `gh` and `jq`, and the
+      # usage gate with the token taken away again. No agent.
       GH_TOKEN: ${{ secrets.FACTORY_PAT }}
       GH_REPO: ${{ github.repository }}
       # Whichever of the three triggers fired, the spec number ends up here.
       REQUESTED_SPEC: ${{ github.event.issue.number || inputs.spec_issue }}
 
     steps:
+      - name: Checkout the usage gate
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/usage-gate.sh
+          sparse-checkout-cone-mode: false
+
+      # Every run asks first whether this week has room
+      # (scripts/usage-gate.sh), the label, the button and the chain alike:
+      # each one starts an agent on the maintainer's Claude subscription.
+      - name: Ask the usage gate
+        id: gate
+        env:
+          # The read-only GITHUB_TOKEN, never FACTORY_PAT: code from the repo
+          # runs here, as in agent-implement.yml ("WHO COMMITS").
+          GH_TOKEN: ${{ github.token }}
+          GATE_RUN_ID: ${{ github.run_id }}
+          CLAUDE_WEEKLY_USAGE: ${{ secrets.CLAUDE_WEEKLY_USAGE }}
+        run: |
+          set -euo pipefail
+          # Any exit but 0, a crash included, keeps the gate shut.
+          if reason="$(./scripts/usage-gate.sh)"; then open=true; else open=false; fi
+          echo "Usage gate: $reason"
+          echo "open=$open" >> "$GITHUB_OUTPUT"
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
+
       - name: Find the spec and the frontier ticket
         id: survey
+        env:
+          GATE_OPEN: ${{ steps.gate.outputs.open }}
+          GATE_REASON: ${{ steps.gate.outputs.reason }}
         run: |
           set -euo pipefail
 
-          # 1. Which spec are we working? The trigger may have named one. A
-          #    cron tick did not, so find the open issue that is labelled as
+          # 0. A shut gate starts nothing, and the queue stays as it is.
+          #    Nothing restarts a paused queue by itself, so the spec says so.
+          if [ "${GATE_OPEN:-false}" != "true" ]; then
+            echo "The usage gate is shut. Nothing to do."
+            echo "mode=over-budget" >> "$GITHUB_OUTPUT"
+            paused="${REQUESTED_SPEC:-}"
+            if [ -z "$paused" ]; then
+              paused=$(gh issue list --state open --label "agent:implement-spec" \
+                --limit 1 --json number --jq '.[0].number // empty')
+            fi
+            if [ -n "$paused" ]; then
+              gh issue comment "$paused" --body "Paused: the usage gate is shut, ${GATE_REASON#closed: } Press the workflow's button, or label the spec again, once it is open. <!-- factory:status -->"
+            fi
+            exit 0
+          fi
+
+          # 1. Which spec are we working? The trigger may have named one. The
+          #    button may not have, so find the open issue that is labelled as
           #    the live spec.
           spec="${REQUESTED_SPEC:-}"
           if [ -z "$spec" ]; then
@@ -230,8 +267,9 @@ jobs:
           # `agent:blocked` is the label the implement job puts on a ticket it
           # could not finish. Such a ticket stays OPEN on purpose — a failure
           # must not drain silently out of the queue — so without this filter
-          # every cron tick picks the same broken ticket, forever. Parked means
-          # out of the frontier until a person takes the label off.
+          # every run in the chain picks the same broken ticket, forever.
+          # Parked means out of the frontier until a person takes the label
+          # off.
           ticket=$(jq -r --argjson closed "$closed_positions" '
             [ .[]
               | select(.state=="OPEN")
@@ -254,7 +292,7 @@ jobs:
             else
               # Open tickets exist but every one is blocked. That is a cycle
               # or a ticket waiting on a human, and either way looping on it
-              # would burn a run every fifteen minutes forever.
+              # would only burn runs.
               echo "::warning::Spec #$spec has $open_count open tickets and none are unblocked."
               echo "mode=drained" >> "$GITHUB_OUTPUT"
             fi
@@ -440,8 +478,8 @@ jobs:
         run: ./.sandcastle/stack-up.sh
 
       - name: Claim the ticket
-        # Moving the label first is what stops a cron tick that lands during a
-        # long build from picking the same ticket up again.
+        # Moving the label first is what stops a run that lands during a long
+        # build from picking the same ticket up again.
         env:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}
         run: |
@@ -642,7 +680,7 @@ jobs:
   # implement job parks a ticket it could not finish with `agent:blocked`, and
   # `survey` skips a parked ticket, so the next run moves on to a different one
   # instead of rebuilding the failure. Without that filter this `always()` would
-  # be an infinite retry of the same broken ticket, with a cron on top of it.
+  # be an infinite retry of the same broken ticket.
   chain:
     needs: [survey, decompose, implement]
     if: |

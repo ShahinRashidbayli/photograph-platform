@@ -104,8 +104,68 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  review:
+  # ── The usage gate ────────────────────────────────────────────────────────
+  # Asks scripts/usage-gate.sh before the agent starts, whoever put the label
+  # on: the factory's own labels go on with the maintainer's PAT, so GitHub
+  # cannot tell them from a person's. Shut, it takes the label off and says
+  # why on the pull request. The nightly round puts it back by itself once
+  # the gate is open, on any pull request still without a verdict.
+  gate:
+    # Every other label on every other pull request stops here, for free.
     if: github.event.label.name == 'agent:review'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    permissions:
+      contents: read # the gate itself, from the default branch
+      actions: read # counting the agent runs since the last reading
+
+    outputs:
+      open: ${{ steps.gate.outputs.open }}
+
+    steps:
+      - name: Checkout the usage gate
+        # From the default branch: on a pull request the checkout would
+        # otherwise be the pull request's own copy of the gate.
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: scripts/usage-gate.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Ask the usage gate
+        id: gate
+        env:
+          CLAUDE_WEEKLY_USAGE: ${{ secrets.CLAUDE_WEEKLY_USAGE }}
+          # The read-only GITHUB_TOKEN, never FACTORY_PAT: code from the repo
+          # runs here.
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          GATE_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          # Any exit but 0, a crash included, keeps the gate shut.
+          if reason="$(./scripts/usage-gate.sh)"; then open=true; else open=false; fi
+          echo "Usage gate: $reason"
+          echo "open=$open" >> "$GITHUB_OUTPUT"
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
+
+      - name: Take the label off, and say why
+        if: steps.gate.outputs.open != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          REASON: ${{ steps.gate.outputs.reason }}
+        run: |
+          set -euo pipefail
+          gh pr edit "$NUMBER" --remove-label "agent:review"
+          gh pr comment "$NUMBER" --body "Not started: the usage gate is shut, ${REASON#closed: } The nightly round puts \`agent:review\` back once it is open. <!-- factory:status -->"
+
+  review:
+    needs: gate
+    if: needs.gate.outputs.open == 'true'
     runs-on: ubuntu-latest
     # The reviewer runs `mvn verify` too, with its Testcontainers suites.
     timeout-minutes: 45
@@ -162,10 +222,34 @@ jobs:
           #    which is the one thing here we do read from the PR. If there is
           #    no `Closes #n`, the Spec axis reports "no spec available"
           #    rather than inventing one.
-          gh pr view "$PR_NUMBER" --json body --jq .body > /tmp/pr-body.md
+          #
+          #    A Dependabot update has no ticket by design: the maintainer
+          #    decided on 2026-12-20 that dependency updates merge on a green
+          #    CI without one. It gets a spec of its own, checked first,
+          #    because its body quotes upstream release notes, and their
+          #    "Fixes #123" would name an unrelated issue of this repository.
+          gh pr view "$PR_NUMBER" --json body,author > /tmp/pr.json
+          jq -r .body /tmp/pr.json > /tmp/pr-body.md
+          author=$(jq -r 'select(.author.is_bot) | .author.login' /tmp/pr.json)
           issue=$(grep -oiE '(closes|fixes|resolves) #[0-9]+' /tmp/pr-body.md \
             | head -n1 | grep -oE '[0-9]+' || true)
-          if [ -n "$issue" ]; then
+          if [ "$author" = "app/dependabot" ]; then
+            cat > /tmp/review-spec.md <<'SPEC'
+          # A dependency update from Dependabot
+
+          This pull request has no ticket by design: dependency updates merge
+          on a green CI without one. This note is its spec. Do not ask for a
+          ticket, and do not stop the pull request for a person because it has
+          none.
+
+          Spec: PASS when the diff changes dependency versions (manifests,
+          lockfiles) and only what the update itself requires. CHANGES
+          REQUESTED for anything beyond that.
+
+          Standards as usual. Say too whether this is a major version, what its
+          release notes break, and whether this repository uses any of it.
+          SPEC
+          elif [ -n "$issue" ]; then
             gh issue view "$issue" --json number,title,body \
               --jq '"# Ticket #" + (.number|tostring) + ": " + .title + "\n\n" + .body' \
               > /tmp/review-spec.md

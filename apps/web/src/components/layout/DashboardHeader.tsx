@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AuthUser, useIsPhotographer } from '@/store/authStore';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
+import { planName } from '@/lib/plans';
 import { FotolioLogo } from '@/components/FotolioLogo';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -343,7 +344,7 @@ export function DashboardHeader({
                       marginTop: '2px',
                     }}
                   >
-                    {t('nav.plan', { plan: user.tenant.plan })}
+                    {t('nav.plan', { plan: planName(user.tenant.plan) })}
                   </div>
                 )}
               </div>

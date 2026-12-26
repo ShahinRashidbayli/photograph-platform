@@ -168,14 +168,14 @@ function gate(dir, head, base) {
   return { code: run.status, out: run.stdout };
 }
 
-function report(dir, headMetrics, baseMetrics, sameRunBase) {
+function report(dir, headMetrics, baseMetrics, sameRunBase, extra = []) {
   const head = file(dir, 'head.json', {
     commit: 'head123',
     metrics: headMetrics,
     ...(sameRunBase && { sameRunBase: { commit: 'same777666', metrics: sameRunBase } }),
   });
   const out = join(dir, 'report.md');
-  const args = [REPORT, '--head', head, '--out', out];
+  const args = [REPORT, '--head', head, '--out', out, ...extra];
   if (baseMetrics) {
     args.push('--base', file(dir, 'base.json', { commit: 'base4567890', metrics: baseMetrics }));
   }
@@ -407,6 +407,20 @@ test('the same-run main wins over the stored baseline for the security rows', ()
   assert.match(md, /Security rows compare with `main` at `same777`/);
 });
 
+test('the report names the branch the pull request lands on', () => {
+  const md = report(
+    workdir(),
+    { 'security.depsHigh': items('x'), 'deadCode.java': items('a') },
+    { 'security.depsHigh': items(), 'deadCode.java': items('a') },
+    { 'security.depsHigh': items() },
+    ['--base-name', 'release/1.1.0']
+  );
+  assert.match(md, /Compared with `release\/1\.1\.0` at `base456`/);
+  assert.match(md, /\| \| Metric \| release\/1\.1\.0 \| this PR \| Δ \|/);
+  assert.match(md, /Security rows compare with `release\/1\.1\.0` at `same777`/);
+  assert.doesNotMatch(md, /`main`|\| main \|/);
+});
+
 test('with only the same-run main there is a main column for the security rows', () => {
   const md = report(
     workdir(),
@@ -449,5 +463,5 @@ test('the gate fails when a scan left no readable report', () => {
   const dir = workdir();
   const run = gate(dir, file(dir, 'h.json', osv('10.1.42')), join(dir, 'missing.json'));
   assert.equal(run.code, 2);
-  assert.match(run.out, /no readable report for main/);
+  assert.match(run.out, /no readable report for the branch it lands on/);
 });

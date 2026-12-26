@@ -96,8 +96,67 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  explore:
+  # ── The usage gate ────────────────────────────────────────────────────────
+  # Asks scripts/usage-gate.sh before the agent starts, whoever put the label
+  # on: the factory's own labels go on with the maintainer's PAT, so GitHub
+  # cannot tell them from a person's. Shut, it takes the label off and says
+  # why on the issue. Put the label back once the gate is open again.
+  gate:
+    # Every other label on every other issue stops here, for free.
     if: github.event.label.name == 'agent:explore'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    permissions:
+      contents: read # the gate itself, from the default branch
+      actions: read # counting the agent runs since the last reading
+
+    outputs:
+      open: ${{ steps.gate.outputs.open }}
+
+    steps:
+      - name: Checkout the usage gate
+        # From the default branch: on a pull request the checkout would
+        # otherwise be the pull request's own copy of the gate.
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: scripts/usage-gate.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Ask the usage gate
+        id: gate
+        env:
+          CLAUDE_WEEKLY_USAGE: ${{ secrets.CLAUDE_WEEKLY_USAGE }}
+          # The read-only GITHUB_TOKEN, never FACTORY_PAT: code from the repo
+          # runs here.
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          GATE_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          # Any exit but 0, a crash included, keeps the gate shut.
+          if reason="$(./scripts/usage-gate.sh)"; then open=true; else open=false; fi
+          echo "Usage gate: $reason"
+          echo "open=$open" >> "$GITHUB_OUTPUT"
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
+
+      - name: Take the label off, and say why
+        if: steps.gate.outputs.open != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
+          REASON: ${{ steps.gate.outputs.reason }}
+        run: |
+          set -euo pipefail
+          gh issue edit "$NUMBER" --remove-label "agent:explore"
+          gh issue comment "$NUMBER" --body "Not started: the usage gate is shut, ${REASON#closed: } Put \`agent:explore\` back once it is open; the nightly factory report says when it is. <!-- factory:status -->"
+
+  explore:
+    needs: gate
+    if: needs.gate.outputs.open == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -234,7 +293,7 @@ jobs:
       - name: Take the screenshots from the explore job
         # A pattern, not a name, so a run with no screenshots finds nothing
         # and carries on.
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: explore-evidence
           path: /tmp/evidence

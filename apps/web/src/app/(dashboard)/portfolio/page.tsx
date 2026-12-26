@@ -22,7 +22,7 @@ import {
   type PortfolioPhoto as Photo,
 } from '@/hooks/usePortfolio';
 
-const ACCEPT = 'image/jpeg,image/png,image/webp';
+const ACCEPT = 'image/jpeg,image/png,image/webp,image/avif';
 const MAX_BYTES = 25 * 1024 * 1024;
 
 type PendingUpload = {

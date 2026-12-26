@@ -9,6 +9,7 @@ import { getColors, pageTitle } from '@/lib/design-tokens';
 import { useTranslation } from '@/lib/i18n';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { isAtLeast } from '@/lib/plan-gate';
+import { planName } from '@/lib/plans';
 import { RouteSlot } from '@/components/layout/RouteSlot';
 import { SETTINGS_TABS } from './settings-nav';
 
@@ -82,7 +83,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
                 key={tab.href}
                 href={tab.href}
                 aria-current={active ? 'page' : undefined}
-                title={locked ? t('upgrade.navLocked', { plan: locked }) : undefined}
+                title={locked ? t('upgrade.navLocked', { plan: planName(locked) }) : undefined}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -104,17 +105,16 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
                     locked thing looks locked in both places. */}
                 {locked && (
                   <span
-                    aria-label={t('upgrade.navLocked', { plan: locked })}
+                    aria-label={t('upgrade.navLocked', { plan: planName(locked) })}
                     style={{
                       padding: '1px 6px',
                       borderRadius: '999px',
                       border: `1px solid ${c.textMuted}`,
                       fontSize: '0.58rem',
                       fontWeight: 600,
-                      letterSpacing: '0.06em',
                     }}
                   >
-                    {locked}
+                    {planName(locked)}
                   </span>
                 )}
               </Link>

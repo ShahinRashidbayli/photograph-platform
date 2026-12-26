@@ -1,0 +1,138 @@
+name: Release
+
+# main is production, and a push to it is always a merged pull request: the
+# main ruleset allows nothing else, and pr-source.yml lets only release/X.Y.Z
+# and hotfix/X.Y.Z in. This workflow does what each of those merges needs.
+#
+# A RELEASE (release/1.0.0 merged):
+#   1. tag v1.0.0 on the merge commit, with a GitHub Release and generated
+#      notes;
+#   2. cut the next release branch from it: release/1.1.0, or release/2.0.0
+#      when the release PR carries the `release:major` label;
+#   3. make that the default branch, so every new PR (yours, the factory's,
+#      dependabot's) goes there;
+#   4. retarget the PRs still open against release/1.0.0.
+#   release/1.0.0 itself stays: the ruleset forbids deleting release branches,
+#   and the tag marks it anyway.
+#
+# A HOTFIX (hotfix/1.0.1 merged):
+#   1. tag v1.0.1, with a GitHub Release;
+#   2. open a PR that brings the fix into the current release branch, so the
+#      next release does not undo it. It comes from a backmerge/v1.0.1 branch
+#      cut from main, not from main itself: the release ruleset wants a PR's
+#      branch up to date, and main could only be brought up to date by merging
+#      unreleased work into production.
+#
+# WHAT IT NEEDS
+#   secrets.RELEASE_PAT, in the `release` environment, which only main may
+#   use: a fine-grained token on this repository with Administration (the
+#   default branch), Contents (tags, releases, branches) and Pull requests
+#   (retarget, open) read and write. Only main can deploy to that
+#   environment, and only a person's merge reaches main, so no agent workflow
+#   can read the token.
+#
+# Every step can run again: a re-run after a failure skips what is done.
+
+on:
+  push:
+    branches: [main]
+
+# The work goes through RELEASE_PAT; the GITHUB_TOKEN needs nothing.
+permissions: {}
+
+# One release at a time, never cancelled half way.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: release
+    env:
+      GH_TOKEN: ${{ secrets.RELEASE_PAT }}
+      GH_REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Find the merged pull request
+        id: pr
+        run: |
+          set -euo pipefail
+          # The merge commit's pull request can take a moment to show up.
+          pr=""
+          for _ in 1 2 3 4 5 6; do
+            pr="$(gh api "repos/$GH_REPO/commits/$SHA/pulls" \
+              --jq '[.[] | select(.merged_at != null and .base.ref == "main")] | first // empty')"
+            [ -n "$pr" ] && break
+            sleep 10
+          done
+          if [ -z "$pr" ]; then
+            echo "::error::$SHA reached main without a merged pull request. Check the main ruleset."
+            exit 1
+          fi
+          head="$(jq -r '.head.ref' <<< "$pr")"
+          major="$(jq -e '.labels | map(.name) | index("release:major")' <<< "$pr" >/dev/null && echo true || echo false)"
+          if [[ ! "$head" =~ ^(release|hotfix)/([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::main received $head, neither release/X.Y.Z nor hotfix/X.Y.Z. Check pr-source.yml and the main ruleset."
+            exit 1
+          fi
+          kind="${BASH_REMATCH[1]}" x="${BASH_REMATCH[2]}" y="${BASH_REMATCH[3]}" z="${BASH_REMATCH[4]}"
+          if [ "$major" = "true" ]; then next="$((x + 1)).0.0"; else next="$x.$((y + 1)).0"; fi
+          {
+            echo "kind=$kind"
+            echo "version=$x.$y.$z"
+            echo "head=$head"
+            echo "next=$next"
+          } >> "$GITHUB_OUTPUT"
+          echo "main received $head ($kind $x.$y.$z)."
+
+      - name: Tag and publish
+        env:
+          VERSION: ${{ steps.pr.outputs.version }}
+        run: |
+          set -euo pipefail
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "v$VERSION is already released."
+          else
+            gh release create "v$VERSION" --target "$SHA" --title "v$VERSION" --generate-notes
+          fi
+
+      - name: Cut the next release branch
+        if: steps.pr.outputs.kind == 'release'
+        env:
+          HEAD: ${{ steps.pr.outputs.head }}
+          NEXT: release/${{ steps.pr.outputs.next }}
+        run: |
+          set -euo pipefail
+          if ! gh api "repos/$GH_REPO/git/ref/heads/$NEXT" >/dev/null 2>&1; then
+            gh api -X POST "repos/$GH_REPO/git/refs" -f ref="refs/heads/$NEXT" -f sha="$SHA" >/dev/null
+          fi
+          gh api -X PATCH "repos/$GH_REPO" -f default_branch="$NEXT" >/dev/null
+          echo "The default branch is now $NEXT."
+          # A pull request opened on top of another one cannot be retargeted
+          # through the API ("part of a stack"); those are named for a person.
+          for n in $(gh pr list --base "$HEAD" --state open --limit 200 --json number --jq '.[].number'); do
+            gh pr edit "$n" --base "$NEXT" >/dev/null \
+              || echo "::warning::Could not retarget #$n from $HEAD to $NEXT. Do it by hand, or reopen it against $NEXT."
+          done
+
+      - name: Bring the hotfix into the release branch
+        if: steps.pr.outputs.kind == 'hotfix'
+        env:
+          VERSION: ${{ steps.pr.outputs.version }}
+        run: |
+          set -euo pipefail
+          current="$(gh api "repos/$GH_REPO" --jq .default_branch)"
+          branch="backmerge/v$VERSION"
+          if ! gh api "repos/$GH_REPO/git/ref/heads/$branch" >/dev/null 2>&1; then
+            gh api -X POST "repos/$GH_REPO/git/refs" -f ref="refs/heads/$branch" -f sha="$SHA" >/dev/null
+          fi
+          if [ -n "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
+            echo "The pull request for $branch is already open."
+            exit 0
+          fi
+          body="v$VERSION was a hotfix on main. This brings it into \`$current\`, so the next release does not undo it. Merge it before the next release pull request: the main ruleset wants that one up to date with main. Opened by [the release run]($RUN_URL)."
+          gh api -X POST "repos/$GH_REPO/pulls" \
+            -f title="chore(release): bring v$VERSION into $current" \
+            -f head="$branch" -f base="$current" -f body="$body" --jq '.html_url'

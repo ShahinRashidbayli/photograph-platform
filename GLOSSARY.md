@@ -121,9 +121,9 @@ A studio paying the platform for its plan. Never a Customer paying a studio.
 _Avoid_: Using it for invoices or payments between a studio and its Customers
 
 **Commission**:
-What Fotolio keeps of a payment made to a Studio, as its fee. On the Starter
-plan, a share of every Collected payment. Only ever money Fotolio takes.
-_Avoid_: Fee (unqualified), cut; using it for what Fotolio gives a partner
+The share Fotolio keeps of a payment a Customer makes to a Studio through Stripe.
+Only the Starter plan has one; a payment the Studio records itself carries none.
+_Avoid_: Fee (unqualified), cut; using it for money Fotolio pays out
 
 **Studio referral**:
 A Studio bringing another photography business to Fotolio as a new Studio.

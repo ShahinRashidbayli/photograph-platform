@@ -77,7 +77,6 @@ api.interceptors.response.use(
         window.dispatchEvent(
           new CustomEvent('app:plan-upgrade-required', {
             detail: {
-              message: typeof data?.error === 'string' ? data.error : undefined,
               // The server's own answer, preferred over anything the client
               // computes: `lib/plan-gate` is a copy of the tier config and this
               // is the config itself.

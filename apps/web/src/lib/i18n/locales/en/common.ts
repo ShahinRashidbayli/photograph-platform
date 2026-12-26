@@ -55,6 +55,7 @@ export const common = {
   'upgrade.notNow': 'Not now',
   'upgrade.dialogTitle': 'This needs a bigger plan',
   'upgrade.dialogBody': 'This feature is not included in your current plan.',
+  'upgrade.dialogBodyLimit': 'Your current plan has reached its limit here.',
   'upgrade.dialogPlanLine': 'Available from {plan} upwards.',
   'upgrade.navLocked': 'Included from {plan}',
   'upgrade.contractsTitle': 'Contracts & e-sign',

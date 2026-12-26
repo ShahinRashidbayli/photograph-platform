@@ -185,6 +185,14 @@ describe('SubscriptionSection', () => {
     ).toBeInTheDocument();
   });
 
+  it('names the plans on their buttons, not by their codes', async () => {
+    server.use(http.get('/api/billing', () => HttpResponse.json(billing('ACTIVE'))));
+    renderWithProviders(<SubscriptionSection />, { lang: 'de' });
+
+    expect(await screen.findByRole('button', { name: 'Studio wählen' })).toBeInTheDocument();
+    expect(screen.queryByText(/STUDIO|STARTER|\bPRO\b/)).not.toBeInTheDocument();
+  });
+
   /** The landing page opens on yearly; its plan card carries that choice here. */
   async function checkoutInterval() {
     let interval: unknown = null;
@@ -198,7 +206,7 @@ describe('SubscriptionSection', () => {
     const user = setupUser();
     renderWithProviders(<SubscriptionSection />, { lang: 'en' });
     const toggle = await screen.findByRole('checkbox', { name: 'Pay yearly' });
-    await user.click(screen.getByRole('button', { name: 'Choose STUDIO' }));
+    await user.click(screen.getByRole('button', { name: 'Choose Studio' }));
     await screen.findByText('Could not open the checkout. Please try again.');
     return { checked: (toggle as HTMLInputElement).checked, interval };
   }

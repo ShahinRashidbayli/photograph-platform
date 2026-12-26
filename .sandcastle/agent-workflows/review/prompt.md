@@ -27,7 +27,8 @@ human when:
 
 - it needs a product, legal (GDPR) or pricing decision, or settles an open
   question in an ADR;
-- there is no spec: the pull request names no ticket it closes;
+- there is no spec: the pull request names no ticket it closes (a
+  Dependabot update has one, the note in /tmp/review-spec.md);
 - it is in `.github/` or `.sandcastle/`, which no agent may edit;
 - more than one fix is valid and no standard picks between them;
 - you are unsure, or fixing it means assuming anything the diff, the

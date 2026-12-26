@@ -318,6 +318,51 @@ describe('ReportsPage', () => {
     expect(await screen.findByText('Nothing in this year yet')).toBeInTheDocument();
   });
 
+  /**
+   * The current year counts up to today, Übersicht its whole year: the gap is
+   * the shoots still ahead. Each figure over the window says so, or the two
+   * screens show two "Booked" amounts for one year with nothing to explain it.
+   */
+  it('says the current year counts to date, in the page language', async () => {
+    fake(thisYear());
+    renderWithProviders(<ReportsPage />, { lang: 'de' });
+
+    expect(await screen.findByText('Gebucht bis heute')).toBeInTheDocument();
+    for (const figure of [
+      'Eingegangen',
+      'Durchschnittlicher Buchungswert',
+      'Feste Buchungen',
+      'Anfragen',
+      'Abschlussquote',
+      'In Rechnung gestellt',
+    ]) {
+      expect(screen.getByText(`${figure} bis heute`)).toBeInTheDocument();
+    }
+    // Booked to date plus what is still to shoot is the year Übersicht shows.
+    expect(screen.getByText('Noch anstehend in 2026')).toBeInTheDocument();
+  });
+
+  it('labels a whole year without a window, since it counts every day of it', async () => {
+    fake(
+      thisYear({
+        year: 2025,
+        availableYears: [2026, 2025],
+        window: {
+          from: '2025-01-01',
+          to: '2025-12-31',
+          previousFrom: '2024-01-01',
+          previousTo: '2024-12-31',
+        },
+        stillToShoot: null,
+      })
+    );
+    renderWithProviders(<ReportsPage />, { lang: 'en' });
+
+    await screen.findByText('Billable bookings by month');
+    expect(screen.queryByText(/to date/)).toBeNull();
+    expect(screen.getAllByText('Booked').length).toBeGreaterThan(1);
+  });
+
   it('leaves the photographer split out for a studio of one', async () => {
     fake(
       thisYear({ photographers: [{ name: 'Anna', billableBookings: 14, bookedCents: 1_120_000 }] })

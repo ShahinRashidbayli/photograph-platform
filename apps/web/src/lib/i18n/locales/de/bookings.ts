@@ -56,7 +56,6 @@ export const bookings: Record<keyof EnBookings, string> = {
   'bookings.view.calendar': 'Kalender',
   'bookings.newBooking': 'Neue Buchung',
 
-  'bookings.stat.active': 'Aktive Buchungen',
   'bookings.stat.inDays_one': 'in {count} Tag',
   'bookings.stat.inDays_other': 'in {count} Tagen',
 

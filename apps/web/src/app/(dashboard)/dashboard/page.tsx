@@ -12,6 +12,7 @@ import { Lead } from '@/types/api';
 import { getBookingStatusMeta, isNotHappening, toneToVisual } from '@/lib/booking-status';
 import { getInitials, pickAvatarColor } from '@/lib/avatar';
 import { useTranslation } from '@/lib/i18n';
+import { planName } from '@/lib/plans';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui';
 import { getDashboardColors, getDashboardStyles } from './dashboard.styles';
@@ -232,7 +233,7 @@ export default function DashboardPage() {
             )}
             {user?.tenant?.plan && (
               <span style={styles.planBadge}>
-                {t('dashboard.planBadge', { plan: user.tenant.plan })}
+                {t('dashboard.planBadge', { plan: planName(user.tenant.plan) })}
               </span>
             )}
           </p>

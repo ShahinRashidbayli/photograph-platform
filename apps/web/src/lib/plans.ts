@@ -103,3 +103,16 @@ export const PLAN_TIERS: {
     ],
   },
 ];
+
+/**
+ * The plan's name for a plan code (`STARTER` → "Starter"), as the plan cards
+ * print it.
+ *
+ * <p>The API, the entitlements and the 402 body all carry the code. Shown as
+ * is it read as an internal value ("Tarif STARTER", "Auf STUDIO upgraden")
+ * next to cards that say Starter, Pro and Studio. A code this list does not
+ * know is shown unchanged rather than hidden.
+ */
+export function planName(code: string): string {
+  return PLAN_TIERS.find((p) => p.id === code.toLowerCase())?.tier ?? code;
+}

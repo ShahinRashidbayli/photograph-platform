@@ -117,10 +117,10 @@ export const landing: Record<keyof EnLanding, string> = {
   // ── Die fünf Schritte als Kapitel ────────────────────────────────────────
   'landing.story.enquiryHead': 'Die guten Anfragen ',
   'landing.story.enquiryHeadEm': 'zuerst.',
-  'landing.story.bookingHead': 'Der Termin trägt sich ',
-  'landing.story.bookingHeadEm': 'selbst ein.',
+  'landing.story.bookingHead': 'Angenommen, ',
+  'landing.story.bookingHeadEm': 'im Kalender.',
   'landing.story.bookingText':
-    'Ihre freien Zeiten stehen auf Ihrer Buchungsseite. Was gebucht ist, steht in Ihrem Kalender — mit Kunde, Anlass und allem, was danach kommt.',
+    'Ihre Kunden senden über Ihre Buchungsseite eine Anfrage mit Wunschtermin. Sie nehmen sie an, und die Buchung steht in Ihrem Kalender — mit Kunde, Anlass und allem, was danach kommt.',
   'landing.story.contractHead': 'Unterschrieben, ',
   'landing.story.contractHeadEm': 'ohne Drucker.',
   'landing.story.paymentHead': 'Bezahlt, ',
@@ -130,7 +130,7 @@ export const landing: Record<keyof EnLanding, string> = {
   'landing.story.calendarAria': 'Kalender, {month}',
   'landing.story.month': 'Monat',
   'landing.story.week': 'Woche',
-  'landing.story.justBooked': 'Neu gebucht',
+  'landing.story.enquiryAccepted': 'Anfrage angenommen',
   'landing.client.title': 'Für Ihre Kunden: ',
   'landing.client.titleEm': 'ein Link, kein Konto.',
   // Its own copy, not the FAQ's answers: those open with "Nein." to a
@@ -165,7 +165,7 @@ export const landing: Record<keyof EnLanding, string> = {
     '* 2 % der über Fotolio eingenommenen Zahlungen, zzgl. Stripe-Gebühr. Bei Pro und Studio entfällt sie.',
   'landing.price.f.portfolioWebsite': 'Eigene Buchungs-Website',
   'landing.price.f.leadMgmt': 'Anfragen-Eingang & Bewertung',
-  'landing.price.f.onlineBookings': 'Online-Buchung & Kalender',
+  'landing.price.f.bookingRequests': 'Buchungsanfragen & Kalender',
   'landing.price.f.retention60': 'Galerien 60 Tage online',
   'landing.price.f.retention1y': 'Galerien 1 Jahr online',
   'landing.price.f.retention2y': 'Galerien 2 Jahre online',

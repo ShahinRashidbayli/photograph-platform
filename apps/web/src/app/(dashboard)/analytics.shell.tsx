@@ -1,13 +1,13 @@
 'use client';
 
-import React from 'react';
+import React, { useId } from 'react';
 import { useTranslation } from '@/lib/i18n';
 import { UpgradeCard } from '@/components/UpgradeCard';
 import { asyncErrorText, type AsyncError } from '@/lib/async-error';
-import { Alert, Button, Card, EmptyState, useColors } from '@/components/ui';
+import { Alert, Card, EmptyState, useColors } from '@/components/ui';
 import { pageTitle } from '@/lib/design-tokens';
 import type { Change } from './analytics.data';
-import { Sparkline } from './analytics.charts';
+import { SR_ONLY } from './analytics.charts';
 
 /**
  * The Reports frame: title, the days the figures cover, the year picker, and
@@ -40,7 +40,7 @@ export function ReportShell({
   const c = useColors();
 
   return (
-    <div style={{ padding: '28px 28px 40px', maxWidth: 1080, margin: '0 auto', color: c.text }}>
+    <div style={{ padding: '28px 28px 40px', maxWidth: 1200, margin: '0 auto', color: c.text }}>
       <div
         style={{
           display: 'flex',
@@ -114,7 +114,10 @@ export function ReportShell({
 
 /** A change against last year as the screen shows it: the words, and which way it went. */
 export interface ChangeLabel {
+  /** The whole sentence: "+12% vs last year". */
   text: string;
+  /** The amount alone, for a chip beside last year's figure: "+12%". */
+  short: string;
   direction: 'up' | 'down' | 'flat' | 'new';
 }
 
@@ -129,8 +132,10 @@ export function useChangeLabel() {
     switch (change.kind) {
       case 'none':
         return null;
-      case 'new':
-        return { text: t('analytics.change.new'), direction: 'new' };
+      case 'new': {
+        const text = t('analytics.change.new');
+        return { text, short: text, direction: 'new' };
+      }
       case 'ratio':
       case 'points': {
         const amount =
@@ -141,6 +146,7 @@ export function useChangeLabel() {
         const shown = change.kind === 'ratio' ? Math.round(change.value * 100) : change.value;
         return {
           text: t('analytics.change.vsLastYear', { change: amount }),
+          short: amount,
           direction: shown > 0 ? 'up' : shown < 0 ? 'down' : 'flat',
         };
       }
@@ -148,106 +154,175 @@ export function useChangeLabel() {
   };
 }
 
+function Arrow({ direction }: { direction: ChangeLabel['direction'] }) {
+  if (direction === 'up') return <span aria-hidden="true">▲ </span>;
+  if (direction === 'down') return <span aria-hidden="true">▼ </span>;
+  return null;
+}
+
 /**
- * A headline figure with its change against last year and its trend
- * (dataviz stat tile). The change is in muted ink whichever way it went: a
- * year-on-year change is not a status, and web.md keeps colour for status
- * alone. The arrow and the sign already say which way the figure moved.
+ * A change as a small pill: "▲ +12%". Neutral whichever way it went: a
+ * year-on-year change is not a status, and web.md keeps colour for status.
+ * The pill shows the amount, which the figure beside it explains to the eye;
+ * a screen reader gets the whole sentence, since "+12%" alone says nothing
+ * about against what.
  */
-export function KpiTile({
-  label,
-  value,
-  change,
-  trend,
-  hint,
-}: {
-  label: string;
-  value: string;
-  change?: ChangeLabel | null;
-  /** One value a month, oldest first. */
-  trend?: number[];
-  hint?: string;
-}) {
+export function ChangeChip({ change }: { change: ChangeLabel | null }) {
   const c = useColors();
+  if (!change) return null;
+  const abbreviated = change.short !== change.text;
   return (
-    <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-      <div style={{ fontSize: '0.8rem', color: c.textMuted, marginBottom: 6 }}>{label}</div>
-      <div
-        style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 }}
+    <>
+      <span
+        aria-hidden={abbreviated || undefined}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          padding: '2px 7px',
+          borderRadius: 999,
+          background: c.neutralBg,
+          border: `1px solid ${c.neutralBorder}`,
+          color: c.textMuted,
+          fontSize: '0.72rem',
+          fontWeight: 600,
+          whiteSpace: 'nowrap',
+          fontVariantNumeric: 'tabular-nums',
+          flexShrink: 0,
+        }}
       >
-        {/* Proportional figures: tabular ones space a large number loosely. */}
-        <div style={{ fontSize: '1.6rem', fontWeight: 600, color: c.text, lineHeight: 1.1 }}>
-          {value}
-        </div>
-        {trend && <Sparkline values={trend} />}
-      </div>
-      {change && (
-        <div style={{ fontSize: '0.78rem', color: c.textMuted, marginTop: 6 }}>
-          {change.direction === 'up' && <span aria-hidden="true">▲ </span>}
-          {change.direction === 'down' && <span aria-hidden="true">▼ </span>}
-          {change.text}
-        </div>
-      )}
-      {hint && <div style={{ fontSize: '0.78rem', color: c.textSubtle, marginTop: 4 }}>{hint}</div>}
-    </div>
+        <Arrow direction={change.direction} />
+        {change.short}
+      </span>
+      {abbreviated && <span style={SR_ONLY}>{change.text}</span>}
+    </>
   );
 }
 
-/** A figure that needs no comparison: the money row beneath the monthly chart. */
+/**
+ * A headline figure that is also the switch for the chart under it: the
+ * dataviz stat tile and the chart's one filter in a single control, as the
+ * reference dashboards do it. Pressed, it wears the chart's accent, so the
+ * tile and the line it drew read as one thing.
+ *
+ * <p>Named by its label alone, so "Booked, pressed" is what a screen reader
+ * says when tabbing across; the figure and its change are the description.
+ */
+export function FigureTile({
+  label,
+  value,
+  change,
+  previous,
+  pressed,
+  onPress,
+}: {
+  label: string;
+  value: string;
+  change: ChangeLabel | null;
+  /** Last year's figure, worded: "Last year: €10,000". */
+  previous?: string;
+  pressed: boolean;
+  onPress: () => void;
+}) {
+  const c = useColors();
+  const labelId = useId();
+  const detailId = useId();
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      aria-labelledby={labelId}
+      aria-describedby={detailId}
+      onClick={onPress}
+      className="ui-press"
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        minWidth: 0,
+        textAlign: 'left',
+        font: 'inherit',
+        cursor: 'pointer',
+        background: c.surface,
+        color: c.text,
+        border: `1px solid ${pressed ? c.chartAccent : c.border}`,
+        // A second pixel of the accent for the pressed tile: a ring, not a glow.
+        boxShadow: pressed ? `0 0 0 1px ${c.chartAccent}` : c.shadowRaised,
+        borderRadius: 12,
+        padding: '14px 16px',
+      }}
+    >
+      <span id={labelId} style={{ fontSize: '0.8rem', color: c.textMuted, marginBottom: 8 }}>
+        {label}
+      </span>
+      {/* Pushed to the foot: a label that wraps to two lines in one tile
+          must not lift its figure above the others in the row. */}
+      <span id={detailId} style={{ marginTop: 'auto', minWidth: 0 }}>
+        <span
+          style={{
+            display: 'block',
+            fontSize: '1.55rem',
+            fontWeight: 600,
+            letterSpacing: '-0.03em',
+            lineHeight: 1.1,
+            whiteSpace: 'nowrap',
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          {value}
+        </span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, minWidth: 0 }}>
+          <ChangeChip change={change} />
+          {previous && (
+            <span
+              style={{
+                fontSize: '0.75rem',
+                color: c.textSubtle,
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {previous}
+            </span>
+          )}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * A figure that is not charted by month: the year's rates beneath the chart,
+ * and the invoices as they stand today. Its change, when it has one, is
+ * written out in muted ink with the arrow and the sign saying which way.
+ */
 export function StatTile({
   label,
   value,
+  change,
   hint,
   tone,
 }: {
   label: string;
   value: string;
+  change?: ChangeLabel | null;
   hint?: string;
   tone?: string;
 }) {
   const c = useColors();
   return (
-    <div style={{ flex: '1 1 150px', minWidth: 0 }}>
+    <div style={{ flex: '1 1 160px', minWidth: 0 }}>
       <div style={{ fontSize: '0.78rem', color: c.textMuted, marginBottom: 4 }}>{label}</div>
       <div style={{ fontSize: '1.1rem', fontWeight: 600, color: tone ?? c.text, lineHeight: 1.2 }}>
         {value}
       </div>
+      {change && (
+        <div style={{ fontSize: '0.75rem', color: c.textMuted, marginTop: 4 }}>
+          <Arrow direction={change.direction} />
+          {change.text}
+        </div>
+      )}
       {hint && <div style={{ fontSize: '0.75rem', color: c.textSubtle, marginTop: 3 }}>{hint}</div>}
-    </div>
-  );
-}
-
-/**
- * Which series a chart shows, as a row of toggle buttons. Each is pressed or
- * not, which is all a screen reader needs to say; the group names the choice.
- */
-export function SeriesSwitch<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (_value: T) => void;
-}) {
-  return (
-    <div role="group" aria-label={label} style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-      {options.map((o) => {
-        const active = o.value === value;
-        return (
-          <Button
-            key={o.value}
-            size="sm"
-            variant={active ? 'secondary' : 'ghost'}
-            aria-pressed={active}
-            onClick={() => onChange(o.value)}
-          >
-            {o.label}
-          </Button>
-        );
-      })}
     </div>
   );
 }
@@ -358,6 +433,89 @@ export function FigureTable({ head, rows }: { head: string[]; rows: (string | nu
                   }}
                 >
                   {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/**
+ * A ranked table whose rows each carry a bar beside their name — Enquiry
+ * sources. A table rather than bars alone because every row has three figures
+ * (Enquiries, Won, Win rate) and they belong in columns; the bar keeps the
+ * ranking visible at a glance. The bar is single-series ink, not the accent.
+ */
+export function BarTable({
+  head,
+  rows,
+}: {
+  /** The name column first, then one heading per figure; the bar column has none. */
+  head: string[];
+  rows: { key: string; label: string; share: number; cells: string[] }[];
+}) {
+  const c = useColors();
+  const cell: React.CSSProperties = {
+    padding: '9px 0 9px 12px',
+    borderBottom: `1px solid ${c.borderSoft}`,
+    fontVariantNumeric: 'tabular-nums',
+    whiteSpace: 'nowrap',
+  };
+  return (
+    <div style={{ overflowX: 'auto' }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+        <thead>
+          <tr>
+            {[head[0], '', ...head.slice(1)].map((h, i) => (
+              <th
+                key={i}
+                scope="col"
+                style={{
+                  textAlign: i < 2 ? 'left' : 'right',
+                  padding: '0 0 8px',
+                  paddingLeft: i === 0 ? 0 : 12,
+                  color: c.textMuted,
+                  fontWeight: 600,
+                  borderBottom: `1px solid ${c.border}`,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.key}>
+              <td style={{ ...cell, paddingLeft: 0, color: c.text }}>{row.label}</td>
+              <td style={{ ...cell, width: '36%' }} aria-hidden="true">
+                <div style={{ height: 6, borderRadius: 999, background: c.borderSoft }}>
+                  <div
+                    style={{
+                      // As in RankedBars: a small value keeps 2%, nothing draws nothing.
+                      width: `${row.share === 0 ? 0 : Math.max(2, row.share * 100)}%`,
+                      height: '100%',
+                      borderRadius: 999,
+                      background: c.chartCurrent,
+                    }}
+                  />
+                </div>
+              </td>
+              {row.cells.map((value, i) => (
+                <td
+                  key={i}
+                  style={{
+                    ...cell,
+                    textAlign: 'right',
+                    color: i === 0 ? c.text : c.textMuted,
+                    fontWeight: i === 0 ? 600 : 400,
+                  }}
+                >
+                  {value}
                 </td>
               ))}
             </tr>

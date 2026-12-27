@@ -1,11 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useTranslation } from '@/lib/i18n';
+import { useTranslation, type TranslationKey } from '@/lib/i18n';
 import { toneToVisual } from '@/lib/booking-status';
-import { Card, useColors } from '@/components/ui';
+import { useColors } from '@/components/ui';
 import { useAnalytics, type Analytics, type MonthFigures } from '@/hooks/useAnalytics';
-import { ColumnChart, CompareLegend, RankedBars } from '../analytics.charts';
+import { AreaChart, LineLegend, RankedBars } from '../analytics.charts';
 import {
   averageBookingValue,
   averageChange,
@@ -14,26 +14,57 @@ import {
   monthLabels,
   rate,
   relativeChange,
-  series,
   topWithOther,
   winRate,
   winRateChange,
   type PackageRow,
 } from '../analytics.data';
 import {
+  BarTable,
   ChartCard,
   DataTable,
-  FigureTable,
-  KpiTile,
+  FigureTile,
   ReportShell,
-  SeriesSwitch,
   StatTile,
   useChangeLabel,
 } from '../analytics.shell';
 import { SOURCE_LABEL_KEY } from '../leads/leadTypes';
-import { groupHeading, inGrid, sideBySide, tileRow } from './reports.styles';
+import { figureRow, inGrid, sideBySide, tileRow } from './reports.styles';
 
-type MoneySeries = 'bookedCents' | 'invoicedCents' | 'collectedCents';
+/** A figure the tiles can put on the chart: each has a value for every month. */
+type Charted =
+  'bookedCents' | 'invoicedCents' | 'collectedCents' | 'billableBookings' | 'enquiries';
+
+/**
+ * The tiles, in the order the money moves (booked, then invoiced, then
+ * collected), then the work. Invoiced sits in the middle because the gaps on
+ * either side of it are the two a studio acts on: shoots not yet invoiced,
+ * and invoices not yet paid.
+ */
+const CHARTED: Charted[] = [
+  'bookedCents',
+  'invoicedCents',
+  'collectedCents',
+  'billableBookings',
+  'enquiries',
+];
+
+const LABEL: Record<Charted, TranslationKey> = {
+  bookedCents: 'analytics.booked',
+  invoicedCents: 'analytics.invoiced',
+  collectedCents: 'analytics.collected',
+  billableBookings: 'analytics.billableBookings',
+  enquiries: 'analytics.enquiries',
+};
+
+const IN_EUROS: ReadonlySet<Charted> = new Set(['bookedCents', 'invoicedCents', 'collectedCents']);
+
+/**
+ * Figures counted by the shoot date. In the current year their months after
+ * today already hold the shoots booked for later, so the chart draws them,
+ * dotted. The others count what has happened, and stop at today.
+ */
+const COUNTED_BY_SHOOT: ReadonlySet<Charted> = new Set(['bookedCents', 'billableBookings']);
 
 /**
  * Reports — the studio's year, compared with the year before.
@@ -42,10 +73,12 @@ type MoneySeries = 'bookedCents' | 'invoicedCents' | 'collectedCents';
  * reports): the money and the work are the same events counted two ways, and
  * a photographer checking how the year goes wants both on one page.
  *
- * <p>The current year runs from 1 January to today and is compared with last
- * year up to the same day; the line under the title says which days. Every
- * figure is the API's (ADR-004, GLOSSARY.md). This screen only works out
- * rates and changes, and names each code in the user's language.
+ * <p>Laid out as a dashboard: five figure tiles, each of which puts its months
+ * on the chart beneath, then the panels that explain them. The current year
+ * runs from 1 January to today and is compared with last year up to the same
+ * day; the line under the title says which days. Every figure is the API's
+ * (ADR-004, GLOSSARY.md). This screen only works out rates and changes, and
+ * names each code in the user's language.
  */
 export default function ReportsPage() {
   const { t, format } = useTranslation();
@@ -82,12 +115,11 @@ function Report({ data }: { data: Analytics }) {
   const { t, tPlural, format, lang } = useTranslation();
   const c = useColors();
   const change = useChangeLabel();
-  const [moneySeries, setMoneySeries] = useState<MoneySeries>('bookedCents');
+  const [charted, setCharted] = useState<Charted>('bookedCents');
 
   const months = monthLabels(lang);
   const cur = data.current;
   const prev = data.previous;
-  const upTo = lastMonthOfWindow(data);
   const thisYear = String(data.year);
   const lastYear = data.previousMonths ? String(data.year - 1) : undefined;
   const average = averageBookingValue(cur);
@@ -100,129 +132,85 @@ function Report({ data }: { data: Analytics }) {
   const toDate = (figure: string) =>
     data.stillToShoot ? t('analytics.toDate', { figure }) : figure;
 
-  const columns = (pick: (_m: MonthFigures) => number) =>
-    data.months.map((m, i) => ({
-      label: months[m.month - 1].slice(0, 1),
-      title: months[m.month - 1],
-      value: pick(m),
-      previous: data.previousMonths ? pick(data.previousMonths[i]) : undefined,
-    }));
-  const monthRows = (pick: (_m: MonthFigures) => number, fmt: (_v: number) => string) =>
-    data.months.map((m, i) => [
-      months[m.month - 1],
-      fmt(pick(m)),
-      ...(data.previousMonths ? [fmt(pick(data.previousMonths[i]))] : []),
-    ]);
-  const monthHead = [t('analytics.month'), thisYear, ...(lastYear ? [lastYear] : [])];
+  const inFull = (key: Charted, value: number) =>
+    IN_EUROS.has(key) ? format.eur(value) : format.number(value);
+  const inShort = (key: Charted, value: number) =>
+    IN_EUROS.has(key) ? format.eurCompact(value) : format.numberCompact(value);
+  const perMonth = (list: MonthFigures[]) => list.map((m) => m[charted]);
 
-  const moneyLabel: Record<MoneySeries, string> = {
-    bookedCents: t('analytics.booked'),
-    invoicedCents: t('analytics.invoiced'),
-    collectedCents: t('analytics.collected'),
-  };
-  const pickMoney = (m: MonthFigures) => m[moneySeries];
+  const chartedName = t(LABEL[charted]);
+  const values = perMonth(data.months);
+  const previousValues = data.previousMonths ? perMonth(data.previousMonths) : undefined;
+  // Months behind us: up to today in the current year, all of any other.
+  const solidThrough = data.stillToShoot ? lastMonthOfWindow(data) : 12;
+  // In December no month follows today's, so there is no dotted line for the
+  // legend to name, even while shoots are still booked for later this month.
+  const showAhead = !!data.stillToShoot && solidThrough < 12 && COUNTED_BY_SHOOT.has(charted);
+  const aheadLabel = t('analytics.chart.ahead', { year: thisYear });
+  const seriesYear = (year: string) => t('analytics.seriesYear', { series: chartedName, year });
 
   const packages = topWithOther(data.packages);
   const packageName = (p: PackageRow) =>
     p.other ? t('analytics.packages.other') : (p.name ?? t('analytics.packages.none'));
   const outcomeTotal = cur.billableBookings + cur.notHappening;
+  const busiestSource = Math.max(1, ...data.enquirySources.map((s) => s.enquiries));
 
   return (
     <>
-      <div style={sideBySide}>
-        <Card style={inGrid}>
-          <h2 style={{ ...groupHeading, color: c.textMuted }}>{t('analytics.group.money')}</h2>
-          <div style={tileRow}>
-            <KpiTile
-              label={toDate(t('analytics.booked'))}
-              value={format.eur(cur.bookedCents)}
-              change={change(relativeChange(cur.bookedCents, prev?.bookedCents))}
-              trend={series(data.months, (m) => m.bookedCents, upTo)}
+      <div role="group" aria-label={t('analytics.chart.show')} style={figureRow}>
+        {CHARTED.map((key) => {
+          const previous = prev ? prev[key] : null;
+          return (
+            <FigureTile
+              key={key}
+              label={toDate(t(LABEL[key]))}
+              value={inFull(key, cur[key])}
+              change={change(relativeChange(cur[key], previous))}
+              previous={
+                previous === null
+                  ? undefined
+                  : t('analytics.lastYear', { value: inFull(key, previous) })
+              }
+              pressed={key === charted}
+              onPress={() => setCharted(key)}
             />
-            <KpiTile
-              label={toDate(t('analytics.collected'))}
-              value={format.eur(cur.collectedCents)}
-              change={change(relativeChange(cur.collectedCents, prev?.collectedCents))}
-              trend={series(data.months, (m) => m.collectedCents, upTo)}
-            />
-            <KpiTile
-              label={toDate(t('analytics.averageBookingValue'))}
-              value={average === null ? '—' : format.eur(average)}
-              change={change(averageChange(cur, prev))}
-            />
-            {data.stillToShoot && (
-              <KpiTile
-                label={t('analytics.stillToShoot', { year: thisYear })}
-                value={format.eur(data.stillToShoot.bookedCents)}
-                hint={tPlural('analytics.stillToShootCount', data.stillToShoot.billableBookings)}
-              />
-            )}
-          </div>
-        </Card>
-
-        <Card style={inGrid}>
-          <h2 style={{ ...groupHeading, color: c.textMuted }}>{t('analytics.group.work')}</h2>
-          <div style={tileRow}>
-            <KpiTile
-              label={toDate(t('analytics.billableBookings'))}
-              value={format.number(cur.billableBookings)}
-              change={change(relativeChange(cur.billableBookings, prev?.billableBookings))}
-              trend={series(data.months, (m) => m.billableBookings, upTo)}
-            />
-            <KpiTile
-              label={toDate(t('analytics.enquiries'))}
-              value={format.number(cur.enquiries)}
-              change={change(relativeChange(cur.enquiries, prev?.enquiries))}
-              trend={series(data.months, (m) => m.enquiries, upTo)}
-            />
-            <KpiTile
-              label={toDate(t('analytics.winRate'))}
-              value={wins === null ? '—' : format.percent(wins)}
-              change={change(winRateChange(cur, prev))}
-              hint={t('analytics.winRateHint', {
-                won: format.number(cur.wonEnquiries),
-                enquiries: format.number(cur.enquiries),
-              })}
-            />
-          </div>
-        </Card>
+          );
+        })}
       </div>
 
       <ChartCard
-        title={t('analytics.money.title')}
+        title={t('analytics.chart.title', { figure: chartedName })}
         aside={
-          <SeriesSwitch
-            label={t('analytics.money.show')}
-            value={moneySeries}
-            onChange={setMoneySeries}
-            options={(['bookedCents', 'invoicedCents', 'collectedCents'] as const).map((value) => ({
-              value,
-              label: moneyLabel[value],
-            }))}
+          <LineLegend
+            current={thisYear}
+            ahead={showAhead ? aheadLabel : undefined}
+            previous={lastYear}
           />
         }
       >
-        <div style={{ marginBottom: 12 }}>
-          <CompareLegend current={thisYear} previous={lastYear} />
-        </div>
-        <ColumnChart
-          columns={columns(pickMoney)}
-          seriesLabel={t('analytics.seriesYear', {
-            series: moneyLabel[moneySeries],
-            year: thisYear,
-          })}
-          previousLabel={
-            lastYear &&
-            t('analytics.seriesYear', { series: moneyLabel[moneySeries], year: lastYear })
-          }
-          format={(v) => format.eur(v)}
-          tickFormat={(v) => format.eurCompact(v)}
+        <AreaChart
+          labels={months}
+          values={values}
+          solidThrough={solidThrough}
+          showAhead={showAhead}
+          previous={previousValues}
+          seriesLabel={seriesYear(thisYear)}
+          previousLabel={lastYear && seriesYear(lastYear)}
+          aheadLabel={aheadLabel}
+          format={(v) => inFull(charted, v)}
+          tickFormat={(v) => inShort(charted, v)}
         />
         <DataTable
           caption={t('analytics.showTable')}
-          head={monthHead}
-          rows={monthRows(pickMoney, (v) => format.eur(v))}
+          head={[t('analytics.month'), thisYear, ...(lastYear ? [lastYear] : [])]}
+          rows={data.months.map((m, i) => [
+            months[m.month - 1],
+            inFull(charted, values[i]),
+            ...(previousValues ? [inFull(charted, previousValues[i])] : []),
+          ])}
         />
+        {/* The year's figures that have no month of their own: rates, and
+            what is booked beyond today. */}
         <div
           style={{
             ...tileRow,
@@ -231,7 +219,143 @@ function Report({ data }: { data: Analytics }) {
             borderTop: `1px solid ${c.borderSoft}`,
           }}
         >
-          <StatTile label={toDate(t('analytics.invoiced'))} value={format.eur(cur.invoicedCents)} />
+          <StatTile
+            label={toDate(t('analytics.averageBookingValue'))}
+            value={average === null ? '—' : format.eur(average)}
+            change={change(averageChange(cur, prev))}
+          />
+          <StatTile
+            label={toDate(t('analytics.winRate'))}
+            value={wins === null ? '—' : format.percent(wins)}
+            change={change(winRateChange(cur, prev))}
+            hint={t('analytics.winRateHint', {
+              won: format.number(cur.wonEnquiries),
+              enquiries: format.number(cur.enquiries),
+            })}
+          />
+          {data.stillToShoot && (
+            <StatTile
+              label={t('analytics.stillToShoot', { year: thisYear })}
+              value={format.eur(data.stillToShoot.bookedCents)}
+              hint={tPlural('analytics.stillToShootCount', data.stillToShoot.billableBookings)}
+            />
+          )}
+        </div>
+      </ChartCard>
+
+      {(data.enquirySources.length > 0 || packages.length > 0) && (
+        <div style={{ ...sideBySide, alignItems: 'start' }}>
+          {data.enquirySources.length > 0 && (
+            <ChartCard title={t('analytics.sources.title')} style={inGrid}>
+              <BarTable
+                head={[
+                  t('analytics.enquiries.source'),
+                  t('analytics.enquiries'),
+                  t('analytics.enquiries.won'),
+                  t('analytics.winRate'),
+                ]}
+                rows={data.enquirySources.map((s) => {
+                  const sourceRate = rate(s.wonEnquiries, s.enquiries);
+                  return {
+                    key: s.source,
+                    label: t(SOURCE_LABEL_KEY[s.source]),
+                    share: s.enquiries / busiestSource,
+                    cells: [
+                      format.number(s.enquiries),
+                      format.number(s.wonEnquiries),
+                      sourceRate === null ? '—' : format.percent(sourceRate),
+                    ],
+                  };
+                })}
+              />
+            </ChartCard>
+          )}
+
+          {packages.length > 0 && (
+            <ChartCard title={t('analytics.packages.title')} style={inGrid}>
+              <RankedBars
+                rows={packages.map((p, i) => ({
+                  key: p.other ? 'other' : `${i}:${p.name ?? ''}`,
+                  label: packageName(p),
+                  value: p.billableBookings,
+                  hint: format.eur(p.bookedCents),
+                }))}
+                format={(v) => format.number(v)}
+              />
+              <DataTable
+                caption={t('analytics.showTable')}
+                head={[
+                  t('analytics.packages.package'),
+                  t('analytics.billableBookings'),
+                  t('analytics.booked'),
+                  t('analytics.share'),
+                ]}
+                rows={packages.map((p) => [
+                  packageName(p),
+                  format.number(p.billableBookings),
+                  format.eur(p.bookedCents),
+                  format.percent(rate(p.billableBookings, cur.billableBookings) ?? 0),
+                ])}
+              />
+            </ChartCard>
+          )}
+        </div>
+      )}
+
+      {(data.photographers.length > 1 || outcomeTotal > 0) && (
+        <div style={{ ...sideBySide, alignItems: 'start' }}>
+          {/* Only worth a panel once the work is actually split. A studio of
+            one would see a single bar saying it did everything. */}
+          {data.photographers.length > 1 && (
+            <ChartCard title={t('analytics.photographers.title')} style={inGrid}>
+              <RankedBars
+                rows={data.photographers.map((p, i) => ({
+                  key: `${i}:${p.name ?? ''}`,
+                  label: p.name ?? t('analytics.photographers.unassigned'),
+                  value: p.billableBookings,
+                  hint: format.eur(p.bookedCents),
+                }))}
+                format={(v) => format.number(v)}
+              />
+            </ChartCard>
+          )}
+
+          {outcomeTotal > 0 && (
+            <ChartCard title={t('analytics.outcome.title')} style={inGrid}>
+              {/* States, not a ranking: they wear the status colours the
+                bookings list already teaches. */}
+              <RankedBars
+                total={outcomeTotal}
+                rows={[
+                  {
+                    key: 'billable',
+                    label: t('analytics.billableBookings'),
+                    value: cur.billableBookings,
+                    color: toneToVisual('success', c).dot,
+                  },
+                  {
+                    key: 'notHappening',
+                    label: t('analytics.notHappening'),
+                    value: cur.notHappening,
+                    color: toneToVisual('danger', c).dot,
+                  },
+                ].map((row) => ({
+                  ...row,
+                  hint: t('analytics.outcome.share', {
+                    percent: format.percent(row.value / outcomeTotal),
+                  }),
+                }))}
+                format={(v) => format.number(v)}
+              />
+            </ChartCard>
+          )}
+        </div>
+      )}
+
+      {/* Where the year's invoices stand today. Invoiced itself is a tile at
+          the top: it is a total over the window, and charts by month. */}
+      <ChartCard title={t('analytics.money.today')}>
+        <div style={tileRow}>
           <StatTile
             label={t('analytics.outstanding')}
             value={format.eur(data.money.outstandingCents)}
@@ -252,146 +376,6 @@ function Report({ data }: { data: Analytics }) {
           />
         </div>
       </ChartCard>
-
-      <ChartCard
-        title={t('analytics.bookings.title')}
-        aside={<CompareLegend current={thisYear} previous={lastYear} />}
-      >
-        <ColumnChart
-          columns={columns((m) => m.billableBookings)}
-          seriesLabel={thisYear}
-          previousLabel={lastYear}
-          format={(v) => format.number(v)}
-          tickFormat={(v) => format.numberCompact(v)}
-        />
-        <DataTable
-          caption={t('analytics.showTable')}
-          head={monthHead}
-          rows={monthRows(
-            (m) => m.billableBookings,
-            (v) => format.number(v)
-          )}
-        />
-      </ChartCard>
-
-      <ChartCard
-        title={t('analytics.enquiries.title')}
-        aside={<CompareLegend current={thisYear} previous={lastYear} />}
-      >
-        <ColumnChart
-          columns={columns((m) => m.enquiries)}
-          seriesLabel={thisYear}
-          previousLabel={lastYear}
-          format={(v) => format.number(v)}
-          tickFormat={(v) => format.numberCompact(v)}
-        />
-        <DataTable
-          caption={t('analytics.showTable')}
-          head={monthHead}
-          rows={monthRows(
-            (m) => m.enquiries,
-            (v) => format.number(v)
-          )}
-        />
-        {data.enquirySources.length > 0 && (
-          <div style={{ marginTop: 20 }}>
-            <FigureTable
-              head={[
-                t('analytics.enquiries.source'),
-                t('analytics.enquiries'),
-                t('analytics.enquiries.won'),
-                t('analytics.winRate'),
-              ]}
-              rows={data.enquirySources.map((s) => {
-                const sourceRate = rate(s.wonEnquiries, s.enquiries);
-                return [
-                  t(SOURCE_LABEL_KEY[s.source]),
-                  format.number(s.enquiries),
-                  format.number(s.wonEnquiries),
-                  sourceRate === null ? '—' : format.percent(sourceRate),
-                ];
-              })}
-            />
-          </div>
-        )}
-      </ChartCard>
-
-      <div style={{ ...sideBySide, alignItems: 'start' }}>
-        {packages.length > 0 && (
-          <ChartCard title={t('analytics.packages.title')} style={inGrid}>
-            <RankedBars
-              rows={packages.map((p, i) => ({
-                key: p.other ? 'other' : `${i}:${p.name ?? ''}`,
-                label: packageName(p),
-                value: p.billableBookings,
-                hint: format.eur(p.bookedCents),
-              }))}
-              format={(v) => format.number(v)}
-            />
-            <DataTable
-              caption={t('analytics.showTable')}
-              head={[
-                t('analytics.packages.package'),
-                t('analytics.billableBookings'),
-                t('analytics.booked'),
-                t('analytics.share'),
-              ]}
-              rows={packages.map((p) => [
-                packageName(p),
-                format.number(p.billableBookings),
-                format.eur(p.bookedCents),
-                format.percent(rate(p.billableBookings, cur.billableBookings) ?? 0),
-              ])}
-            />
-          </ChartCard>
-        )}
-
-        {/* Only worth a panel once the work is actually split. A studio of
-            one would see a single bar saying it did everything. */}
-        {data.photographers.length > 1 && (
-          <ChartCard title={t('analytics.photographers.title')} style={inGrid}>
-            <RankedBars
-              rows={data.photographers.map((p, i) => ({
-                key: `${i}:${p.name ?? ''}`,
-                label: p.name ?? t('analytics.photographers.unassigned'),
-                value: p.billableBookings,
-                hint: format.eur(p.bookedCents),
-              }))}
-              format={(v) => format.number(v)}
-            />
-          </ChartCard>
-        )}
-      </div>
-
-      {outcomeTotal > 0 && (
-        <ChartCard title={t('analytics.outcome.title')}>
-          {/* The one panel with colour: these are states, and they wear the
-              status colours the bookings list already teaches. */}
-          <RankedBars
-            total={outcomeTotal}
-            rows={[
-              {
-                key: 'billable',
-                label: t('analytics.billableBookings'),
-                value: cur.billableBookings,
-                color: toneToVisual('success', c).dot,
-              },
-              {
-                key: 'notHappening',
-                label: t('analytics.notHappening'),
-                value: cur.notHappening,
-                color: toneToVisual('danger', c).dot,
-              },
-            ].map((row) => ({
-              ...row,
-              hint: t('analytics.outcome.share', {
-                percent: format.percent(row.value / outcomeTotal),
-              }),
-            }))}
-            format={(v) => format.number(v)}
-          />
-        </ChartCard>
-      )}
     </>
   );
 }

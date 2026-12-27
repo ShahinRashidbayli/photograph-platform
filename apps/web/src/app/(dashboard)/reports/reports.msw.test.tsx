@@ -170,15 +170,18 @@ describe('ReportsPage', () => {
   /**
    * A change against last year is not a status, and web.md keeps colour for
    * status alone: it stays in muted ink, and the arrow and sign say which way.
+   * A tile shows the amount in a chip and gives a screen reader the sentence.
    */
   it('shows a change against last year in muted ink, not a status colour', async () => {
     fake(thisYear());
     renderWithProviders(<ReportsPage />, { lang: 'en' });
 
     const muted = getColors('light').textMuted;
-    for (const change of ['+12% vs last year', '+40% vs last year', '+4 pp vs last year']) {
-      expect(await screen.findByText(change)).toHaveStyle({ color: muted });
-    }
+    // Booked 11,200 against 10,000; Billable bookings 14 against 10.
+    expect(await screen.findByText('+12%')).toHaveStyle({ color: muted });
+    expect(screen.getByText('+40%')).toHaveStyle({ color: muted });
+    expect(screen.getByText('+12% vs last year')).toBeInTheDocument();
+    expect(screen.getByText('+4 pp vs last year')).toHaveStyle({ color: muted });
   });
 
   /** The words and their order come from the dictionaries, so a translator can move them. */
@@ -219,25 +222,92 @@ describe('ReportsPage', () => {
     expect(within(panel).queryByText('Mini')).toBeNull();
   });
 
-  it('switches the monthly money chart between Booked, Invoiced and Collected', async () => {
+  /**
+   * The tiles are the chart's switch, money first in the order it moves:
+   * Invoiced sits between Booked and Collected, where its two gaps are.
+   */
+  it('charts the figure its tile picks, Invoiced between Booked and Collected', async () => {
     fake(thisYear());
     const user = setupUser();
     renderWithProviders(<ReportsPage />, { lang: 'en' });
 
-    const booked = await screen.findByRole('button', { name: 'Booked' });
+    const tiles = within(await screen.findByRole('group', { name: 'Figure shown' })).getAllByRole(
+      'button'
+    );
+    expect(tiles.map((tile) => tile.textContent?.split(' to date')[0])).toEqual([
+      'Booked',
+      'Invoiced',
+      'Collected',
+      'Billable bookings',
+      'Enquiries',
+    ]);
+
+    const booked = screen.getByRole('button', { name: 'Booked to date' });
     expect(booked).toHaveAttribute('aria-pressed', 'true');
-    // Booked 1,400 a month this year, 1,000 last year, in the table view.
+    expect(screen.getByRole('heading', { name: 'Booked by month' })).toBeInTheDocument();
+    // Booked 1,400 a month this year, in the table view.
     expect(screen.getAllByText('€1,400').length).toBeGreaterThan(0);
 
-    await user.click(screen.getByRole('button', { name: 'Invoiced' }));
+    await user.click(screen.getByRole('button', { name: 'Invoiced to date' }));
 
-    expect(screen.getByRole('button', { name: 'Invoiced' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Invoiced to date' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
     expect(booked).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('heading', { name: 'Invoiced by month' })).toBeInTheDocument();
     expect(screen.getAllByText('€1,125').length).toBeGreaterThan(0);
     expect(screen.queryByText('€1,400')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Enquiries to date' }));
+    expect(screen.getByRole('heading', { name: 'Enquiries by month' })).toBeInTheDocument();
+  });
+
+  /** Booked counts shoots, so its months after today already hold the ones booked. */
+  it('draws the shoots after today only for a figure counted by shoot date', async () => {
+    fake(thisYear());
+    const user = setupUser();
+    renderWithProviders(<ReportsPage />, { lang: 'en' });
+
+    expect(await screen.findByText('2026, shoots after today')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Collected to date' }));
+    expect(screen.queryByText('2026, shoots after today')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Billable bookings to date' }));
+    expect(screen.getByText('2026, shoots after today')).toBeInTheDocument();
+  });
+
+  /** In December there is no month after today to draw, so the legend must not name one. */
+  it('names no shoots after today once the year is in its last month', async () => {
+    fake(
+      thisYear({
+        window: {
+          from: '2026-01-01',
+          to: '2026-12-14',
+          previousFrom: '2025-01-01',
+          previousTo: '2025-12-14',
+        },
+      })
+    );
+    renderWithProviders(<ReportsPage />, { lang: 'en' });
+
+    expect(await screen.findByRole('heading', { name: 'Booked by month' })).toBeInTheDocument();
+    expect(screen.queryByText('2026, shoots after today')).toBeNull();
+  });
+
+  /** Invoiced moved up into the tiles; the panel at the foot is what stands today. */
+  it('keeps the invoices panel to where they stand today', async () => {
+    fake(thisYear());
+    renderWithProviders(<ReportsPage />, { lang: 'en' });
+
+    const panel = (await screen.findByRole('heading', { name: 'Invoices today' })).closest(
+      'div'
+    )!.parentElement!;
+    expect(within(panel).getByText('Outstanding')).toBeInTheDocument();
+    expect(within(panel).getByText('Overdue')).toBeInTheDocument();
+    expect(within(panel).getByText('Average invoice')).toBeInTheDocument();
+    expect(within(panel).queryByText(/Invoiced/)).toBeNull();
   });
 
   it('compares nothing for a year that has not started', async () => {
@@ -358,7 +428,7 @@ describe('ReportsPage', () => {
     );
     renderWithProviders(<ReportsPage />, { lang: 'en' });
 
-    await screen.findByText('Billable bookings by month');
+    await screen.findByText('Booked by month');
     expect(screen.queryByText(/to date/)).toBeNull();
     expect(screen.getAllByText('Booked').length).toBeGreaterThan(1);
   });
@@ -369,7 +439,7 @@ describe('ReportsPage', () => {
     );
     renderWithProviders(<ReportsPage />, { lang: 'en' });
 
-    await screen.findByText('Billable bookings by month');
+    await screen.findByText('Booked by month');
     expect(screen.queryByRole('heading', { name: 'Who shot what' })).toBeNull();
   });
 
@@ -382,7 +452,7 @@ describe('ReportsPage', () => {
     useThemeStore.setState({ theme: 'dark', preference: 'dark' });
     fake(thisYear());
     const { container } = renderWithProviders(<ReportsPage />, { lang: 'en' });
-    await screen.findByText('Billable bookings by month');
+    await screen.findByText('Booked by month');
 
     const html = container.innerHTML;
     expect(html).not.toMatch(/#fff(fff)?\b/i);

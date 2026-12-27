@@ -30,8 +30,6 @@ export const analytics = {
   'analytics.window.ahead':
     '{range}: the shoots booked so far. No earlier year is like it, so nothing is compared.',
 
-  'analytics.group.money': 'Money',
-  'analytics.group.work': 'Bookings and enquiries',
   'analytics.booked': 'Booked',
   'analytics.invoiced': 'Invoiced',
   'analytics.collected': 'Collected',
@@ -55,8 +53,15 @@ export const analytics = {
   'analytics.toDate': '{figure} to date',
   'analytics.seriesAgainst': '{current} against {previous}',
 
-  'analytics.money.title': 'Money by month',
-  'analytics.money.show': 'Figure shown',
+  // The tiles above the chart pick the figure it draws, and name it.
+  'analytics.chart.show': 'Figure shown',
+  'analytics.chart.title': '{figure} by month',
+  // The current year's months after today, drawn dotted: shoots already booked.
+  'analytics.chart.ahead': '{year}, shoots after today',
+  'analytics.lastYear': 'Last year: {value}',
+  'analytics.sources.title': 'Where enquiries come from',
+  // What the year's invoices stand at today, beneath everything else.
+  'analytics.money.today': 'Invoices today',
   'analytics.outstanding': 'Outstanding',
   'analytics.outstandingHint': "on {year}'s invoices, today",
   'analytics.overdue': 'Overdue',
@@ -66,8 +71,6 @@ export const analytics = {
   'analytics.averageInvoiceCount_one': 'across {count} invoice',
   'analytics.averageInvoiceCount_other': 'across {count} invoices',
 
-  'analytics.bookings.title': 'Billable bookings by month',
-  'analytics.enquiries.title': 'Enquiries by month',
   'analytics.enquiries.source': 'Source',
   'analytics.enquiries.won': 'Won',
 

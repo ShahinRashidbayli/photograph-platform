@@ -155,7 +155,6 @@ export const getBookingsStyles = (theme: BookingsTheme): Record<string, React.CS
       alignItems: 'center',
       gap: 6,
       padding: `${space.sm} 0 10px`,
-      marginBottom: -1,
       // Per side, never `border` + `borderBottomColor`: React warns when the
       // active tab swaps a longhand under a shorthand that covers it.
       borderTop: 0,
@@ -171,7 +170,7 @@ export const getBookingsStyles = (theme: BookingsTheme): Record<string, React.CS
       flexShrink: 0,
     },
     tabActive: {
-      borderBottom: `2px solid ${c.primarySolid}`,
+      borderBottom: `2px solid ${c.chartAccent}`,
       color: c.text,
       fontWeight: 500,
     },
@@ -240,11 +239,12 @@ export const getBookingsStyles = (theme: BookingsTheme): Record<string, React.CS
       // Feeds the `.bk-row:hover` rule in the page's stylesheet.
       ['--bk-row-hover' as string]: c.surfaceHover,
     },
-    // A fill a step up and the strongest neutral edge. Not ink: an ink ring
-    // read as a stuck focus ring (the focus ring is ink, 2px, offset).
+    // A fill a step up and the orange accent, the same selection as on Leads.
+    // Not ink: an ink ring read as a stuck focus ring (that one is ink, 2px,
+    // offset).
     listItemActive: {
       background: c.surfaceActive,
-      border: `1px solid ${c.borderActive}`,
+      border: `1px solid ${c.chartAccent}`,
     },
     listItemDate: {
       width: '52px',

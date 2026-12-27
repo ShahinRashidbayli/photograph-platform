@@ -5,8 +5,9 @@
  * list, so replacing a file means replacing its entry too (or deleting it, for
  * a photograph of your own).
  *
- * All of them are Unsplash photographs from the years Unsplash published under
- * CC0, as mirrored on Wikimedia Commons (no API key, licence on record). The
+ * All but one are Unsplash photographs from the years Unsplash published under
+ * CC0, as mirrored on Wikimedia Commons (no API key, licence on record); the
+ * exception, `authPhotographer`, is an AI-generated image (see its entry). The
  * first set came from Commons' general pool and looked like it: amateur frames
  * in a dozen colour casts. These were chosen as one body of work — soft, warm
  * light — and given one grade (warm, slightly desaturated, lifted blacks), so

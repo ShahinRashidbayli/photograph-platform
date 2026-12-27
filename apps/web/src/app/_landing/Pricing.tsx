@@ -124,24 +124,26 @@ export function Pricing() {
                       {!symbolFirst && cur}
                     </span>
                     <span className="lp-per">{t('landing.pricing.perMonth')}</span>
+                    {/* The monthly price it replaces sits beside the per-month
+                        figure it compares with: next to the year's total it
+                        read as "€192 instead of €19". Only the figure is
+                        struck: "statt" crossed out reads as a typo. */}
+                    {yearly && (
+                      <span className="lp-was">
+                        {t('landing.pricing.insteadOf')} <s>{eur(Number(plan.monthly))}</s>
+                      </span>
+                    )}
                   </p>
                   {/* PAngV: once yearly is the default, the amount actually
                       charged (the year's total) sits under the per-month
-                      figure. Only the figure is struck: "statt" crossed out
-                      reads as a typo. */}
+                      figure. */}
                   <p className="lp-small">
                     {yearly ? (
-                      <>
-                        <span>
-                          {t('landing.pricing.billedYearlyTotal', {
-                            total: eur(Number(plan.yearly) * 12),
-                          })}
-                        </span>
-                        {' · '}
-                        <span>
-                          {t('landing.pricing.insteadOf')} <s>{eur(Number(plan.monthly))}</s>
-                        </span>
-                      </>
+                      <span>
+                        {t('landing.pricing.billedYearlyTotal', {
+                          total: eur(Number(plan.yearly) * 12),
+                        })}
+                      </span>
                     ) : (
                       <span>{t('landing.pricing.billedMonthly')}</span>
                     )}

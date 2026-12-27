@@ -1328,6 +1328,11 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
   position: relative;
   margin: -28px 0 0 14%;
 }
+/* The overlap lands on this padding: on the last row it cut "Anzahlung · Karte"
+   mid-word and half of its chip. */
+.lp-stack > .lp-panel:first-child {
+  padding-bottom: 28px;
+}
 .lp-rows li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto 7.5rem;
@@ -1395,6 +1400,8 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
   color: var(--lp-muted);
 }
 .lp-gallery-dl {
+  flex: none;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1612,6 +1619,7 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
 }
 .lp-plan-price > p:first-child {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 8px;
 }
@@ -1634,6 +1642,11 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
 .lp-per {
   font-size: 0.875rem;
   color: var(--lp-muted);
+}
+.lp-was {
+  font-size: 0.875rem;
+  color: var(--lp-muted);
+  white-space: nowrap;
 }
 .lp-plan-price .lp-small {
   margin-top: 10px;
@@ -1957,19 +1970,31 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
   .lp-de > div:last-child {
     border-bottom: 0;
   }
-  /* Only the step being read keeps its name; the others are numbers. */
-  .lp-index-name {
+  /* Every step keeps its name and the row scrolls sideways, the step being
+     read kept in view (Story.tsx). Bare numbers named nothing and left
+     14 px-wide targets. */
+  .lp-index ol {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .lp-index ol::-webkit-scrollbar {
     display: none;
   }
-  .lp-index li[data-active] .lp-index-name {
-    display: inline;
-  }
-  .lp-index ol {
-    grid-template-columns: repeat(4, auto) minmax(0, 1fr);
+  .lp-index li {
+    flex: none;
   }
   .lp-index li + li {
     margin-left: 14px;
     padding-left: 14px;
+  }
+  .lp-index li:last-child {
+    padding-right: 20px;
+  }
+  .lp-index a {
+    min-height: 44px;
+    align-items: center;
+    padding-block: 0;
   }
   .lp-score i {
     display: none;
@@ -1999,11 +2024,30 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
   .lp-panel-offset {
     margin: 12px 0 0;
   }
+  /* Name on the left; amount over its chip on the right. The amount used
+     to float mid-row with the chip alone on a third line. */
   .lp-rows li {
     grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 6px;
+  }
+  .lp-rows li > span:first-child {
+    grid-row: span 2;
+  }
+  .lp-rows .lp-num {
+    justify-self: end;
   }
   .lp-rows .lp-chip {
     grid-column: 2;
+  }
+  .lp-stack > .lp-panel:first-child {
+    padding-bottom: 0;
+  }
+  .lp-panel-head {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .lp-panel-head > * {
+    white-space: nowrap;
   }
   .lp-faq-list summary {
     font-size: 1.3rem;

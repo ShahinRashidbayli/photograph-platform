@@ -29,6 +29,7 @@ import { dot, getDetailStyles, pill } from './bookingDetail.styles';
 import { getStatusVisual } from './bookings.filters';
 import {
   daysFromToday,
+  isShootDone,
   nextActions,
   uncollectedCents,
   progressSteps,
@@ -130,7 +131,7 @@ export function BookingDetail({
   const [paymentError, setPaymentError] = useState<AsyncError | null>(null);
 
   const days = daysFromToday(booking.eventDate, ctx.today);
-  const shootDone = booking.status === 'COMPLETED' || (booking.status !== 'ENQUIRY' && days < 0);
+  const shootDone = isShootDone(booking);
   const status = getStatusVisual(booking.status, c, 'detail');
   const steps = progressSteps(booking, ctx);
   const { primary, secondary } = nextActions(booking, ctx, collectable !== null);

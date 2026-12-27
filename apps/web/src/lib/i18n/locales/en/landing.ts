@@ -104,7 +104,7 @@ export const landing = {
   'landing.gallery.alt.steps': 'Their shoes on the boardwalk',
   'landing.gallery.meta': '{count} photos · Online until {date}',
   'landing.gallery.downloadAll': 'Download all',
-  'landing.gallery.linkTitle': 'One link, no account',
+  'landing.gallery.linkTitle': 'In the browser, no sign-up',
   'landing.gallery.retentionTitle': 'Online as long as your plan says',
 
   // ── The five steps ───────────────────────────────────────────────────────
@@ -126,10 +126,12 @@ export const landing = {
   // Each heading is two halves, the second set in italic.
   'landing.story.enquiryHead': 'The good enquiries ',
   'landing.story.enquiryHeadEm': 'first.',
-  'landing.story.bookingHead': 'The date books ',
-  'landing.story.bookingHeadEm': 'itself.',
+  // Not "the date books itself": there is no availability or slot model. The
+  // client asks for a date, the studio accepts, and only then is it booked.
+  'landing.story.bookingHead': 'Accepted, ',
+  'landing.story.bookingHeadEm': 'in the calendar.',
   'landing.story.bookingText':
-    'Your free times are on your booking page. What gets booked is in your calendar — with the client, the occasion and everything that follows.',
+    'Your clients send an enquiry with their preferred date from your booking page. You accept it, and the booking is in your calendar — with the client, the occasion and everything that follows.',
   'landing.story.contractHead': 'Signed, ',
   'landing.story.contractHeadEm': 'no printer.',
   'landing.story.paymentHead': 'Paid, ',
@@ -139,15 +141,21 @@ export const landing = {
   'landing.story.calendarAria': 'Calendar, {month}',
   'landing.story.month': 'Month',
   'landing.story.week': 'Week',
-  'landing.story.justBooked': 'Just booked',
+  'landing.story.enquiryAccepted': 'Enquiry accepted',
   'landing.client.title': 'For your clients: ',
   'landing.client.titleEm': 'one link, no account.',
+  // Its own copy, not the FAQ's answers: those open with "No." to a
+  // question this section does not ask, and the FAQ sits further down.
+  'landing.client.linkText':
+    'Your clients open the gallery from a private link and download pictures one by one or as a ZIP.',
+  'landing.client.retentionText':
+    'Before it expires, an email reminds your clients to download. Then the gallery goes offline.',
   'landing.de.title': 'Built for the German market.',
-  'landing.de.dsgvoTitle': 'DSGVO-konform',
+  'landing.de.dsgvoTitle': 'GDPR-compliant',
   'landing.de.dsgvoText': 'Retention limits and deletion built in.',
-  'landing.de.gobdTitle': 'GoBD-konforme Rechnungen',
+  'landing.de.gobdTitle': 'GoBD-compliant invoices',
   'landing.de.gobdText': 'Created straight from the booking.',
-  'landing.de.smallBusinessTitle': 'Kleinunternehmer',
+  'landing.de.smallBusinessTitle': 'Small-business scheme',
   'landing.de.smallBusinessText': 'Invoices under §\u00a019 UStG.',
   'landing.de.languagesTitle': 'German and English',
   'landing.de.languagesText': 'Switchable for you and your clients.',
@@ -175,7 +183,7 @@ export const landing = {
     '* 2% of what you collect through Fotolio, on top of Stripe’s own fee. Pro and Studio pay nothing.',
   'landing.price.f.portfolioWebsite': 'Your own booking website',
   'landing.price.f.leadMgmt': 'Enquiry inbox & scoring',
-  'landing.price.f.onlineBookings': 'Online booking & calendar',
+  'landing.price.f.bookingRequests': 'Booking requests & calendar',
   'landing.price.f.retention60': 'Galleries online 60 days',
   'landing.price.f.retention1y': 'Galleries online 1 year',
   'landing.price.f.retention2y': 'Galleries online 2 years',

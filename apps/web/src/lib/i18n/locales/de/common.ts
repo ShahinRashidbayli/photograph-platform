@@ -53,6 +53,7 @@ export const common: Record<keyof EnCommon, string> = {
   'upgrade.notNow': 'Jetzt nicht',
   'upgrade.dialogTitle': 'Dafür braucht es einen größeren Tarif',
   'upgrade.dialogBody': 'Diese Funktion ist in Ihrem aktuellen Tarif nicht enthalten.',
+  'upgrade.dialogBodyLimit': 'Ihr aktueller Tarif ist hier an seiner Grenze.',
   'upgrade.dialogPlanLine': 'Verfügbar ab {plan}.',
   'upgrade.navLocked': 'Enthalten ab {plan}',
   'upgrade.contractsTitle': 'Verträge & E-Signatur',

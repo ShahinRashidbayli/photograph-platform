@@ -92,6 +92,13 @@ function Report({ data }: { data: Analytics }) {
   const lastYear = data.previousMonths ? String(data.year - 1) : undefined;
   const average = averageBookingValue(cur);
   const wins = winRate(cur);
+  // The current year counts up to today (ReportWindow), while Übersicht and
+  // Buchungen count its upcoming shoots too. Without the window in the label
+  // the two screens show two "Booked" amounts for one year. The server says
+  // whether the window stops short of the year: only then is there a
+  // stillToShoot, so a past year, a later one and 31 December stay bare.
+  const toDate = (figure: string) =>
+    data.stillToShoot ? t('analytics.toDate', { figure }) : figure;
 
   const columns = (pick: (_m: MonthFigures) => number) =>
     data.months.map((m, i) => ({
@@ -127,19 +134,19 @@ function Report({ data }: { data: Analytics }) {
           <h2 style={{ ...groupHeading, color: c.textMuted }}>{t('analytics.group.money')}</h2>
           <div style={tileRow}>
             <KpiTile
-              label={t('analytics.booked')}
+              label={toDate(t('analytics.booked'))}
               value={format.eur(cur.bookedCents)}
               change={change(relativeChange(cur.bookedCents, prev?.bookedCents))}
               trend={series(data.months, (m) => m.bookedCents, upTo)}
             />
             <KpiTile
-              label={t('analytics.collected')}
+              label={toDate(t('analytics.collected'))}
               value={format.eur(cur.collectedCents)}
               change={change(relativeChange(cur.collectedCents, prev?.collectedCents))}
               trend={series(data.months, (m) => m.collectedCents, upTo)}
             />
             <KpiTile
-              label={t('analytics.averageBookingValue')}
+              label={toDate(t('analytics.averageBookingValue'))}
               value={average === null ? '—' : format.eur(average)}
               change={change(averageChange(cur, prev))}
             />
@@ -157,19 +164,19 @@ function Report({ data }: { data: Analytics }) {
           <h2 style={{ ...groupHeading, color: c.textMuted }}>{t('analytics.group.work')}</h2>
           <div style={tileRow}>
             <KpiTile
-              label={t('analytics.billableBookings')}
+              label={toDate(t('analytics.billableBookings'))}
               value={format.number(cur.billableBookings)}
               change={change(relativeChange(cur.billableBookings, prev?.billableBookings))}
               trend={series(data.months, (m) => m.billableBookings, upTo)}
             />
             <KpiTile
-              label={t('analytics.enquiries')}
+              label={toDate(t('analytics.enquiries'))}
               value={format.number(cur.enquiries)}
               change={change(relativeChange(cur.enquiries, prev?.enquiries))}
               trend={series(data.months, (m) => m.enquiries, upTo)}
             />
             <KpiTile
-              label={t('analytics.winRate')}
+              label={toDate(t('analytics.winRate'))}
               value={wins === null ? '—' : format.percent(wins)}
               change={change(winRateChange(cur, prev))}
               hint={t('analytics.winRateHint', {
@@ -224,7 +231,7 @@ function Report({ data }: { data: Analytics }) {
             borderTop: `1px solid ${c.borderSoft}`,
           }}
         >
-          <StatTile label={t('analytics.invoiced')} value={format.eur(cur.invoicedCents)} />
+          <StatTile label={toDate(t('analytics.invoiced'))} value={format.eur(cur.invoicedCents)} />
           <StatTile
             label={t('analytics.outstanding')}
             value={format.eur(data.money.outstandingCents)}

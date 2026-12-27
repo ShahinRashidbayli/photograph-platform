@@ -5,6 +5,33 @@ import { http, HttpResponse, server } from '@/test-utils/msw';
 import { useAnalytics } from '@/hooks/useAnalytics';
 import { useCreateInquiryRequest } from '@/hooks/useInquiryRequests';
 import { bookingsQueryKey } from '@/hooks/useBookings';
+import { useAuthStore, type AuthUser } from '@/store/authStore';
+
+const PHOTOGRAPHER: AuthUser = {
+  id: 'u1',
+  email: 'anna@example.test',
+  fullName: 'Anna',
+  role: 'PHOTOGRAPHER',
+  emailVerified: true,
+  tenant: { subdomain: 'anna-foto', plan: 'STARTER' },
+  language: 'de',
+};
+
+function entitlements(capabilities: string[]) {
+  return http.get('/api/entitlements', () =>
+    HttpResponse.json({
+      plan: capabilities.includes('ANALYTICS') ? 'STUDIO' : 'STARTER',
+      capabilities,
+      galleryRetentionDays: 60,
+      seats: 1,
+      commissionBps: 200,
+      writable: true,
+      lockReason: null,
+      trialEndsAt: null,
+      subscriptionStatus: 'ACTIVE',
+    })
+  );
+}
 
 /**
  * The Reports data and the client's session request, against a faked
@@ -31,6 +58,55 @@ describe('useAnalytics', () => {
 
     await waitFor(() => expect(result.current.locked).toBe(true));
     expect(result.current.error).toBeNull();
+  });
+
+  describe('for a photographer whose plan is known', () => {
+    beforeEach(() => useAuthStore.setState({ user: PHOTOGRAPHER }));
+    afterEach(() => useAuthStore.setState({ user: null }));
+
+    // The 402 it used to send opened the upgrade dialog on a mere visit.
+    it('does not ask when the plan lacks reports, and reads as locked', async () => {
+      let asked = 0;
+      server.use(
+        entitlements(['CONTRACTS']),
+        http.get('/api/analytics', () => {
+          asked++;
+          return HttpResponse.json({}, { status: 402 });
+        })
+      );
+      const { Wrapper } = wrapper();
+      const { result } = renderHook(() => useAnalytics(), { wrapper: Wrapper });
+
+      expect(result.current.loading).toBe(true);
+      expect(result.current.locked).toBe(false);
+      await waitFor(() => expect(result.current.locked).toBe(true));
+      expect(result.current.loading).toBe(false);
+      expect(result.current.error).toBeNull();
+      expect(asked).toBe(0);
+    });
+
+    it('asks once the plan is known to include reports', async () => {
+      server.use(
+        entitlements(['ANALYTICS']),
+        http.get('/api/analytics', () => HttpResponse.json(figures(2026)))
+      );
+      const { Wrapper } = wrapper();
+      const { result } = renderHook(() => useAnalytics(), { wrapper: Wrapper });
+
+      await waitFor(() => expect(result.current.year).toBe(2026));
+      expect(result.current.locked).toBe(false);
+    });
+
+    it('still asks when the plan cannot be read', async () => {
+      server.use(
+        http.get('/api/entitlements', () => HttpResponse.json({}, { status: 500 })),
+        http.get('/api/analytics', () => HttpResponse.json(figures(2026)))
+      );
+      const { Wrapper } = wrapper();
+      const { result } = renderHook(() => useAnalytics(), { wrapper: Wrapper });
+
+      await waitFor(() => expect(result.current.year).toBe(2026));
+    });
   });
 
   it('re-reads for a chosen year and keeps the last one showing meanwhile', async () => {

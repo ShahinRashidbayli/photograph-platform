@@ -26,15 +26,20 @@ set -euo pipefail
 # Advisories we knowingly ship with. One GHSA id per line, each with a comment
 # saying why it is here and what removes it.
 #
-# Empty, and worth keeping that way. It was expected to hold sharp's two
-# advisories (GHSA-f88m-g3jw-g9cj, GHSA-rgj7-g3m4-5g8c), on the assumption that
-# clearing them needed Next 16 — but next 15.5.24 declares
+# Keep it short. It was expected to hold sharp's two advisories
+# (GHSA-f88m-g3jw-g9cj, GHSA-rgj7-g3m4-5g8c), on the assumption that clearing
+# them needed Next 16 — but next 15.5.24 declares
 # `optionalDependencies: sharp "^0.34.3 || ^0.35.3"`, so sharp 0.35.4 installs
-# within the range npm already accepts. No exception is needed, and writing one
-# anyway would have been a standing excuse for a problem that was already gone.
+# within the range npm already accepts. An exception goes in only when no
+# release carries the fix.
 # ─────────────────────────────────────────────────────────────────────────────
 ALLOWED=$(
   cat <<'EOF'
+# parse5 DoS (high). Test-only: jest-environment-jsdom 30.5.2, its latest,
+# pins jsdom ^26.1.0, which pulls parse5 7.x; the fix is parse5 8.1.1, which
+# only jsdom 27+ uses. Removed when jsdom 27+ reaches jest-environment-jsdom
+# (or an override is proven): #268.
+GHSA-wp8c-jm64-5g84
 EOF
 )
 
@@ -68,7 +73,11 @@ allowed=$(printf '%s\n' "$ALLOWED" | sed 's/#.*//' | sed 's/[[:space:]]//g' | se
 unexpected=$(comm -23 <(printf '%s\n' "$found" | sed '/^$/d') <(printf '%s\n' "$allowed"))
 stale=$(comm -13 <(printf '%s\n' "$found" | sed '/^$/d') <(printf '%s\n' "$allowed"))
 
-if [ -n "$stale" ]; then
+# Only the workspace tree (run from the repo root) can call an entry stale:
+# tools/quality runs this with the same list, and an entry for the
+# workspace tree is simply absent from its lockfile.
+repo_root=$(cd "$(dirname "$0")/.." && pwd -P)
+if [ -n "$stale" ] && [ "$(pwd -P)" = "$repo_root" ]; then
   echo "::warning::These advisories are allowlisted but no longer reported — remove them from scripts/audit-gate.sh:"
   printf '  %s\n' $stale
 fi

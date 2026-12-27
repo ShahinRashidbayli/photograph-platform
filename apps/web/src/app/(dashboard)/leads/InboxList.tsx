@@ -154,7 +154,7 @@ export function InboxList({
               key={key}
               type="button"
               aria-pressed={active}
-              className="ld-tab"
+              className="ui-tab"
               onClick={() => onTab(key)}
               style={active ? { ...s.tab, ...s.tabActive } : s.tab}
             >

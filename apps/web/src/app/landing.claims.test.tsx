@@ -358,7 +358,32 @@ describe('the hero', () => {
     expect(within(heroOf()).getByText('Anfrage senden')).toBeInTheDocument();
   });
 
-  // The first screen showed the same olive "Start free trial" twice, in the
+  // The headline promises enquiry to gallery; the picture showed only the form.
+  it.each([
+    [
+      'en',
+      ['Enquiry accepted', 'Contract signed', 'Deposit paid', 'Gallery delivered'],
+      /no credit card/i,
+    ],
+    [
+      'de',
+      ['Anfrage angenommen', 'Vertrag unterschrieben', 'Anzahlung bezahlt', 'Galerie geliefert'],
+      /keine kreditkarte/i,
+    ],
+  ] as const)(
+    'follows the enquiry to the gallery, and names the terms (%s)',
+    (lang, steps, note) => {
+      asLocale(lang);
+      render(<LandingPage />);
+      const shown = steps.map((step) => within(heroOf()).getByText(step));
+      shown.slice(1).forEach((el, i) => {
+        expect(shown[i].compareDocumentPosition(el)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      });
+      expect(within(heroOf()).getByText(note)).toBeInTheDocument();
+    }
+  );
+
+  // The first screen showed the same accented "Start free trial" twice, in the
   // bar and under the headline. The bar's waits until the hero's has gone.
   it('keeps one ask on screen: the bar’s button folds while the hero’s is in view', () => {
     const io = fakeIntersectionObserver();

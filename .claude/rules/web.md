@@ -60,7 +60,7 @@ paths:
   `var(--ui-paper)`.
 - **Landing page** (`app/LandingPage.tsx` + `app/_landing/*`) is the one exception: its own
   palette (warm light grey with white surfaces, warm charcoal in dark, ink text, one
-  muted olive accent for the asks, the italic halves of headings and the step numbers)
+  burnt orange accent for the asks, the italic halves of headings and the step numbers)
   as `--lp-*` vars and `.lp-*` classes in `globals.css`, a faint fixed dot grid behind
   the page (none in the footer), and its own faces (`_landing/fonts.ts`, route-scoped;
   Cormorant with its real italic for headings). The product pictures, the hero's booking

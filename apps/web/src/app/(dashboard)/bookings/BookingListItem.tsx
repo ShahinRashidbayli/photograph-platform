@@ -71,6 +71,26 @@ export function BookingListItem({
       ]
         .filter(Boolean)
         .join(' · ');
+  // The photographer's row carries one signal on the right of its status, the
+  // most pressing first: money past due, then whatever else waits on them
+  // (reply, close, contract), then money still to come in. It was two lines —
+  // the open amount beside the meta, the hint under it — which made every
+  // row three lines of small grey text to read.
+  const overdue = isPhotographer && booking.paymentState === 'OVERDUE' && uncollected > 0;
+  const signal: React.ReactNode = !isPhotographer ? null : overdue ? (
+    <span style={styles.listItemOverdue}>
+      {t('bookings.list.overdue', { amount: format.eurExact(uncollected) })}
+    </span>
+  ) : attention ? (
+    <span style={styles.listItemHint}>
+      <span style={styles.listItemHintDot} aria-hidden />
+      {t(ATTENTION_LABEL[attention])}
+    </span>
+  ) : uncollected > 0 ? (
+    <span style={styles.listItemOpen}>
+      {t('bookings.list.open', { amount: format.eurExact(uncollected) })}
+    </span>
+  ) : null;
   const statusLabel = isPhotographer
     ? t(status.labelKey)
     : t(getCustomerBookingStatusLabelKey(booking.status));
@@ -100,15 +120,8 @@ export function BookingListItem({
           <span style={styles.listItemName}>{title}</span>
           <span style={styles.listItemAmount}>{format.eurExact(booking.totalAmountCents)}</span>
         </div>
-        <div style={styles.listItemBottomRow}>
-          <span style={styles.listItemMeta}>{metaText}</span>
-          {isPhotographer && uncollected > 0 && (
-            <span style={styles.listItemOpen}>
-              {t('bookings.list.open', { amount: format.eurExact(uncollected) })}
-            </span>
-          )}
-        </div>
-        <div style={{ ...styles.listItemBottomRow, marginTop: 2 }}>
+        {metaText && <span style={styles.listItemMeta}>{metaText}</span>}
+        <div style={{ ...styles.listItemBottomRow, marginTop: 4 }}>
           <span
             style={{
               ...styles.badge,
@@ -119,12 +132,7 @@ export function BookingListItem({
             <span style={{ ...styles.badgeDot, background: status.dot }} />
             {statusLabel}
           </span>
-          {isPhotographer && attention && (
-            <span style={styles.listItemHint}>
-              <span style={styles.listItemHintDot} aria-hidden />
-              {t(ATTENTION_LABEL[attention])}
-            </span>
-          )}
+          {signal}
         </div>
       </div>
     </button>

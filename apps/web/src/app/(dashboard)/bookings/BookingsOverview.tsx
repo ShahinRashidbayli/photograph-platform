@@ -77,18 +77,17 @@ export function BookingsOverview({
     return { next, attention, needs, owing: owing.length, uncollected };
   }, [bookings, ctxFor, today]);
 
-  const needsBreakdown = ATTENTION_COUNT.filter(([k]) => numbers.attention.has(k))
-    .map(([k, key]) => tPlural(key, numbers.attention.get(k) ?? 0))
-    .join(' · ');
+  const breakdown = ATTENTION_COUNT.filter(([k]) => numbers.attention.has(k));
 
   const tile = (active: boolean): React.CSSProperties => ({
     display: 'flex',
     flexDirection: 'column',
-    alignItems: 'flex-start',
-    gap: 2,
+    alignItems: 'stretch',
+    gap: 6,
     padding: `${space.lg} ${space.xl}`,
     textAlign: 'left',
-    border: 0,
+    border: `1px solid ${active ? c.borderActive : c.border}`,
+    borderRadius: radius.card,
     font: 'inherit',
     color: c.text,
     cursor: 'pointer',
@@ -96,15 +95,25 @@ export function BookingsOverview({
     background: active ? c.surfaceActive : c.surface,
     ['--bk-tile-hover' as string]: active ? c.surfaceActive : c.surfaceHover,
   });
+  const head: React.CSSProperties = {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
+    minHeight: 24,
+  };
   const label: React.CSSProperties = {
     fontSize: fontSize.base,
     color: c.textMuted,
     display: 'flex',
     alignItems: 'center',
     gap: 6,
+    minWidth: 0,
   };
+  // Scales with the window: four tiles beside a sidebar leave a laptop under
+  // 200px for "So., 27. Dez. · 11:00", which broke at the dot at 24px.
   const value: React.CSSProperties = {
-    fontSize: '24px',
+    fontSize: 'clamp(18px, 1.5vw, 24px)',
     fontWeight: 600,
     letterSpacing: '-0.02em',
     lineHeight: 1.2,
@@ -118,6 +127,16 @@ export function BookingsOverview({
     whiteSpace: 'nowrap',
     maxWidth: '100%',
   };
+  const chip = (danger: boolean): React.CSSProperties => ({
+    fontSize: fontSize.sm,
+    fontWeight: 500,
+    lineHeight: 1.5,
+    padding: '1px 9px',
+    borderRadius: radius.pill,
+    whiteSpace: 'nowrap',
+    background: danger ? c.dangerBg : c.surfaceActive,
+    color: danger ? c.dangerText : c.textMuted,
+  });
   const filteredChip = (
     <span
       style={{
@@ -144,11 +163,7 @@ export function BookingsOverview({
       style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-        border: `1px solid ${c.border}`,
-        borderRadius: radius.card,
-        background: c.border,
-        gap: 1,
-        overflow: 'hidden',
+        gap: space.md,
       }}
     >
       <button
@@ -158,17 +173,39 @@ export function BookingsOverview({
         onClick={() => next && onSelect(next.id)}
         disabled={!next}
       >
-        <span style={label}>{t('bookings.overview.nextShoot')}</span>
+        <span style={head}>
+          <span style={label}>{t('bookings.overview.nextShoot')}</span>
+          {next && (
+            <span className="bk-cap" style={chip(false)}>
+              {relativeDay(daysFromToday(next.eventDate, today), t, tPlural)}
+            </span>
+          )}
+        </span>
+        {/* Date and time each hold together; a tile too narrow for both
+            (a phone) puts the time on a line of its own rather than cutting
+            the day in half. */}
         <span style={value}>
-          {next ? format.weekdayDayMonth(next.eventDate) : t('bookings.overview.nothingScheduled')}
+          {next ? (
+            <>
+              <span style={{ whiteSpace: 'nowrap' }}>{format.weekdayDayMonth(next.eventDate)}</span>
+              {next.eventTime && (
+                <>
+                  {' '}
+                  <span style={{ whiteSpace: 'nowrap' }}>· {next.eventTime.slice(0, 5)}</span>
+                </>
+              )}
+            </>
+          ) : (
+            t('bookings.overview.nothingScheduled')
+          )}
         </span>
         {next && (
-          <span style={sub}>
-            {next.clientName} · {relativeDay(daysFromToday(next.eventDate, today), t, tPlural)}
-          </span>
+          <span style={sub}>{[next.clientName, next.location].filter(Boolean).join(' · ')}</span>
         )}
       </button>
 
+      {/* The count sits in the head and the reasons under it as chips, so
+          "57" is never read without what it is made of. */}
       <button
         type="button"
         className="bk-tile"
@@ -176,12 +213,24 @@ export function BookingsOverview({
         aria-pressed={needsActive}
         onClick={() => onFilter(needsActive ? 'all' : 'needs')}
       >
-        <span style={label}>
-          {t('bookings.overview.needsYou')}
-          {needsActive && filteredChip}
+        <span style={head}>
+          <span style={label}>
+            {t('bookings.overview.needsYou')}
+            {needsActive && filteredChip}
+          </span>
+          <span style={value}>{format.number(numbers.needs)}</span>
         </span>
-        <span style={value}>{format.number(numbers.needs)}</span>
-        <span style={sub}>{needsBreakdown || t('bookings.overview.allCaughtUp')}</span>
+        {breakdown.length > 0 ? (
+          <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {breakdown.map(([k, key]) => (
+              <span key={k} style={chip(k === 'overdue')}>
+                {tPlural(key, numbers.attention.get(k) ?? 0)}
+              </span>
+            ))}
+          </span>
+        ) : (
+          <span style={sub}>{t('bookings.overview.allCaughtUp')}</span>
+        )}
       </button>
 
       <button
@@ -191,9 +240,11 @@ export function BookingsOverview({
         aria-pressed={openActive}
         onClick={() => onFilter(openActive ? 'all' : 'unpaid')}
       >
-        <span style={label}>
-          {t('bookings.overview.openBalance')}
-          {openActive && filteredChip}
+        <span style={head}>
+          <span style={label}>
+            {t('bookings.overview.openBalance')}
+            {openActive && filteredChip}
+          </span>
         </span>
         <span style={{ ...value, color: numbers.uncollected > 0 ? c.warningText : c.text }}>
           {format.eur(numbers.uncollected)}
@@ -206,8 +257,10 @@ export function BookingsOverview({
       </button>
 
       <div style={{ ...tile(false), cursor: 'default' }}>
-        <span style={label}>
-          {t('bookings.overview.collected', { year: summaryYear(summary, today) })}
+        <span style={head}>
+          <span style={label}>
+            {t('bookings.overview.collected', { year: summaryYear(summary, today) })}
+          </span>
         </span>
         <span style={value}>{summary ? format.eur(summary.collectedCents) : '—'}</span>
         {summary && (

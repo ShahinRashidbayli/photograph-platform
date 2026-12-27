@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useIsMutating } from '@tanstack/react-query';
-import { Alert, Field, Select } from '@/components/ui';
+import { Alert, Field, Select, useColors } from '@/components/ui';
 import { saveBookingKey, useSaveBooking } from '@/hooks/useBookings';
 import { asyncError, asyncErrorText, type AsyncError } from '@/lib/async-error';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
@@ -27,6 +27,7 @@ const LANGUAGES: ReadonlyArray<{ value: CustomerLanguage; labelKey: TranslationK
  */
 export function BookingLanguage({ booking }: { booking: Booking }) {
   const { t } = useTranslation();
+  const c = useColors();
   const save = useSaveBooking();
   const [error, setError] = React.useState<AsyncError | null>(null);
   const current = booking.language ?? 'de';
@@ -53,20 +54,20 @@ export function BookingLanguage({ booking }: { booking: Booking }) {
   }
 
   return (
-    <div style={{ marginTop: 16 }}>
+    <div style={{ marginTop: 14, paddingTop: 14, borderTop: `1px solid ${c.borderSoft}` }}>
       {error && (
         <Alert tone="danger" style={{ marginBottom: 8 }}>
           {asyncErrorText(error, t)}
         </Alert>
       )}
-      <Field label={t('bookings.language.label')} hint={t('bookings.language.hint')}>
+      <Field inline label={t('bookings.language.label')} hint={t('bookings.language.hint')}>
         {(props) => (
           <Select
             {...props}
             value={value}
             disabled={savingThisBooking}
             onChange={(e) => change(e.target.value as CustomerLanguage)}
-            style={{ maxWidth: 200 }}
+            style={{ width: 'auto', minWidth: 132 }}
           >
             {LANGUAGES.map((l) => (
               <option key={l.value} value={l.value}>

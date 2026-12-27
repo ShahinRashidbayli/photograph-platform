@@ -460,24 +460,36 @@ function BookingsView() {
         @media (hover: hover) {
           .bk-row:not([aria-current]):hover { background: var(--bk-row-hover); }
           .bk-tile:not(:disabled):hover { background: var(--bk-tile-hover) !important; }
-          .bk-chip[aria-pressed='false']:hover { border-color: ${colors.borderActive} !important; }
+          .bk-tab[aria-pressed='false']:hover { color: ${colors.text} !important; }
+        }
+        .bk-tabs::-webkit-scrollbar { display: none; }
+        /* "today" / "in 11 days" read inside a sentence elsewhere; standing
+           alone as a chip they start with a capital, in either language. */
+        .bk-cap::first-letter { text-transform: uppercase; }
+        /* The detail's cards go by the pane's width, not the window's: the
+           pane is narrow beside the list on a laptop and wide on its own on a
+           tablet, at the same window width. */
+        .bk-detail-body { container-type: inline-size; }
+        @container (max-width: 640px) {
+          .bk-cols, .bk-docs { grid-template-columns: minmax(0, 1fr) !important; }
+        }
+        .bk-pay { container-type: inline-size; }
+        @container (max-width: 340px) {
+          .bk-figures { grid-template-columns: minmax(0, 1fr) !important; gap: 6px !important; }
+          .bk-figures > div { display: flex; justify-content: space-between; align-items: baseline; }
         }
         @media (max-width: 1100px) {
           .bk-container { grid-template-columns: 1fr !important; }
           .bk-list-panel, .bk-detail-panel { max-height: none !important; }
         }
-        @media (max-width: 900px) {
+        @media (max-width: 1180px) {
           .bk-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-        }
-        @media (max-width: 720px) {
-          .bk-split, .bk-docs { grid-template-columns: minmax(0, 1fr) !important; }
-          .bk-split-side { border-left: 0 !important; padding-left: 0 !important; }
-          .bk-docs-first { border-right: 0 !important; border-bottom: 1px solid ${colors.borderSoft}; }
         }
         @media (max-width: 600px) {
           /* Phone: a fact's label sits above its value, and an invoice row
              breaks into number/amount over status/actions. */
           .bk-fact { grid-template-columns: minmax(0, 1fr) !important; gap: 2px !important; }
+          .bk-detail-body { padding: 0 16px 16px !important; }
           .bk-inv-row { grid-template-columns: minmax(0, 1fr) auto !important; row-gap: 8px !important; }
           .bk-info-grid { grid-template-columns: 1fr !important; }
           .bk-form-row { grid-template-columns: 1fr !important; }
@@ -625,8 +637,8 @@ function BookingsView() {
               ...(isNarrow && mobilePane === 'detail' ? { display: 'none' } : {}),
             }}
           >
-            {/* Search, then the filters as chips with their counts — the
-                dropdown they replaced hid the counts until opened. */}
+            {/* Search, then the filters as tabs — the dropdown they replaced
+                hid the queue's count until opened. */}
             <div style={{ ...styles.listHeader, flexDirection: 'column', alignItems: 'stretch' }}>
               <div style={{ position: 'relative', minWidth: 0 }}>
                 <span
@@ -654,50 +666,29 @@ function BookingsView() {
                   }}
                 />
               </div>
+              {/* Every filter is always there, so a tab never moves under the
+                  pointer; only "Needs you" carries its count — it is the queue,
+                  and the other counts are on the tiles above. */}
               <div
                 role="group"
                 aria-label={t('bookings.filter.aria')}
-                style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}
+                className="bk-tabs"
+                style={styles.tabs}
               >
                 {FILTERS.map((f) => {
-                  const count = filterCount(bookings, f.key, ctxFor);
                   const active = filter === f.key;
-                  // Empty buckets are hidden, but never the active one — its
-                  // count can drop to zero while it's still selected.
-                  if (count === 0 && f.key !== 'all' && !active) return null;
+                  const count = f.key === 'needs' ? filterCount(bookings, f.key, ctxFor) : 0;
                   return (
                     <button
                       key={f.key}
                       type="button"
                       aria-pressed={active}
                       onClick={() => setFilter(f.key)}
-                      className="bk-chip"
-                      style={{
-                        minHeight: 30,
-                        padding: '0 10px 0 12px',
-                        borderRadius: 999,
-                        fontSize: '0.8125rem',
-                        fontFamily: 'inherit',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 7,
-                        cursor: 'pointer',
-                        background: active ? colors.primarySolid : colors.surface,
-                        color: active ? colors.onPrimary : colors.text,
-                        border: `1px solid ${active ? colors.primarySolid : colors.border}`,
-                      }}
+                      className="bk-tab"
+                      style={{ ...styles.tab, ...(active ? styles.tabActive : {}) }}
                     >
                       {t(f.labelKey)}
-                      <span
-                        style={{
-                          fontSize: '0.75rem',
-                          fontVariantNumeric: 'tabular-nums',
-                          opacity: active ? 0.75 : 1,
-                          color: active ? colors.onPrimary : colors.textSubtle,
-                        }}
-                      >
-                        {count}
-                      </span>
+                      {count > 0 && <span style={styles.tabCount}>{count}</span>}
                     </button>
                   );
                 })}

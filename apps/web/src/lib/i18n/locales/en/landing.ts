@@ -38,7 +38,10 @@ export const landing = {
     'Fotolio takes every shoot from the first enquiry to the delivered gallery — so you stay behind the camera.',
   'landing.hero.ctaPrimary': 'Start 14-day free trial',
   'landing.hero.ctaSecondary': 'See the product',
-  'landing.hero.artAria': 'Studio Berg’s booking page with a wedding enquiry filled in',
+  // The button already says 14 days, so the note does not.
+  'landing.hero.note': 'No credit card. Cancel any time.',
+  'landing.hero.artAria':
+    'Studio Berg’s booking page with a wedding enquiry filled in, and its steps through to the delivered gallery',
   // The studio's booking page in the hero. Its labels are the real form's
   // `request.*` keys (leads.ts); only the sample content lives here.
   'landing.book.tagline': 'Wedding & family photography',

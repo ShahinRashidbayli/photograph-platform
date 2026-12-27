@@ -20,8 +20,6 @@ export const analytics: Record<keyof EnAnalytics, string> = {
   'analytics.window.ahead':
     '{range}: die bisher gebuchten Shootings. Kein früheres Jahr ist damit vergleichbar, daher gibt es keinen Vergleich.',
 
-  'analytics.group.money': 'Finanzen',
-  'analytics.group.work': 'Buchungen und Anfragen',
   'analytics.booked': 'Gebucht',
   'analytics.invoiced': 'In Rechnung gestellt',
   'analytics.collected': 'Eingegangen',
@@ -42,8 +40,12 @@ export const analytics: Record<keyof EnAnalytics, string> = {
   'analytics.toDate': '{figure} bis heute',
   'analytics.seriesAgainst': '{current} gegenüber {previous}',
 
-  'analytics.money.title': 'Finanzen nach Monat',
-  'analytics.money.show': 'Angezeigte Kennzahl',
+  'analytics.chart.show': 'Angezeigte Kennzahl',
+  'analytics.chart.title': '{figure} nach Monat',
+  'analytics.chart.ahead': '{year}, Shootings nach heute',
+  'analytics.lastYear': 'Vorjahr: {value}',
+  'analytics.sources.title': 'Woher die Anfragen kommen',
+  'analytics.money.today': 'Rechnungen heute',
   'analytics.outstanding': 'Noch offen',
   'analytics.outstandingHint': 'aus den Rechnungen von {year}, Stand heute',
   'analytics.overdue': 'Überfällig',
@@ -53,8 +55,6 @@ export const analytics: Record<keyof EnAnalytics, string> = {
   'analytics.averageInvoiceCount_one': 'aus {count} Rechnung',
   'analytics.averageInvoiceCount_other': 'aus {count} Rechnungen',
 
-  'analytics.bookings.title': 'Feste Buchungen nach Monat',
-  'analytics.enquiries.title': 'Anfragen nach Monat',
   'analytics.enquiries.source': 'Quelle',
   'analytics.enquiries.won': 'Gewonnen',
 

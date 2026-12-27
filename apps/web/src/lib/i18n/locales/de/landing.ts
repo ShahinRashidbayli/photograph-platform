@@ -33,8 +33,9 @@ export const landing: Record<keyof EnLanding, string> = {
     'Fotolio führt jedes Shooting von der ersten Anfrage bis zur ausgelieferten Galerie — damit Sie hinter der Kamera bleiben.',
   'landing.hero.ctaPrimary': '14 Tage kostenlos testen',
   'landing.hero.ctaSecondary': 'Produkt ansehen',
+  'landing.hero.note': 'Keine Kreditkarte. Jederzeit kündbar.',
   'landing.hero.artAria':
-    'Die Buchungsseite von Studio Berg mit einer ausgefüllten Hochzeitsanfrage',
+    'Die Buchungsseite von Studio Berg mit einer ausgefüllten Hochzeitsanfrage und den Schritten bis zur gelieferten Galerie',
   'landing.book.tagline': 'Hochzeits- & Familienfotografie',
   'landing.book.messageValue': 'Standesamt am Vormittag, danach Gartenfeier mit etwa 60 Gästen.',
 

@@ -342,7 +342,6 @@ function LeadsView() {
           <style>{`
             @media (hover: hover) {
               .ld-row:not([aria-current]):hover { background: var(--ld-row-hover) !important; }
-              .ld-tab[aria-pressed='false']:hover { color: ${c.text} !important; }
               .txt-link:hover { color: ${c.text} !important; text-decoration: underline !important; }
             }
             .ld-tabs::-webkit-scrollbar { display: none; }

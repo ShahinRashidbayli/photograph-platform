@@ -143,7 +143,9 @@ function Report({ data }: { data: Analytics }) {
   const previousValues = data.previousMonths ? perMonth(data.previousMonths) : undefined;
   // Months behind us: up to today in the current year, all of any other.
   const solidThrough = data.stillToShoot ? lastMonthOfWindow(data) : 12;
-  const showAhead = !!data.stillToShoot && COUNTED_BY_SHOOT.has(charted);
+  // In December no month follows today's, so there is no dotted line for the
+  // legend to name, even while shoots are still booked for later this month.
+  const showAhead = !!data.stillToShoot && solidThrough < 12 && COUNTED_BY_SHOOT.has(charted);
   const aheadLabel = t('analytics.chart.ahead', { year: thisYear });
   const seriesYear = (year: string) => t('analytics.seriesYear', { series: chartedName, year });
 

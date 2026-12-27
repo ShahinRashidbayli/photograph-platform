@@ -278,6 +278,24 @@ describe('ReportsPage', () => {
     expect(screen.getByText('2026, shoots after today')).toBeInTheDocument();
   });
 
+  /** In December there is no month after today to draw, so the legend must not name one. */
+  it('names no shoots after today once the year is in its last month', async () => {
+    fake(
+      thisYear({
+        window: {
+          from: '2026-01-01',
+          to: '2026-12-14',
+          previousFrom: '2025-01-01',
+          previousTo: '2025-12-14',
+        },
+      })
+    );
+    renderWithProviders(<ReportsPage />, { lang: 'en' });
+
+    expect(await screen.findByRole('heading', { name: 'Booked by month' })).toBeInTheDocument();
+    expect(screen.queryByText('2026, shoots after today')).toBeNull();
+  });
+
   /** Invoiced moved up into the tiles; the panel at the foot is what stands today. */
   it('keeps the invoices panel to where they stand today', async () => {
     fake(thisYear());

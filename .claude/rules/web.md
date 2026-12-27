@@ -7,21 +7,21 @@ paths:
 
 `src/` layout:
 
-| Path                                       | What                                                                                                                  |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `app/(dashboard)/<surface>/`               | photographer screens (`page.tsx`, optional `<surface>.styles.ts`)                                                     |
-| `app/(auth)/`                              | login, register, reset, invite                                                                                        |
-| `app/customer/`                            | client (CUSTOMER) portal                                                                                              |
-| `app/p/[subdomain]`, `g/`, `r/`            | public studio pages: portfolio, gallery, request form                                                                 |
-| `hooks/use<Surface>.ts`                    | TanStack Query hooks + exported query-key factories                                                                   |
-| `lib/api.ts`                               | the only axios instance (cookies, CSRF, 401 refresh, 402/403 handling) — always import `api` from here                |
-| `types/api.ts`                             | response/request types mirroring BE DTOs                                                                              |
-| `components/ui/`                           | shared primitives (`Button`, `Card`, `Field`, `Modal`, `Alert`, `Badge`, `Toggle`, `EmptyState`) + `useColors` tokens |
-| `components/layout/`                       | dashboard shell pieces                                                                                                |
-| `lib/nav.ts`                               | sidebar model (data only) — add new dashboard pages here                                                              |
-| `app/(dashboard)/settings/settings-nav.ts` | settings sub-navigation                                                                                               |
-| `store/`                                   | Zustand: `authStore`, `langStore`, `themeStore`                                                                       |
-| `lib/i18n/`                                | `useTranslation`, formatters; dictionaries in `locales/{en,de}/<surface>.ts`                                          |
+| Path | What |
+|---|---|
+| `app/(dashboard)/<surface>/` | photographer screens (`page.tsx`, optional `<surface>.styles.ts`) |
+| `app/(auth)/` | login, register, reset, invite |
+| `app/customer/` | client (CUSTOMER) portal |
+| `app/p/[subdomain]`, `g/`, `r/` | public studio pages: portfolio, gallery, request form |
+| `hooks/use<Surface>.ts` | TanStack Query hooks + exported query-key factories |
+| `lib/api.ts` | the only axios instance (cookies, CSRF, 401 refresh, 402/403 handling) — always import `api` from here |
+| `types/api.ts` | response/request types mirroring BE DTOs |
+| `components/ui/` | shared primitives (`Button`, `Card`, `Field`, `Modal`, `Alert`, `Badge`, `Toggle`, `EmptyState`) + `useColors` tokens |
+| `components/layout/` | dashboard shell pieces |
+| `lib/nav.ts` | sidebar model (data only) — add new dashboard pages here |
+| `app/(dashboard)/settings/settings-nav.ts` | settings sub-navigation |
+| `store/` | Zustand: `authStore`, `langStore`, `themeStore` |
+| `lib/i18n/` | `useTranslation`, formatters; dictionaries in `locales/{en,de}/<surface>.ts` |
 
 ## Rules
 
@@ -43,9 +43,9 @@ paths:
   keeps its own `p-theme`.
 - **Visual system** (ink-on-paper, `lib/design-tokens.ts`): the UI is colourless on
   purpose — ink primary, warm graphite neutrals, colour only for status. One exception:
-  `chartAccent` (orange), for this year's series and the selected figure on Reports, and
-  for the open tab, the selected row and the latest activity on Leads — marks and
-  selection only, never text, never a status. Text on a
+  `chartAccent` (orange), for this year's series and the selected figure on Reports,
+  the open tab and the selected row on Leads and Bookings, and the latest activity on
+  Leads — marks and selection only, never text, never a status. Text on a
   `primary`/`primarySolid` fill is `c.onPrimary`, never `#fff` (dark mode inverts the
   fill). Page `<h1>` spreads `pageTitle` (Geist 600, tight tracking) — never a
   hand-rolled title. The Instrument Serif face is for the public portfolio
@@ -77,7 +77,7 @@ paths:
 - **i18n**: no hardcoded user-visible strings. Add keys to both `locales/en/<surface>.ts`
   and `locales/de/<surface>.ts` (new surface → register in both `index.ts`). Keys are flat,
   dot-namespaced (`clients.filter.All`). `npm run i18n:check` catches placeholder/plural/orphan issues.
-- **Plan gating**: whether this tenant _has_ a capability → `useEntitlements` (server is
+- **Plan gating**: whether this tenant *has* a capability → `useEntitlements` (server is
   authoritative). `lib/plan-gate.ts` only names which tier unlocks it. 402 → `PlanUpgradeDialog`.
 - **Mobile**: `useMediaQuery` + `MobilePaneBack` for list/detail screens (see `clients/page.tsx`).
 - **Redirects**: use `lib/safe-redirect.ts` / `lib/login-redirect.ts`, never raw `next` params.
@@ -87,7 +87,6 @@ paths:
 Template: `hooks/useGalleries.ts` + `app/(dashboard)/galleries/page.tsx`.
 
 **Hook file** `hooks/use<Surface>.ts`:
-
 - Types mirroring the API DTOs at the top, each with a "Mirrors XResponse on the API" doc comment.
 - Key factories exported as functions: `galleriesKey()`, `galleryPhotosKey(id)`.
   One prefix per resource (`['packages', { activeOnly }]`) so invalidating the
@@ -106,17 +105,16 @@ Template: `hooks/useGalleries.ts` + `app/(dashboard)/galleries/page.tsx`.
   writes the data without going through this hook's mutations, and say which in a comment.
 
 **Screen**:
-
 - `const q = useX(); const items = q.data ?? EMPTY` with a module-level `const EMPTY: T[] = []`
   (stable for memos). Loading = `q.isLoading` (false when disabled).
 - Call `mutate(vars, { onSuccess, onError })`; screen-only effects (close dialog, select
   row, toast) go in those per-call callbacks. Destructure `const { mutate: mutateX } = m`
   when it goes into a `useCallback` dep list — the mutation object is new every render.
-- Busy flags come from `m.isPending` (+ `m.variables` to know _which_ row), never `useState`.
+- Busy flags come from `m.isPending` (+ `m.variables` to know *which* row), never `useState`.
 - **Errors**: held as `AsyncError` (`asyncError(err, 'surface.thing.error')`), rendered with
   `asyncErrorText`. Never `e.message` (axios always has one — "Request failed with status
-  code 500"). A failed _action_ gets its own state rendered **above the content**
-  (`<Alert tone="danger">`); a failed _load_ comes from `q.isError`. Do not route an
+  code 500"). A failed *action* gets its own state rendered **above the content**
+  (`<Alert tone="danger">`); a failed *load* comes from `q.isError`. Do not route an
   action's error into state that only renders in an empty/loading branch or inside a
   form that cannot be open at that moment — galleries, portfolio and packages all had
   that bug.

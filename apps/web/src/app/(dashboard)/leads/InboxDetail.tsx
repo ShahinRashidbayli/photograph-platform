@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button } from '@/components/ui';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Alert, Badge, Button, Card } from '@/components/ui';
 import { useLeadActivity, useUpdateLeadNotes } from '@/hooks/useLeads';
 import { whatsappHref, extractApiError } from '@/lib/helpers';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
@@ -94,6 +94,8 @@ export function InboxDetail({
   const isLead = item.kind === 'lead';
   const menuStyles = useMemo(() => getBookingsStyles(theme), [theme]);
   const [noteOpen, setNoteOpen] = useState(false);
+  const clientTitleId = useId();
+  const activityTitleId = useId();
 
   // When they were answered, read from the lead's history — best-effort, so a
   // failure only drops the "you replied" half of the line.
@@ -290,15 +292,13 @@ export function InboxDetail({
 
   return (
     <div style={s.column} className="ld-detail">
-      <article style={s.main}>
+      <Card role="article" style={s.main}>
         <header style={s.header}>
           <div style={{ flex: '1 1 0', minWidth: 0 }}>
             <div style={s.titleRow}>
               <h2 style={s.title}>{f.name}</h2>
               <span style={statusPill(fg, bg)}>{t(statusKey)}</span>
-              {sourceKey && (
-                <span style={statusPill(c.textMuted, c.neutralBg)}>{t(sourceKey)}</span>
-              )}
+              {sourceKey && <Badge>{t(sourceKey)}</Badge>}
               {f.score === 'HIGH' && item.group !== 'closed' && (
                 <span style={statusPill(c.warningText, c.warningBg)}>
                   {t(SCORE_LABEL_KEY.HIGH)}
@@ -385,9 +385,7 @@ export function InboxDetail({
 
         {item.group === 'waiting' && (
           <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <p style={{ margin: 0, fontSize: 14, color: c.textMuted }}>
-              {t('leads.waiting.text', { name: f.firstName })}
-            </p>
+            <p style={s.waitingText}>{t('leads.waiting.text', { name: f.firstName })}</p>
             <div style={s.actions}>
               <button
                 type="button"
@@ -490,11 +488,11 @@ export function InboxDetail({
         {isLead && (noteOpen || !!item.lead.internalNotes) && (
           <LeadNote key={item.id} lead={item.lead} c={c} />
         )}
-      </article>
+      </Card>
 
       <div style={s.pair} className="ld-pair">
-        <section style={s.side} aria-labelledby="ld-client-title">
-          <h3 id="ld-client-title" style={s.sideTitle}>
+        <Card role="region" aria-labelledby={clientTitleId} style={s.side}>
+          <h3 id={clientTitleId} style={s.sideTitle}>
             {t('leads.client.title')}
           </h3>
           <dl style={s.dl}>
@@ -531,10 +529,10 @@ export function InboxDetail({
               </div>
             )}
           </dl>
-        </section>
+        </Card>
 
-        <section style={s.side} aria-labelledby="ld-activity-title">
-          <h3 id="ld-activity-title" style={s.sideTitle}>
+        <Card role="region" aria-labelledby={activityTitleId} style={s.side}>
+          <h3 id={activityTitleId} style={s.sideTitle}>
             {t('leads.activity.title')}
           </h3>
           <ol style={s.events}>
@@ -551,7 +549,7 @@ export function InboxDetail({
               </li>
             ))}
           </ol>
-        </section>
+        </Card>
       </div>
 
       {item.group === 'reply' && isPhone && <div style={s.stickyBar}>{replyButtons}</div>}

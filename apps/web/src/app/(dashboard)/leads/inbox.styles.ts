@@ -11,13 +11,6 @@ type Colors = ReturnType<typeof getColors>;
  * client is and what has happened so far sit under it, out of the way.
  */
 export function getInboxStyles(c: Colors) {
-  const card = {
-    background: c.surface,
-    border: `1px solid ${c.border}`,
-    borderRadius: 14,
-    boxShadow: c.overlayShadow,
-    minWidth: 0,
-  } satisfies React.CSSProperties;
   return {
     searchWrap: { padding: `${space.xl} ${space.xl} ${space.sm}` },
     search: {
@@ -157,8 +150,9 @@ export function getInboxStyles(c: Colors) {
 
     // ── the request ──
     column: { display: 'flex', flexDirection: 'column', gap: space.lg, minWidth: 0 },
+    // The three cards are `Card`s; these only lay out what is inside them.
     main: {
-      ...card,
+      minWidth: 0,
       padding: space.xxl,
       display: 'flex',
       flexDirection: 'column',
@@ -169,7 +163,7 @@ export function getInboxStyles(c: Colors) {
       gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
       gap: space.lg,
     },
-    side: { ...card, padding: space.xl },
+    side: { minWidth: 0, padding: space.xl },
     sideTitle: { margin: `0 0 ${space.md}`, fontSize: fontSize.lg, fontWeight: 600, color: c.text },
     dl: { margin: 0, display: 'flex', flexDirection: 'column', gap: space.md },
     dt: { fontSize: fontSize.base, color: c.textSubtle },
@@ -241,6 +235,7 @@ export function getInboxStyles(c: Colors) {
       color: c.text,
     },
     factSub: { margin: 0, fontSize: fontSize.base, color: c.textSubtle },
+    waitingText: { margin: 0, fontSize: fontSize.md, color: c.textMuted },
     actions: { display: 'flex', gap: space.sm, flexWrap: 'wrap', alignItems: 'center' },
     hint: { margin: 0, fontSize: fontSize.sm, color: c.textSubtle },
     links: {
@@ -281,7 +276,7 @@ export function getInboxStyles(c: Colors) {
       padding: space.md,
       background: c.surface,
       border: `1px solid ${c.border}`,
-      borderRadius: 14,
+      borderRadius: radius.card,
       boxShadow: c.shadowFloating,
     },
   } satisfies Record<string, React.CSSProperties>;

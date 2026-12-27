@@ -38,11 +38,31 @@ export function summaryOf(item: InboxItem, { t, format }: Tr): string {
   return [occasionOf(item, t), date, budgetOf(item, t)].filter(Boolean).join(' · ');
 }
 
-const TABS: { key: InboxTab; labelKey: TranslationKey; counted?: boolean }[] = [
-  { key: 'reply', labelKey: 'leads.group.reply', counted: true },
-  { key: 'waiting', labelKey: 'leads.tab.waiting', counted: true },
-  { key: 'converted', labelKey: 'leads.tab.converted' },
-  { key: 'all', labelKey: 'leads.tab.all' },
+/**
+ * `sectionKey` names the list under the tab for a screen reader, where the
+ * short tab label would be too terse. `count` is only on the tabs that can
+ * still need something.
+ */
+const TABS: {
+  key: InboxTab;
+  labelKey: TranslationKey;
+  sectionKey: TranslationKey;
+  count?: (_inbox: Inbox) => number;
+}[] = [
+  {
+    key: 'reply',
+    labelKey: 'leads.group.reply',
+    sectionKey: 'leads.group.reply',
+    count: (i) => i.reply.length,
+  },
+  {
+    key: 'waiting',
+    labelKey: 'leads.tab.waiting',
+    sectionKey: 'leads.group.waiting',
+    count: (i) => i.waiting.length,
+  },
+  { key: 'converted', labelKey: 'leads.tab.converted', sectionKey: 'leads.tab.converted' },
+  { key: 'all', labelKey: 'leads.tab.all', sectionKey: 'leads.tab.all' },
 ];
 
 const EMPTY_KEY: Record<InboxTab, TranslationKey> = {
@@ -147,7 +167,7 @@ export function InboxList({
       </div>
 
       <div role="group" aria-label={t('leads.tab.aria')} className="ld-tabs" style={s.tabs}>
-        {TABS.map(({ key, labelKey, counted }) => {
+        {TABS.map(({ key, labelKey, count }) => {
           const active = key === tab;
           return (
             <button
@@ -159,9 +179,9 @@ export function InboxList({
               style={active ? { ...s.tab, ...s.tabActive } : s.tab}
             >
               {t(labelKey)}
-              {counted && (
+              {count && (
                 <span style={active ? { ...s.tabCount, ...s.tabCountActive } : s.tabCount}>
-                  {inbox[key as 'reply' | 'waiting'].length}
+                  {count(inbox)}
                 </span>
               )}
             </button>
@@ -169,10 +189,7 @@ export function InboxList({
         })}
       </div>
 
-      <section
-        aria-label={t(tab === 'waiting' ? 'leads.group.waiting' : labelOf(tab))}
-        style={s.rows}
-      >
+      <section aria-label={t(sectionKeyOf(tab))} style={s.rows}>
         {items.map(row)}
         {items.length === 0 && (
           <div style={s.groupEmpty}>
@@ -194,6 +211,6 @@ export function InboxList({
   );
 }
 
-function labelOf(tab: InboxTab): TranslationKey {
-  return TABS.find((x) => x.key === tab)!.labelKey;
+function sectionKeyOf(tab: InboxTab): TranslationKey {
+  return TABS.find((x) => x.key === tab)?.sectionKey ?? 'leads.tab.all';
 }

@@ -98,6 +98,8 @@ export interface YearSummary {
   invoicedCents: number;
   /** The payments that arrived this year — the report's year total. */
   collectedCents: number;
+  /** The Billable bookings with a shoot this month (Europe/Berlin), past days included. */
+  billableBookingsThisMonth: number;
 }
 
 /**
@@ -119,8 +121,8 @@ export function yearSummaryKey() {
 }
 
 /**
- * Booked, Invoiced and Collected for the current year: the dashboard tiles and
- * the bookings overview. On every plan; unlike `useAnalytics`, the endpoint
+ * Booked, Invoiced and Collected for the current year, and this month's
+ * Billable bookings: the dashboard tiles and the bookings overview. On every plan; unlike `useAnalytics`, the endpoint
  * has no plan gate.
  *
  * <p>Booking, invoice and payment mutations invalidate it. `staleTime: 0` is

@@ -1,10 +1,19 @@
 'use client';
 
 import React from 'react';
-import { useTranslation } from '@/lib/i18n';
+import { useTranslation, type TranslationKey } from '@/lib/i18n';
 import { BUDGET_LABEL_KEYS, EVENT_LABEL_KEYS, translateOr } from './leadTypes';
 import { INQUIRY_BUDGET_LABEL_KEY, INQUIRY_EVENT_LABEL_KEY } from './inquiryTypes';
-import { factsOf, waitingDays, type Inbox, type InboxItem } from './leads.inbox';
+import {
+  factsOf,
+  isBooked,
+  itemsIn,
+  waitingDays,
+  type Inbox,
+  type InboxItem,
+  type InboxTab,
+} from './leads.inbox';
+import { InboxIcon } from './InboxIcons';
 import type { getInboxStyles } from './inbox.styles';
 
 type S = ReturnType<typeof getInboxStyles>;
@@ -29,17 +38,25 @@ export function summaryOf(item: InboxItem, { t, format }: Tr): string {
   return [occasionOf(item, t), date, budgetOf(item, t)].filter(Boolean).join(' · ');
 }
 
-function isBooked(item: InboxItem): boolean {
-  return item.kind === 'lead'
-    ? item.lead.status === 'BOOKED'
-    : item.inquiry.status === 'BOOKING_CREATED' || item.inquiry.status === 'ACCEPTED';
-}
+const TABS: { key: InboxTab; labelKey: TranslationKey; counted?: boolean }[] = [
+  { key: 'reply', labelKey: 'leads.group.reply', counted: true },
+  { key: 'waiting', labelKey: 'leads.tab.waiting', counted: true },
+  { key: 'converted', labelKey: 'leads.tab.converted' },
+  { key: 'all', labelKey: 'leads.tab.all' },
+];
+
+const EMPTY_KEY: Record<InboxTab, TranslationKey> = {
+  reply: 'leads.allAnswered',
+  waiting: 'leads.empty.waiting',
+  converted: 'leads.empty.converted',
+  all: 'leads.empty.noneTitle',
+};
 
 /**
- * The inbox: requests grouped by what they need — an answer, the client's
- * answer, or nothing. No filters and no sort control: the grouping is the
- * filter, and "oldest first" is the only order a queue of people waiting for
- * an answer should have.
+ * The inbox: requests under tabs by what they need — an answer, the client's
+ * answer, or nothing. Only the two that can still need something carry a
+ * count. No sort control: "oldest first" is the only order a queue of people
+ * waiting for an answer should have.
  */
 export function InboxList({
   inbox,
@@ -47,8 +64,8 @@ export function InboxList({
   onSelect,
   search,
   onSearch,
-  closedOpen,
-  onToggleClosed,
+  tab,
+  onTab,
   now,
   s,
 }: {
@@ -57,13 +74,17 @@ export function InboxList({
   onSelect: (_item: InboxItem) => void;
   search: string;
   onSearch: (_q: string) => void;
-  closedOpen: boolean;
-  onToggleClosed: () => void;
+  tab: InboxTab;
+  onTab: (_tab: InboxTab) => void;
   now: Date;
   s: S;
 }) {
   const tr = useTranslation();
   const { t } = tr;
+  const items = itemsIn(inbox, tab);
+  // The search runs over every tab; a match under another one is offered
+  // rather than reported as "nothing found".
+  const elsewhere = search && items.length === 0 ? itemsIn(inbox, 'all').length : 0;
 
   const row = (item: InboxItem) => {
     const key = `${item.kind}:${item.id}`;
@@ -91,16 +112,20 @@ export function InboxList({
         style={{ ...s.row, ...(active ? s.rowActive : null) }}
       >
         <span style={s.rowTop}>
-          <span style={item.group === 'reply' ? s.rowName : s.rowNameQuiet}>{f.name}</span>
+          <span style={s.rowTitle}>
+            <span style={s.rowName}>{f.name}</span>
+            {f.score === 'HIGH' && item.group !== 'closed' && (
+              <span style={s.highTag}>{t('leads.row.high')}</span>
+            )}
+          </span>
           <span style={late ? s.rowWhenLate : s.rowWhen}>{when}</span>
         </span>
-        <span style={s.rowSummary}>
-          {f.score === 'HIGH' && item.group !== 'closed' && (
-            <span style={s.highTag}>{t('leads.row.high')}</span>
-          )}
-          <span style={s.ellipsis}>{summaryOf(item, tr)}</span>
-        </span>
-        {preview && item.group !== 'closed' && <span style={s.rowPreview}>{preview}</span>}
+        <span style={s.rowSummary}>{summaryOf(item, tr)}</span>
+        {preview && (
+          <span style={active ? { ...s.rowPreview, ...s.rowPreviewActive } : s.rowPreview}>
+            {preview}
+          </span>
+        )}
       </button>
     );
   };
@@ -109,19 +134,7 @@ export function InboxList({
     <>
       <div style={s.searchWrap}>
         <label style={s.search}>
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            aria-hidden
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path d="M20 20l-3.5-3.5" />
-          </svg>
+          <InboxIcon name="search" />
           <input
             type="search"
             value={search}
@@ -133,59 +146,54 @@ export function InboxList({
         </label>
       </div>
 
-      <div style={{ padding: '4px 8px 8px', overflowY: 'auto', flex: 1 }}>
-        <section aria-label={t('leads.group.reply')}>
-          <div style={s.groupHead}>
-            <span>
-              {t('leads.group.reply')} · {inbox.reply.length}
-            </span>
-            {inbox.reply.length > 1 && (
-              <span style={{ fontWeight: 400 }}>{t('leads.group.replyHint')}</span>
+      <div role="group" aria-label={t('leads.tab.aria')} className="ld-tabs" style={s.tabs}>
+        {TABS.map(({ key, labelKey, counted }) => {
+          const active = key === tab;
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={active}
+              className="ld-tab"
+              onClick={() => onTab(key)}
+              style={active ? { ...s.tab, ...s.tabActive } : s.tab}
+            >
+              {t(labelKey)}
+              {counted && (
+                <span style={active ? { ...s.tabCount, ...s.tabCountActive } : s.tabCount}>
+                  {inbox[key as 'reply' | 'waiting'].length}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      <section
+        aria-label={t(tab === 'waiting' ? 'leads.group.waiting' : labelOf(tab))}
+        style={s.rows}
+      >
+        {items.map(row)}
+        {items.length === 0 && (
+          <div style={s.groupEmpty}>
+            <p style={{ margin: 0 }}>{t(search ? 'leads.empty.noMatchTitle' : EMPTY_KEY[tab])}</p>
+            {elsewhere > 0 && (
+              <button
+                type="button"
+                className="txt-link"
+                style={{ ...s.linkButton, marginTop: 8 }}
+                onClick={() => onTab('all')}
+              >
+                {tr.tPlural('leads.empty.inAll', elsewhere)}
+              </button>
             )}
           </div>
-          {inbox.reply.length === 0 ? (
-            <p style={s.groupEmpty}>{t('leads.allAnswered')}</p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              {inbox.reply.map(row)}
-            </div>
-          )}
-        </section>
-
-        {inbox.waiting.length > 0 && (
-          <section aria-label={t('leads.group.waiting')}>
-            <div style={s.groupHead}>
-              <span>
-                {t('leads.group.waiting')} · {inbox.waiting.length}
-              </span>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              {inbox.waiting.map(row)}
-            </div>
-          </section>
         )}
-
-        {inbox.closed.length > 0 && (
-          <section aria-label={t('leads.group.closed')}>
-            <button
-              type="button"
-              onClick={onToggleClosed}
-              aria-expanded={closedOpen}
-              style={s.groupToggle}
-            >
-              <span>
-                {t('leads.group.closed')} · {inbox.closed.length}
-              </span>
-              <span>{closedOpen ? t('leads.group.hide') : t('leads.group.show')}</span>
-            </button>
-            {closedOpen && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                {inbox.closed.map(row)}
-              </div>
-            )}
-          </section>
-        )}
-      </div>
+      </section>
     </>
   );
+}
+
+function labelOf(tab: InboxTab): TranslationKey {
+  return TABS.find((x) => x.key === tab)!.labelKey;
 }

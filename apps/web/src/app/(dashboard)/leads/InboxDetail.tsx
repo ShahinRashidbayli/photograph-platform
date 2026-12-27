@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Badge, Button } from '@/components/ui';
+import { Alert, Button } from '@/components/ui';
 import { useLeadActivity, useUpdateLeadNotes } from '@/hooks/useLeads';
 import { whatsappHref, extractApiError } from '@/lib/helpers';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
@@ -11,20 +11,24 @@ import { BookingActionMenu, type MenuItem } from '../bookings/BookingActionMenu'
 import { getBookingsStyles } from '../bookings/bookings.styles';
 import { SCORE_LABEL_KEY, SOURCE_LABEL_KEY } from './leadTypes';
 import {
+  activityOf,
   availabilityOn,
   factsOf,
   instagramHandleOf,
   instagramProfileHref,
+  isBooked,
   mailtoHref,
   priorityFactors,
   sourceOf,
   waitingDays,
   withWhatsappText,
+  type ActivityKind,
   type Factor,
   type InboxItem,
 } from './leads.inbox';
 import { linkButton, statusPill, type getInboxStyles } from './inbox.styles';
 import { budgetOf, occasionOf } from './InboxList';
+import { InboxIcon } from './InboxIcons';
 
 type S = ReturnType<typeof getInboxStyles>;
 type Colors = ReturnType<typeof getColors>;
@@ -33,6 +37,14 @@ const FACTOR_KEY: Record<Factor, TranslationKey> = {
   budget: 'leads.factor.budget',
   type: 'leads.factor.type',
   time: 'leads.factor.time',
+};
+
+const ACTIVITY_LABEL_KEY: Record<Exclude<ActivityKind, 'received'>, TranslationKey> = {
+  replied: 'leads.activity.replied',
+  declined: 'leads.activity.declined',
+  converted: 'leads.activity.converted',
+  edited: 'leads.activity.edited',
+  noted: 'leads.activity.noted',
 };
 
 export type DetailActions = {
@@ -54,7 +66,8 @@ export type DetailActions = {
  * <p>Top to bottom: who and when; what they wrote (the reason this page
  * exists); the few facts that decide the answer — the date and whether the
  * studio is free then, the occasion and budget, why it scored as it did; then
- * the answer itself. Everything else is a quiet link.
+ * the answer itself. Everything else is a quiet link, or a card underneath:
+ * how to reach the client, and what has happened so far.
  */
 export function InboxDetail({
   item,
@@ -114,10 +127,7 @@ export function InboxDetail({
   const sourceKey = source ? SOURCE_LABEL_KEY[source] : undefined;
 
   // ── status ──
-  const booked =
-    item.kind === 'lead'
-      ? item.lead.status === 'BOOKED'
-      : item.inquiry.status !== 'PENDING' && item.inquiry.status !== 'REJECTED';
+  const booked = isBooked(item);
   const [statusKey, fg, bg]: [TranslationKey, string, string] =
     item.group === 'reply'
       ? [isLead ? 'leads.status.new' : 'leads.status.request', c.infoText, c.infoBg]
@@ -142,8 +152,8 @@ export function InboxDetail({
       : untilDays < 60
         ? tPlural('bookings.stat.inDays', untilDays)
         : tPlural('leads.relative.months', Math.round(untilDays / 30.4));
-  let availText: string;
-  let availStyle: React.CSSProperties;
+  let availText: string | null = null;
+  let availStyle: React.CSSProperties | undefined;
   if (avail.kind === 'free') {
     availText = t('leads.avail.free');
     availStyle = statusPill(c.successText, c.successBg);
@@ -156,10 +166,14 @@ export function InboxDetail({
       avail.bookings.length > 1
         ? tPlural('leads.avail.busyMore', avail.bookings.length - 1, { who })
         : t('leads.avail.busy', { who });
-    availStyle = statusPill(c.warningText, c.warningBg);
-  } else {
-    availText = t('leads.avail.noDate');
-    availStyle = statusPill(c.neutralText, c.neutralBg);
+    // Names a booking, so it may need two lines where "You're free" never does.
+    availStyle = {
+      ...statusPill(c.warningText, c.warningBg),
+      height: 'auto',
+      padding: '3px 9px',
+      borderRadius: 11,
+      whiteSpace: 'normal',
+    };
   }
 
   // ── why it scored as it did ──
@@ -173,6 +187,15 @@ export function InboxDetail({
   ]
     .filter(Boolean)
     .join(' · ');
+
+  // ── what has happened so far ──
+  const received =
+    source === 'MANUAL'
+      ? t('leads.activity.manual')
+      : sourceKey
+        ? t('leads.activity.receivedVia', { source: t(sourceKey) })
+        : t('leads.activity.received');
+  const events = activityOf(item, activity);
 
   // ── drafts, in the photographer's own mail app ──
   const dateFrag = f.date
@@ -209,23 +232,6 @@ export function InboxDetail({
     });
   }
 
-  const mailIcon = (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <rect x="3" y="5" width="18" height="14" rx="2.5" />
-      <path d="M3.5 6.5l8.5 6.5 8.5-6.5" />
-    </svg>
-  );
-
   // The answer. On a phone it sits in a bar under the thumb.
   const replyButtons =
     item.group !== 'reply' ? null : isLead ? (
@@ -237,7 +243,7 @@ export function InboxDetail({
             style={{ ...linkButton(c, 'primary'), ...(isPhone ? { flex: 1 } : null) }}
             onClick={() => actions.onReplied(item, true)}
           >
-            {mailIcon}
+            <InboxIcon name="mail" />
             {t('leads.reply.email')}
           </a>
         )}
@@ -283,16 +289,18 @@ export function InboxDetail({
         : t('leads.reply.acceptHint', { name: f.firstName });
 
   return (
-    <div style={s.scroll}>
-      <div style={s.article}>
+    <div style={s.column} className="ld-detail">
+      <article style={s.main}>
         <header style={s.header}>
           <div style={{ flex: '1 1 0', minWidth: 0 }}>
             <div style={s.titleRow}>
               <h2 style={s.title}>{f.name}</h2>
               <span style={statusPill(fg, bg)}>{t(statusKey)}</span>
-              {sourceKey && <Badge>{t(sourceKey)}</Badge>}
+              {sourceKey && (
+                <span style={statusPill(c.textMuted, c.neutralBg)}>{t(sourceKey)}</span>
+              )}
               {f.score === 'HIGH' && item.group !== 'closed' && (
-                <span style={statusPill(c.onPrimary, c.primarySolid)}>
+                <span style={statusPill(c.warningText, c.warningBg)}>
                   {t(SCORE_LABEL_KEY.HIGH)}
                 </span>
               )}
@@ -330,32 +338,41 @@ export function InboxDetail({
           )}
         </header>
 
-        {f.message && <p style={s.message}>{f.message}</p>}
+        {f.message && (
+          // <q>: the browser sets the quote marks of the page's language.
+          <p style={s.message}>
+            <q>{f.message}</q>
+          </p>
+        )}
 
-        <div style={s.facts} aria-label={t('leads.avail.aria')} role="group">
-          {/* Icon in its own column, so on a phone the text wraps under the
-              text — not the icon alone on a line above it. */}
-          <div style={s.factLine}>
-            <CalendarIcon />
-            <span style={s.factText}>
-              {f.date && (
-                <span style={s.factStrong}>
-                  {format.fullDate(f.date)}
-                  {relative ? ` · ${relative}` : ''}
-                </span>
-              )}
-              {item.group !== 'closed' && <span style={availStyle}>{availText}</span>}
-            </span>
+        <div style={s.facts} className="ld-facts">
+          <div role="group" aria-label={t('leads.avail.aria')}>
+            <div style={s.factLabel}>
+              <InboxIcon name="calendar" />
+              {t('leads.facts.date')}
+            </div>
+            <div style={s.factValue}>
+              {f.date ? format.fullDate(f.date) : t('leadUrgency.noDate')}
+              {availText && item.group !== 'closed' && <span style={availStyle}>{availText}</span>}
+            </div>
+            {f.date
+              ? relative && (
+                  <p style={s.factSub} className="ld-cap">
+                    {relative}
+                  </p>
+                )
+              : item.group !== 'closed' && <p style={s.factSub}>{t('leads.avail.noDate')}</p>}
           </div>
-          <div style={s.factLine}>
-            <CameraIcon />
-            <span style={s.factText}>
-              <span style={s.factStrong}>
-                {[occasionOf(item, t), budgetOf(item, t), f.location].filter(Boolean).join(' · ')}
-              </span>
-            </span>
+          <div>
+            <div style={s.factLabel}>
+              <InboxIcon name="camera" />
+              {t('leads.facts.session')}
+            </div>
+            <div style={s.factValue}>
+              {[occasionOf(item, t), budgetOf(item, t)].filter(Boolean).join(' · ')}
+            </div>
+            <p style={s.factSub}>{prio}</p>
           </div>
-          <p style={s.prio}>{prio}</p>
         </div>
 
         {item.group === 'reply' && !isPhone && (
@@ -368,7 +385,7 @@ export function InboxDetail({
 
         {item.group === 'waiting' && (
           <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <p style={{ margin: 0, color: c.textMuted }}>
+            <p style={{ margin: 0, fontSize: 14, color: c.textMuted }}>
               {t('leads.waiting.text', { name: f.firstName })}
             </p>
             <div style={s.actions}>
@@ -378,6 +395,7 @@ export function InboxDetail({
                 style={linkButton(c, 'primary')}
                 onClick={actions.onConvert}
               >
+                <InboxIcon name="calendarCheck" />
                 {t('leads.convertToBooking')}
               </button>
               {followUpHref && (
@@ -386,6 +404,7 @@ export function InboxDetail({
                   className="ui-press ui-btn-secondary"
                   style={linkButton(c, 'secondary')}
                 >
+                  <InboxIcon name="mail" />
                   {t('leads.waiting.followUp')}
                 </a>
               )}
@@ -417,26 +436,8 @@ export function InboxDetail({
                 style={s.linkButton}
                 onClick={actions.onConvert}
               >
+                <InboxIcon name="calendarCheck" />
                 {t('leads.convertToBooking')}
-              </button>
-            )}
-            {declineHref ? (
-              <a
-                href={declineHref}
-                className="txt-link"
-                style={s.linkButton}
-                onClick={() => actions.onDeclined(item, true)}
-              >
-                {t('leads.decline')}
-              </a>
-            ) : (
-              <button
-                type="button"
-                className="txt-link"
-                style={s.linkButton}
-                onClick={() => actions.onDeclined(item, false)}
-              >
-                {t('leads.decline')}
               </button>
             )}
             {isLead && (
@@ -447,6 +448,7 @@ export function InboxDetail({
                 aria-expanded={noteOpen || !!item.lead.internalNotes}
                 onClick={() => setNoteOpen((o) => !o)}
               >
+                <InboxIcon name="note" />
                 {item.lead.internalNotes ? t('leads.note.show') : t('leads.note.add')}
               </button>
             )}
@@ -457,7 +459,29 @@ export function InboxDetail({
                 style={s.linkButton}
                 onClick={actions.onEdit}
               >
+                <InboxIcon name="edit" />
                 {t('leads.edit')}
+              </button>
+            )}
+            {declineHref ? (
+              <a
+                href={declineHref}
+                className="txt-link"
+                style={{ ...s.linkButton, ...s.declineLink }}
+                onClick={() => actions.onDeclined(item, true)}
+              >
+                <InboxIcon name="close" />
+                {t('leads.decline')}
+              </a>
+            ) : (
+              <button
+                type="button"
+                className="txt-link"
+                style={{ ...s.linkButton, ...s.declineLink }}
+                onClick={() => actions.onDeclined(item, false)}
+              >
+                <InboxIcon name="close" />
+                {t('leads.decline')}
               </button>
             )}
           </div>
@@ -466,6 +490,68 @@ export function InboxDetail({
         {isLead && (noteOpen || !!item.lead.internalNotes) && (
           <LeadNote key={item.id} lead={item.lead} c={c} />
         )}
+      </article>
+
+      <div style={s.pair} className="ld-pair">
+        <section style={s.side} aria-labelledby="ld-client-title">
+          <h3 id="ld-client-title" style={s.sideTitle}>
+            {t('leads.client.title')}
+          </h3>
+          <dl style={s.dl}>
+            {f.email && (
+              <div>
+                <dt style={s.dt}>{t('leads.client.email')}</dt>
+                <dd style={s.dd}>
+                  <a href={`mailto:${f.email}`} className="txt-link" style={s.ddLink}>
+                    {f.email}
+                  </a>
+                </dd>
+              </div>
+            )}
+            {f.phone && (
+              <div>
+                <dt style={s.dt}>{t('leads.client.phone')}</dt>
+                <dd style={s.dd}>
+                  <a href={`tel:${f.phone}`} className="txt-link" style={s.ddLink}>
+                    {f.phone}
+                  </a>
+                </dd>
+              </div>
+            )}
+            {sourceKey && (
+              <div>
+                <dt style={s.dt}>{t('leads.client.source')}</dt>
+                <dd style={s.dd}>{t(sourceKey)}</dd>
+              </div>
+            )}
+            {f.location && (
+              <div>
+                <dt style={s.dt}>{t('leads.client.location')}</dt>
+                <dd style={s.dd}>{f.location}</dd>
+              </div>
+            )}
+          </dl>
+        </section>
+
+        <section style={s.side} aria-labelledby="ld-activity-title">
+          <h3 id="ld-activity-title" style={s.sideTitle}>
+            {t('leads.activity.title')}
+          </h3>
+          <ol style={s.events}>
+            {events.map((e, i) => (
+              <li key={`${e.kind}:${e.at}`} style={s.event}>
+                <span
+                  aria-hidden
+                  style={{ ...s.eventDot, background: i === 0 ? c.chartAccent : c.borderActive }}
+                />
+                <div style={{ minWidth: 0 }}>
+                  {e.kind === 'received' ? received : t(ACTIVITY_LABEL_KEY[e.kind])}
+                  <div style={s.eventAt}>{format.dateTime(e.at)}</div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
       </div>
 
       {item.group === 'reply' && isPhone && <div style={s.stickyBar}>{replyButtons}</div>}
@@ -556,45 +642,5 @@ function LeadNote({ lead, c }: { lead: Lead; c: Colors }) {
       </span>
       {error && <Alert tone="danger">{error}</Alert>}
     </div>
-  );
-}
-
-function CalendarIcon() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-      style={{ flexShrink: 0 }}
-    >
-      <rect x="3" y="4.5" width="18" height="16" rx="2.5" />
-      <path d="M3 9.5h18M8 2.5v4M16 2.5v4" />
-    </svg>
-  );
-}
-
-function CameraIcon() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-      style={{ flexShrink: 0 }}
-    >
-      <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
-      <circle cx="12" cy="13.5" r="3.5" />
-    </svg>
   );
 }

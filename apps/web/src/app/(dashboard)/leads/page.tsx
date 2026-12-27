@@ -24,7 +24,16 @@ import { InboxList, budgetOf, occasionOf } from './InboxList';
 import { InboxDetail } from './InboxDetail';
 import { useLeadActions } from './useLeadActions';
 import { useDeferredStatus } from './useDeferredStatus';
-import { buildInbox, factsOf, type InboxItem, type PendingStatus } from './leads.inbox';
+import {
+  buildInbox,
+  factsOf,
+  itemsIn,
+  openingTab,
+  tabOf,
+  type InboxItem,
+  type InboxTab,
+  type PendingStatus,
+} from './leads.inbox';
 import { inquiryDisplayName, type Inquiry } from './inquiryTypes';
 
 /** Stable while a query has no data, so the memos below do not recompute every render. */
@@ -101,7 +110,6 @@ function LeadsView() {
   );
 
   const [search, setSearch] = useState('');
-  const [closedOpen, setClosedOpen] = useState(false);
   const now = useMemo(() => new Date(), []);
   const inbox = useMemo(
     () =>
@@ -122,25 +130,44 @@ function LeadsView() {
   const isPhone = useMediaQuery('(max-width: 640px)');
   const [mobilePane, setMobilePane] = useState<'list' | 'detail'>('list');
 
-  // Deep-link (?selected=<leadId>) — the dashboard and the bell link to leads.
   const [selected, setSelected] = useState<string | null>(null);
+  // Null until the photographer picks a tab: the inbox opens on the one that
+  // needs them, which is only known once the requests have loaded.
+  const [chosenTab, setChosenTab] = useState<InboxTab | null>(null);
+  const tab = chosenTab ?? openingTab(inbox);
+
+  // A request opened from elsewhere — a deep link (?selected=<leadId>, from the
+  // dashboard and the bell) or one just added. Its tab opens with it, once it
+  // is in the list; after that the tabs are the photographer's again.
+  const [opening, setOpening] = useState<string | null>(null);
   useEffect(() => {
     const sel = searchParams.get('selected');
-    if (sel) setSelected(`lead:${sel}`);
+    if (sel) setOpening(`lead:${sel}`);
   }, [searchParams]);
 
-  // The selection, or the first request waiting for an answer.
-  const all = useMemo(() => [...inbox.reply, ...inbox.waiting, ...inbox.closed], [inbox]);
-  const current: InboxItem | null = useMemo(
-    () => all.find((i) => keyOf(i) === selected) ?? all[0] ?? null,
-    [all, selected]
-  );
-  // A deep link to a closed request opens the closed group so the row is visible.
+  const all = useMemo(() => itemsIn(inbox, 'all'), [inbox]);
   useEffect(() => {
-    if (current?.group === 'closed') setClosedOpen(true);
-  }, [current?.group]);
+    const item = opening && all.find((i) => keyOf(i) === opening);
+    if (!item) return;
+    setSelected(opening);
+    setChosenTab(tabOf(item));
+    setOpening(null);
+  }, [opening, all]);
+
+  // The selection wherever it has moved to, so a request just answered stays
+  // open (its note, the undo) though it left the tab; else the tab's first.
+  const current: InboxItem | null = useMemo(
+    () => all.find((i) => keyOf(i) === selected) ?? itemsIn(inbox, tab)[0] ?? null,
+    [all, inbox, selected, tab]
+  );
+
+  function openTab(next: InboxTab) {
+    setChosenTab(next);
+    if (!itemsIn(inbox, next).some((i) => keyOf(i) === selected)) setSelected(null);
+  }
 
   function move(item: InboxItem, status: PendingStatus['status'], viaDraft: boolean) {
+    setSelected(keyOf(item));
     const change: PendingStatus = { kind: item.kind, id: item.id, status };
     schedule(change);
     const name = factsOf(item).name;
@@ -251,7 +278,7 @@ function LeadsView() {
             actions.closeAdd();
             // Open the new lead so it is visible without hunting through the
             // list — useCreateLead has already re-read the inbox.
-            setSelected(`lead:${created.id}`);
+            setOpening(`lead:${created.id}`);
           }}
         />
       )}
@@ -314,8 +341,19 @@ function LeadsView() {
         >
           <style>{`
             @media (hover: hover) {
-              .ld-row:not([aria-current]):hover { background: var(--ld-row-hover); }
+              .ld-row:not([aria-current]):hover { background: var(--ld-row-hover) !important; }
+              .ld-tab[aria-pressed='false']:hover { color: ${c.text} !important; }
               .txt-link:hover { color: ${c.text} !important; text-decoration: underline !important; }
+            }
+            .ld-tabs::-webkit-scrollbar { display: none; }
+            /* "in 8 days" reads inside a sentence elsewhere; on its own line it
+               starts with a capital, in either language. */
+            .ld-cap::first-letter { text-transform: uppercase; }
+            /* The cards go by the pane's width, not the window's: it is narrow
+               beside the list on a laptop and wide on its own on a tablet. */
+            .ld-detail { container-type: inline-size; }
+            @container (max-width: 520px) {
+              .ld-facts, .ld-pair { grid-template-columns: minmax(0, 1fr) !important; }
             }
           `}</style>
           <div
@@ -339,12 +377,13 @@ function LeadsView() {
                 selectedKey={current ? keyOf(current) : null}
                 onSelect={(item) => {
                   setSelected(keyOf(item));
+                  setChosenTab(tab);
                   if (isNarrow) setMobilePane('detail');
                 }}
                 search={search}
                 onSearch={setSearch}
-                closedOpen={closedOpen}
-                onToggleClosed={() => setClosedOpen((o) => !o)}
+                tab={tab}
+                onTab={openTab}
                 now={now}
                 s={ins}
               />
@@ -353,12 +392,12 @@ function LeadsView() {
 
           <div
             style={{
-              ...s.detailPanel,
+              minWidth: 0,
               ...(isNarrow && mobilePane === 'list' ? { display: 'none' } : {}),
             }}
           >
             {isNarrow && (
-              <div style={{ padding: '16px 20px 0' }}>
+              <div style={{ padding: '0 0 8px 12px' }}>
                 <MobilePaneBack
                   label={t('leads.backToList')}
                   style={s.backButton}
@@ -367,7 +406,7 @@ function LeadsView() {
               </div>
             )}
             {loading ? (
-              <div style={s.emptyState}>{t('leads.loadingDetails')}</div>
+              <div style={{ ...s.detailPanel, ...s.emptyState }}>{t('leads.loadingDetails')}</div>
             ) : current ? (
               <InboxDetail
                 key={keyOf(current)}
@@ -395,7 +434,7 @@ function LeadsView() {
                 }}
               />
             ) : (
-              <div style={s.emptyState}>
+              <div style={{ ...s.detailPanel, ...s.emptyState }}>
                 <div style={{ fontSize: '0.95rem', fontWeight: 600, color: c.text }}>
                   {search ? t('leads.empty.noMatchTitle') : t('leadDetail.noneSelectedTitle')}
                 </div>

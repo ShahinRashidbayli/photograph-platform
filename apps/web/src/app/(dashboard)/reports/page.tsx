@@ -190,7 +190,6 @@ function Report({ data }: { data: Analytics }) {
       >
         <AreaChart
           labels={months}
-          titles={months}
           values={values}
           solidThrough={solidThrough}
           showAhead={showAhead}

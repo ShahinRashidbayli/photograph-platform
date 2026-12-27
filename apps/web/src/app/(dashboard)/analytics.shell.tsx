@@ -496,7 +496,7 @@ export function BarTable({
                 <div style={{ height: 6, borderRadius: 999, background: c.borderSoft }}>
                   <div
                     style={{
-                      // As in RankedBars: a small value keeps 2px, nothing draws nothing.
+                      // As in RankedBars: a small value keeps 2%, nothing draws nothing.
                       width: `${row.share === 0 ? 0 : Math.max(2, row.share * 100)}%`,
                       height: '100%',
                       borderRadius: 999,

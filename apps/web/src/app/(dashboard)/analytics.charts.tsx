@@ -95,7 +95,6 @@ const VIEW_WIDTH = 1000;
  */
 export function AreaChart({
   labels,
-  titles,
   values,
   solidThrough = values.length,
   showAhead = false,
@@ -107,10 +106,8 @@ export function AreaChart({
   tickFormat,
   height = 240,
 }: {
-  /** Axis label for each month, short. */
+  /** Each month's short name, for the axis and the tooltip. */
   labels: string[];
-  /** The month in full, for the tooltip. */
-  titles: string[];
   /** This year, one value a month. */
   values: number[];
   /** How many months, from January, are behind us and drawn solid. */
@@ -290,9 +287,9 @@ export function AreaChart({
           {/* One hit area a month, far wider than the line: the handlers only
               pick the month the tooltip names. */}
           <div style={{ position: 'absolute', inset: 0, display: 'flex' }}>
-            {titles.map((title, i) => (
+            {labels.map((label, i) => (
               <div
-                key={title}
+                key={label}
                 style={{ flex: 1 }}
                 onMouseEnter={() => setHover(i)}
                 onMouseLeave={() => setHover(null)}
@@ -321,7 +318,7 @@ export function AreaChart({
                 zIndex: 3,
               }}
             >
-              <div style={{ fontWeight: 600, color: c.text, marginBottom: 4 }}>{titles[hover]}</div>
+              <div style={{ fontWeight: 600, color: c.text, marginBottom: 4 }}>{labels[hover]}</div>
               {shownValue(hover) !== undefined && (
                 <TooltipRow
                   color={c.chartAccent}
@@ -346,7 +343,7 @@ export function AreaChart({
         <div style={{ display: 'flex', marginTop: 6 }} aria-hidden="true">
           {labels.map((label, i) => (
             <div
-              key={titles[i]}
+              key={label}
               style={{
                 flex: 1,
                 textAlign: 'center',
@@ -525,7 +522,7 @@ export function RankedBars({
           <div style={{ height: 8, background: c.borderSoft, borderRadius: 999 }}>
             <div
               style={{
-                // As in ColumnChart: a small value keeps 2px, nothing draws nothing.
+                // A small value keeps 2% so it stays visible; nothing draws nothing.
                 width: `${row.value === 0 ? 0 : Math.max(2, (row.value / max) * 100)}%`,
                 height: '100%',
                 background: row.color ?? c.chartCurrent,

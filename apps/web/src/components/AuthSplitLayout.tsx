@@ -43,6 +43,12 @@ interface AuthSplitLayoutProps {
    * like the same page.
    */
   visualImage?: string;
+  /**
+   * Where the photo is anchored when the panel crops it (`background-position`).
+   * The default suits the default photo, whose photographer stands right of
+   * centre; a page passing its own `visualImage` passes the anchor for it.
+   */
+  visualPosition?: string;
   /** Max width of the centred form content. Register needs a touch more. */
   contentMaxWidth?: number;
 }
@@ -50,7 +56,7 @@ interface AuthSplitLayoutProps {
 // Photography visuals for the brand panel, shipped in /public so they load with
 // no external request.
 // Credited, with the landing page's photographs, in `app/_landing/stock.ts`.
-const VISUAL_IMAGE = '/brand/auth-photographer.webp';
+const VISUAL_IMAGE = '/brand/auth-photographer-forest.webp';
 
 /**
  * "Your *studio*, …" → the starred word in the display face, the way the
@@ -76,6 +82,7 @@ export function AuthSplitLayout({
   visualTitle,
   visualSubtitle,
   visualImage = VISUAL_IMAGE,
+  visualPosition = '70% 30%',
   contentMaxWidth = 400,
 }: Readonly<AuthSplitLayoutProps>) {
   const { theme } = useThemeStore();
@@ -123,21 +130,20 @@ export function AuthSplitLayout({
           // A neutral darkroom scrim over the photo (multi-background: the
           // gradients paint on top, the image underneath). It used to be a
           // violet wash, which tinted a photography product's one photograph
-          // purple. Weighted darker on the left — where the logo, headline and
-          // footer sit — and toward the bottom so the footer stays legible; the
-          // right side is left almost clear so the photograph reads as itself.
-          // If the image is ever missing, the scrim alone still reads as a
-          // finished panel. The landing hero's charcoal (#1C1A17), so the two
-          // pages are one room.
+          // purple. Weighted toward the bottom, where the headline and the
+          // footer sit, and a little toward the left; above that the photograph
+          // is only dimmed, so the panel reads as an evening frame rather than a
+          // bright one beside a dark form. If the image is ever missing, the
+          // scrim alone still reads as a finished panel. The landing hero's
+          // charcoal (#1C1A17), so the two pages are one room.
           background:
-            'linear-gradient(100deg, rgba(28,26,23,0.82) 0%, rgba(28,26,23,0.55) 40%, rgba(28,26,23,0.15) 75%, rgba(28,26,23,0.05) 100%),' +
-            'linear-gradient(0deg, rgba(28,26,23,0.78) 0%, transparent 40%),' +
+            'linear-gradient(0deg, rgba(28,26,23,0.94) 0%, rgba(28,26,23,0.72) 28%, rgba(28,26,23,0.2) 58%, transparent 75%),' +
+            'linear-gradient(100deg, rgba(28,26,23,0.45) 0%, transparent 60%),' +
+            'linear-gradient(rgba(28,26,23,0.32), rgba(28,26,23,0.32)),' +
             '#1C1A17 ' +
             `url('${visualImage}')`,
           backgroundSize: 'cover',
-          // Left of centre, so the subject of the photograph lands on the panel's
-          // clear right side and the headline on the left sits on the scrim.
-          backgroundPosition: '6% center',
+          backgroundPosition: visualPosition,
         }}
       >
         {/* Brand */}
@@ -147,57 +153,60 @@ export function AuthSplitLayout({
           </Link>
         </div>
 
-        {/* Headline */}
-        <div style={{ position: 'relative', zIndex: 1, maxWidth: 420 }}>
-          <h1
-            style={{
-              fontSize: '2.5rem',
-              fontWeight: 500,
-              lineHeight: 1.06,
-              letterSpacing: '-0.035em',
-              margin: '0 0 14px 0',
-              // A title may carry its own line break ("Your photos,\nyour moments").
-              whiteSpace: 'pre-line',
-            }}
-          >
-            {withAccent(visualTitle)}
-          </h1>
-          <p
-            style={{
-              fontSize: '1rem',
-              lineHeight: 1.6,
-              margin: 0,
-              color: '#BDB5A8',
-            }}
-          >
-            {visualSubtitle}
-          </p>
-        </div>
+        {/* Headline and footer sit together at the foot of the panel, on the
+            densest part of the scrim, leaving the photograph above them. */}
+        <div style={{ position: 'relative', zIndex: 1 }}>
+          <div style={{ maxWidth: 440, marginBottom: 44 }}>
+            <h1
+              style={{
+                fontSize: '2.5rem',
+                fontWeight: 500,
+                lineHeight: 1.06,
+                letterSpacing: '-0.035em',
+                margin: '0 0 14px 0',
+                // A title may carry its own line break ("Your photos,\nyour moments").
+                whiteSpace: 'pre-line',
+              }}
+            >
+              {withAccent(visualTitle)}
+            </h1>
+            <p
+              style={{
+                fontSize: '1rem',
+                lineHeight: 1.6,
+                margin: 0,
+                color: '#BDB5A8',
+              }}
+            >
+              {visualSubtitle}
+            </p>
+          </div>
 
-        {/* Footer — legal links keep Impressum/Datenschutz within two clicks of
+          {/* Footer — legal links keep Impressum/Datenschutz within two clicks of
             every page, as required for a German commercial site. */}
-        <div
-          style={{
-            position: 'relative',
-            zIndex: 1,
-            fontSize: '0.82rem',
-            color: '#A69E91',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: '6px 14px',
-          }}
-        >
-          <span>© {new Date().getFullYear()} Fotolio</span>
-          {[
-            { href: '/impressum', label: 'Impressum' },
-            { href: '/datenschutz', label: 'Datenschutz' },
-            { href: '/agb', label: 'AGB' },
-          ].map((l) => (
-            <Link key={l.href} href={l.href} style={{ color: '#BDB5A8', textDecoration: 'none' }}>
-              {l.label}
-            </Link>
-          ))}
+          <div
+            style={{
+              fontSize: '0.82rem',
+              color: '#A69E91',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: '6px 14px',
+              paddingTop: 20,
+              borderTop: '1px solid rgba(246, 241, 233, 0.14)',
+            }}
+          >
+            <span>© {new Date().getFullYear()} Fotolio</span>
+            {[
+              { href: '/impressum', label: 'Impressum' },
+              { href: '/datenschutz', label: 'Datenschutz' },
+              { href: '/agb', label: 'AGB' },
+            ].map((l) => (
+              <Link key={l.href} href={l.href} style={{ color: '#BDB5A8', textDecoration: 'none' }}>
+                {l.label}
+              </Link>
+            ))}
+          </div>
         </div>
       </aside>
 

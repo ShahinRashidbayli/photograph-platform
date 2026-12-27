@@ -21,11 +21,13 @@ const THEME_MAP = {
     text: '#111827',
     stroke: 'transparent',
   },
+  // A solid paper badge, the light one inverted. It used to be an 8% white
+  // tint, so on a dark ground the "F" floated with no tile around it.
   dark: {
-    badge: 'rgba(255, 255, 255, 0.08)',
-    glyph: '#FFFFFF',
+    badge: '#F6F1E9',
+    glyph: '#1C1A17',
     text: '#F3F4F6',
-    stroke: 'rgba(255, 255, 255, 0.16)',
+    stroke: 'transparent',
   },
 } as const;
 

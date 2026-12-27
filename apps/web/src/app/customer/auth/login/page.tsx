@@ -355,6 +355,9 @@ function CustomerLoginInner() {
       // The result rather than the gear: a client cares about their photos.
       // The photographer sign-in keeps the camera.
       visualImage="/brand/auth-client.webp"
+      // Left of centre, so the couple lands on the panel's right side and the
+      // headline on the left sits on the scrim.
+      visualPosition="6% center"
       visualTitle={t('customerLogin.visualTitle')}
       visualSubtitle={t('customerLogin.visualSubtitle')}
     >

@@ -112,13 +112,17 @@ export const STOCK = {
     source: `${COMMONS}Wedding_day_shoes_(Unsplash).jpg`,
   },
   // ── The sign-in pages' brand panel (components/AuthSplitLayout.tsx), credited here with the rest ───
+  // Not a photograph: an image generated with a Google AI tool (the original
+  // file carries Google's C2PA manifest, digital source type
+  // `trainedAlgorithmicMedia`). The WebP drops that manifest, so the Impressum
+  // says it instead — an AI image of a person should not pass as a photo.
   authPhotographer: {
-    src: '/brand/auth-photographer.webp',
-    width: 1600,
-    height: 1067,
-    by: 'Evan Kirby',
-    licence: 'CC0',
-    source: `${COMMONS}Fall_photographer_(Unsplash).jpg`,
+    src: '/brand/auth-photographer-forest.webp',
+    width: 896,
+    height: 1200,
+    by: 'KI-generiertes Bild',
+    licence: 'erstellt mit Google-KI',
+    source: 'Anmeldeseiten',
   },
   authClient: {
     src: '/brand/auth-client.webp',

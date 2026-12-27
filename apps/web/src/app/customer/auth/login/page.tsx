@@ -9,6 +9,7 @@ import { extractApiError, httpStatus } from '@/lib/helpers';
 import { isRateLimited, retryAfterSeconds } from '@/lib/rate-limit';
 import { useRetryWait, useWaitText } from '@/lib/useRetryWait';
 import {
+  CLIENT_LOGIN,
   CUSTOMER_HOME,
   PHOTOGRAPHER_LOGIN,
   SUBDOMAIN_PATTERN,
@@ -345,9 +346,11 @@ function CustomerLoginInner() {
 
   return (
     <AuthSplitLayout
-      crossLink={{
-        href: withPreservedNext(PHOTOGRAPHER_LOGIN, `?${searchParams}`),
-        label: t('customerLogin.photographerSignIn'),
+      audienceSwitch={{
+        current: 'client',
+        studioHref: withPreservedNext(PHOTOGRAPHER_LOGIN, `?${searchParams}`),
+        // This page: the whole query, so the studio hint (`?subdomain=`) survives.
+        clientHref: searchParams.toString() ? `${CLIENT_LOGIN}?${searchParams}` : CLIENT_LOGIN,
       }}
       // The result rather than the gear: a client cares about their photos.
       // The photographer sign-in keeps the camera.

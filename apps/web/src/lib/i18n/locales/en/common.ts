@@ -11,6 +11,9 @@ export const common = {
   'auth.emailPlaceholder': 'you@example.com',
   'auth.showPassword': 'Show password',
   'auth.hidePassword': 'Hide password',
+  'auth.audienceLabel': 'Sign in as',
+  'auth.audienceStudio': 'Studio',
+  'auth.audienceClient': 'Client portal',
 
   // ── Waiting out a rate limit / lockout ────────────────────────────────────
   // Interpolated into the messages that report a 429, so a refusal says how

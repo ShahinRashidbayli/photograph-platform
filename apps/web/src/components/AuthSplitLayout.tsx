@@ -4,7 +4,9 @@ import { FotolioLogo } from '@/components/FotolioLogo';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { lpDisplay, lpSans } from '@/app/_landing/fonts';
-import { fonts, getColors } from '@/lib/design-tokens';
+import { getAuthStyles } from '@/app/(auth)/auth.styles';
+import { fonts, getColors, radius } from '@/lib/design-tokens';
+import { useTranslation } from '@/lib/i18n';
 import { useThemeStore } from '@/store/themeStore';
 import Link from 'next/link';
 import { useEffect, type ReactNode } from 'react';
@@ -13,6 +15,13 @@ interface AuthSplitLayoutProps {
   children: ReactNode;
   /** Optional cross-link shown in the top-right of the form column. */
   crossLink?: { href: string; label: string };
+  /**
+   * The two sign-ins — studio and client portal — as one switch above the
+   * form. It replaces the top-right cross-link on those two pages: there it sat
+   * between the language and theme pills and read as one more preference, so a
+   * client who had typed the platform address in never found their way in.
+   */
+  audienceSwitch?: { current: 'studio' | 'client'; studioHref: string; clientHref: string };
   /**
    * Headline + supporting line rendered over the branded visual panel.
    *
@@ -63,6 +72,7 @@ function withAccent(title: string): ReactNode[] {
 export function AuthSplitLayout({
   children,
   crossLink,
+  audienceSwitch,
   visualTitle,
   visualSubtitle,
   visualImage = VISUAL_IMAGE,
@@ -95,9 +105,10 @@ export function AuthSplitLayout({
     >
       {/* ── Left: branded photography visual ─────────────────────────── */}
       {/* The brand panel speaks the landing page's language — its faces, its
-          charcoal room, its one gold word — because it is the step between
+          charcoal room, its one orange word — because it is the step between
           that page and the app. The form column on the right stays the app's
-          (Geist, ink on paper): it is what the dashboard looks like next. */}
+          (Geist, its surfaces and themes): it is what the dashboard looks like
+          next. Only its action and links carry the landing's orange. */}
       <aside
         className={`auth-visual ${lpSans.variable} ${lpDisplay.variable}`}
         style={{
@@ -242,19 +253,90 @@ export function AuthSplitLayout({
           </div>
         </div>
 
-        {/* Centred form content */}
+        {/* Centred form content. Under the audience switch it is pinned to a
+            fixed height instead of centred: the two sign-in forms differ in
+            length, so centring moved the switch under the cursor that had
+            just clicked it. */}
         <div
+          className={audienceSwitch ? 'auth-form-pinned' : undefined}
           style={{
             flex: 1,
             display: 'flex',
-            alignItems: 'center',
+            alignItems: audienceSwitch ? 'flex-start' : 'center',
             justifyContent: 'center',
             padding: '24px 28px 56px',
           }}
         >
-          <div style={{ width: '100%', maxWidth: contentMaxWidth }}>{children}</div>
+          <div style={{ width: '100%', maxWidth: contentMaxWidth }}>
+            {audienceSwitch && <AudienceSwitch {...audienceSwitch} />}
+            {children}
+          </div>
         </div>
       </main>
     </div>
+  );
+}
+
+/**
+ * Two links, not tabs: the client sign-in is its own page and its own flow (a
+ * studio and an emailed code, no password), so each half navigates rather than
+ * swapping a form in place. `aria-current` marks the page you are on.
+ */
+function AudienceSwitch({
+  current,
+  studioHref,
+  clientHref,
+}: Readonly<NonNullable<AuthSplitLayoutProps['audienceSwitch']>>) {
+  const { theme } = useThemeStore();
+  const c = getColors(theme);
+  const { accent } = getAuthStyles(theme);
+  const { t } = useTranslation();
+
+  const items = [
+    { key: 'studio', href: studioHref, label: t('auth.audienceStudio') },
+    { key: 'client', href: clientHref, label: t('auth.audienceClient') },
+  ] as const;
+
+  return (
+    <nav
+      aria-label={t('auth.audienceLabel')}
+      style={{
+        display: 'grid',
+        gridTemplateColumns: '1fr 1fr',
+        gap: 4,
+        padding: 4,
+        marginBottom: 32,
+        border: `1px solid ${c.border}`,
+        borderRadius: `calc(${radius.control} + 4px)`,
+        background: c.surfaceAlt,
+      }}
+    >
+      {items.map((item) => {
+        const active = item.key === current;
+        return (
+          <Link
+            key={item.key}
+            href={item.href}
+            aria-current={active ? 'page' : undefined}
+            style={{
+              padding: '9px 12px',
+              textAlign: 'center',
+              fontSize: '0.88rem',
+              fontWeight: 600,
+              borderRadius: radius.control,
+              textDecoration: 'none',
+              border: `1px solid ${active ? accent : 'transparent'}`,
+              // On dark, `surface` is a step off `surfaceAlt` that the eye
+              // barely separates; the active fill needs the stronger step.
+              background: active ? (c.isDark ? c.surfaceActive : c.surface) : 'transparent',
+              color: active ? c.text : c.textMuted,
+              boxShadow: active ? c.shadowRaised : 'none',
+            }}
+          >
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

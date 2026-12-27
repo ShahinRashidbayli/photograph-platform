@@ -1897,8 +1897,6 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
   }
   .lp-nav-links {
     justify-content: center;
-  }
-  .lp-nav-links {
     gap: 20px;
   }
   .lp-de {

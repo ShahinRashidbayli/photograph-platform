@@ -275,7 +275,6 @@ export function getDetailStyles(c: Colors) {
       marginBottom: space.lg,
       flexWrap: 'wrap',
     },
-    sectionTitleRow: { display: 'flex', alignItems: 'center', gap: space.sm },
     h3: { margin: 0, fontSize: fontSize.lg, fontWeight: 600, color: c.text },
     body: { margin: 0, fontSize: fontSize.md, color: c.textMuted, lineHeight: leading.normal },
     bodyStrong: { margin: 0, fontSize: fontSize.md, fontWeight: 500, color: c.text },

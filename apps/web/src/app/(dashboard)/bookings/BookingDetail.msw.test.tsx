@@ -155,6 +155,28 @@ describe('BookingDetail', () => {
     expect(screen.getByRole('menuitem', { name: 'Mark completed' })).toBeInTheDocument();
   });
 
+  /** Money past due gets the strip under the header, dated by its oldest unpaid invoice. */
+  it('puts an overdue payment under the header with its due date and a way to write', async () => {
+    fakeInvoices([{ ...openInvoice, overdue: true, dueDate: '2026-11-01' } as Invoice]);
+    renderDetail(booking({ paymentState: 'OVERDUE', uncollectedCents: 70_000 }));
+
+    expect(await screen.findByText(/€700\.00 was due on/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Email client' })).toHaveAttribute(
+      'href',
+      'mailto:sophie@example.test'
+    );
+  });
+
+  it('shows no overdue strip for a cancelled booking', async () => {
+    fakeInvoices([openInvoice]);
+    renderDetail(
+      booking({ status: 'CANCELLED', paymentState: 'OVERDUE', uncollectedCents: 70_000 })
+    );
+
+    expect(await screen.findByRole('heading', { name: 'Sophie & Luca Bauer' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Email client' })).toBeNull();
+  });
+
   /** The gallery section and the progress line agree: a passed date alone is no shoot. */
   it('does not call the shoot done for a confirmed booking whose date has passed', async () => {
     fakeInvoices([]);

@@ -96,6 +96,7 @@ export const bookings = {
   'bookings.attention.contractUnsigned': 'Contract not signed',
   'bookings.list.open': '{amount} open',
   'bookings.list.overdue': '{amount} overdue',
+  'bookings.overdue.label': 'Payment overdue:',
   'bookings.overdue.dueOn': '{amount} was due on {date}.',
   'bookings.overdue.open': '{amount} is still open.',
   'bookings.overdue.email': 'Email client',

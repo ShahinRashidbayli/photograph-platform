@@ -87,6 +87,7 @@ export const bookings: Record<keyof EnBookings, string> = {
   'bookings.attention.contractUnsigned': 'Vertrag nicht unterschrieben',
   'bookings.list.open': '{amount} offen',
   'bookings.list.overdue': '{amount} überfällig',
+  'bookings.overdue.label': 'Zahlung überfällig:',
   'bookings.overdue.dueOn': '{amount} war am {date} fällig.',
   'bookings.overdue.open': '{amount} sind noch offen.',
   'bookings.overdue.email': 'Kunden anschreiben',

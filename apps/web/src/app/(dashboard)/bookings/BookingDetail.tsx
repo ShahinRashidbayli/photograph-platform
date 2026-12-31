@@ -287,7 +287,7 @@ export function BookingDetail({
           <div style={s.banner}>
             <WarningIcon />
             <span style={s.bannerText}>
-              <strong style={{ fontWeight: 600 }}>{t('bookings.attention.overdue')}:</strong>{' '}
+              <strong style={{ fontWeight: 600 }}>{t('bookings.overdue.label')}</strong>{' '}
               {overdueSince
                 ? t('bookings.overdue.dueOn', {
                     amount: format.eurExact(uncollected),

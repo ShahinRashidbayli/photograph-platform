@@ -35,7 +35,7 @@ permissions:
 #   test-web─┘
 #
 #   test-api ─┐
-#   test-web ─┼──► quality ──► quality-comment   (PRs and main; report only)
+#   test-web ─┼──► quality ──► quality-comment   (PRs, release/*, main; report)
 #   osv      ─┘
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -317,13 +317,13 @@ jobs:
   # key and download, which made it too slow and flaky for a pull request; it
   # ran weekly in security-audit.yml, which this replaced.
   #
-  # On a pull request it scans the merge commit and the main it lands on, in
+  # On a pull request it scans the merge commit and the branch it lands on, in
   # this one job against one advisory database, and fails only on a high or
   # critical advisory the pull request adds (tools/quality/osv-gate.mjs). The
-  # advisories already on main are counted and named in the code-quality
-  # report, and one published overnight lands on both sides, so this check is
-  # never red for something the pull request did not bring in. On a release
-  # branch or main it scans once, for the report's baseline.
+  # advisories already on that branch are counted and named in the
+  # code-quality report, and one published overnight lands on both sides, so
+  # this check is never red for something the pull request did not bring in.
+  # On a release branch or main it scans once, for the report's baseline.
   #
   # Resolving pom.xml fetches parent POMs from the repositories the POM names,
   # so a pull request's POM decides where this job connects. It holds a
@@ -366,7 +366,7 @@ jobs:
           "$RUNNER_TEMP/osv-scanner" scan source -r . --format json \
             --output-file "$RUNNER_TEMP/osv/head.json" || [ $? -eq 1 ]
 
-      - name: Scan main
+      - name: Scan the branch it lands on
         if: github.event_name == 'pull_request'
         run: |
           git rev-parse HEAD^1 > "$RUNNER_TEMP/osv/base-commit"
@@ -517,14 +517,14 @@ jobs:
 
   # ── 8. CODE QUALITY REPORT ─────────────────────────────────
   # Security, duplication, dead code, static state, complexity and coverage as
-  # numbers, compared with main and posted on the pull request. Report only:
-  # nothing in it fails a build until we have watched the numbers long enough
-  # to choose which ones should. The one security gate is its own check, the
-  # dependency scan (job 5c); ADR 007 has the policy.
+  # numbers, compared with the branch the pull request lands on and posted on
+  # it. Report only: nothing in it fails a build until we have watched the
+  # numbers long enough to choose which ones should. The one security gate is
+  # its own check, the dependency scan (job 5c); ADR 007 has the policy.
   #
   #   security      CodeQL    open code scanning alerts (default setup, run by
-  #                           GitHub, not this workflow). Alerts already on
-  #                           main are counted, never described: the
+  #                           GitHub, not this workflow). Alerts already
+  #                           merged are counted, never described: the
   #                           repository, its artifacts and the comment are
   #                           public. Only an alert the PR adds is named.
   #                 OSV       dependency advisories, from job 5c, named
@@ -535,11 +535,12 @@ jobs:
   #   complexity    PMD       methods at cognitive complexity 15 or more
   #   coverage      JaCoCo, Jest, from the test jobs above
   #
-  # The baseline is the metrics.json the last green run on main uploaded. A
-  # pull request runs on its merge commit with main, so "main" in the report
-  # is the code the pull request lands on. The security rows compare with main
-  # as read in this same run instead: the stored baseline can be days old, and
-  # an advisory or alert from since then is not the pull request's.
+  # The baseline is the metrics.json the last green push run on the branch
+  # the pull request lands on uploaded (BASE_BRANCH below: the release
+  # branch, or main for a release or hotfix PR). The report's column is named
+  # after that branch. The security rows compare with it as read in this same
+  # run instead: the stored baseline can be days old, and an advisory or alert
+  # from since then is not the pull request's.
   #
   # Tools and rules: tools/quality/ (pinned in its own lockfile, outside the
   # npm workspaces, so installing them never touches the app's lockfile) and

@@ -1,6 +1,8 @@
 package com.photographplatform.api.auth.service;
 
+import com.photographplatform.api.auth.repository.RefreshTokenRepository;
 import com.photographplatform.api.auth.repository.UserRepository;
+import com.photographplatform.api.common.logging.LogFields;
 import com.photographplatform.api.common.security.TokenRevocationCheck;
 import java.time.Clock;
 import java.time.Duration;
@@ -9,6 +11,7 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,6 +51,15 @@ import org.springframework.transaction.annotation.Transactional;
  * revoked session — possibly an attacker's — keep working for a day. The
  * fallback is a primary-key lookup, so a Redis outage degrades latency here
  * rather than correctness.
+ *
+ * <h2>Two scopes: the user, and one session</h2>
+ * The instant above revokes everything a user holds — signing out on all
+ * devices, and a password reset. Signing out on one device must leave the
+ * others alone, so every sign-in is also a <em>session</em>: an id its refresh
+ * tokens carry through rotation and its access tokens carry as {@code sid}.
+ * {@link #endSession} marks that session's refresh tokens ended, and the check
+ * asks for the session as well as the user. Same write-through cache, same
+ * closed failure; the truth is {@code refresh_tokens.ended_at}.
  */
 @Component
 public class SessionRevocation implements TokenRevocationCheck {
@@ -60,15 +72,32 @@ public class SessionRevocation implements TokenRevocationCheck {
     /** Cached marker for "this user has never revoked anything", so misses are not re-queried. */
     private static final String NEVER = "0";
 
+    /** Cached markers for a session: signed out, or still open. */
+    private static final String ENDED = "1";
+    private static final String OPEN = "0";
+
     private final StringRedisTemplate redis;
     private final UserRepository userRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
     private final Clock clock;
+    /**
+     * A session's entry only has to outlive the access tokens that carry its
+     * id; past that, nothing can ask about it.
+     */
+    private final Duration sessionCacheTtl;
 
     public SessionRevocation(
-        StringRedisTemplate redis, UserRepository userRepository, Clock clock) {
+        StringRedisTemplate redis,
+        UserRepository userRepository,
+        RefreshTokenRepository refreshTokenRepository,
+        Clock clock,
+        @Value("${app.jwt.access-token-expiry-ms}") long accessTokenExpiryMs
+    ) {
         this.redis = redis;
         this.userRepository = userRepository;
+        this.refreshTokenRepository = refreshTokenRepository;
         this.clock = clock;
+        this.sessionCacheTtl = Duration.ofMillis(accessTokenExpiryMs).plusHours(1);
     }
 
     /**
@@ -108,8 +137,39 @@ public class SessionRevocation implements TokenRevocationCheck {
         LOG.info("Revoked all access tokens for user {}", userId);
     }
 
+    @Override
+    public boolean isSessionStillOpen(UUID sessionId) {
+        String cached = read(sessionKey(sessionId));
+        if (cached != null) {
+            return OPEN.equals(cached);
+        }
+        boolean ended = refreshTokenRepository.existsBySessionIdAndEndedAtIsNotNull(sessionId);
+        if (ended) {
+            write(sessionKey(sessionId), ENDED, sessionCacheTtl);
+        } else {
+            // Only if absent: a sign-out landing between the query above and
+            // this write has already cached ENDED, and a blind write of OPEN
+            // would bring the session back for the rest of the TTL.
+            writeIfAbsent(sessionKey(sessionId), OPEN);
+        }
+        return !ended;
+    }
+
+    /**
+     * Signs one session out — the device in hand — and leaves the user's other
+     * sessions alone. Its refresh tokens stop working and every access token
+     * carrying its id is refused from the next request. Database first, for
+     * the same reason as {@link #revokeAllFor}.
+     */
+    @Transactional
+    public void endSession(UUID sessionId) {
+        refreshTokenRepository.endSession(sessionId, OffsetDateTime.now(clock));
+        write(sessionKey(sessionId), ENDED, sessionCacheTtl);
+        LOG.atInfo().addKeyValue(LogFields.SESSION_ID, sessionId).log("Ended a session");
+    }
+
     private Instant revokedAtFor(UUID userId) {
-        String cached = read(userId);
+        String cached = read(key(userId));
         if (cached != null) {
             return NEVER.equals(cached) ? null : Instant.ofEpochMilli(Long.parseLong(cached));
         }
@@ -125,14 +185,13 @@ public class SessionRevocation implements TokenRevocationCheck {
         return stored.toInstant();
     }
 
-    private String read(UUID userId) {
+    private String read(String key) {
         try {
-            return redis.opsForValue().get(key(userId));
+            return redis.opsForValue().get(key);
         } catch (RuntimeException ex) {
             // Fall through to the database — see the class javadoc on why this
             // must not become "allow".
-            LOG.warn("Revocation cache unavailable for user {}; falling back to the database",
-                userId, ex);
+            LOG.warn("Revocation cache unavailable; falling back to the database", ex);
             return null;
         }
     }
@@ -146,16 +205,32 @@ public class SessionRevocation implements TokenRevocationCheck {
     }
 
     private void write(UUID userId, String value) {
+        write(key(userId), value, CACHE_TTL);
+    }
+
+    private void write(String key, String value, Duration ttl) {
         try {
-            redis.opsForValue().set(key(userId), value, CACHE_TTL);
+            redis.opsForValue().set(key, value, ttl);
         } catch (RuntimeException ex) {
             // The database already holds the truth; a cold cache only costs a
             // lookup on the next request.
-            LOG.warn("Could not update the revocation cache for user {}", userId, ex);
+            LOG.warn("Could not update the revocation cache", ex);
+        }
+    }
+
+    private void writeIfAbsent(String key, String value) {
+        try {
+            redis.opsForValue().setIfAbsent(key, value, sessionCacheTtl);
+        } catch (RuntimeException ex) {
+            LOG.warn("Could not update the revocation cache", ex);
         }
     }
 
     private String key(UUID userId) {
         return "session:revoked-before:" + userId;
+    }
+
+    private String sessionKey(UUID sessionId) {
+        return "session:ended:" + sessionId;
     }
 }

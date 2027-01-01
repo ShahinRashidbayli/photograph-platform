@@ -506,7 +506,7 @@ public class CustomerAuthService {
         auditService.logQuietly("CUSTOMER_LOGIN", "USER", user.getId(),
             tenant.getId(), user.getId(), ipAddress);
 
-        return buildAuthResult(user, tenant);
+        return buildAuthResult(user, tenant, UUID.randomUUID());
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────
@@ -522,12 +522,14 @@ public class CustomerAuthService {
         return userRepository.save(user);
     }
 
-    private AuthResult buildAuthResult(User user, Tenant tenant) {
-        String accessToken = jwtService.generateToken(user.getId(), tenant.getId(), user.getRole());
+    private AuthResult buildAuthResult(User user, Tenant tenant, UUID sessionId) {
+        String accessToken = jwtService.generateToken(
+            user.getId(), tenant.getId(), user.getRole(), sessionId);
         String rawRefresh = TokenUtils.generateSecureToken();
         refreshTokenRepository.save(new RefreshToken(
             user.getId(),
             tenant.getId(),
+            sessionId,
             TokenUtils.sha256(rawRefresh),
             OffsetDateTime.now(clock).plus(Duration.ofMillis(refreshTokenExpiryMs))
         ));

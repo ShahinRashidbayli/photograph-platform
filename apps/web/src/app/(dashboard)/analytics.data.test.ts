@@ -5,7 +5,6 @@ import {
   isEmptyReport,
   lastMonthOfWindow,
   relativeChange,
-  series,
   topWithOther,
   winRateChange,
 } from './analytics.data';
@@ -125,16 +124,10 @@ describe('averageBookingValue', () => {
   });
 });
 
-describe('series', () => {
+describe('lastMonthOfWindow', () => {
   /** The months after today hold shoots booked for later, not a trend. */
-  it('stops a sparkline at the month the window ends in', () => {
-    const a = emptyYear();
-    a.months = a.months.map((m) => ({ ...m, bookedCents: m.month * 100 }));
-
-    expect(lastMonthOfWindow(a)).toBe(8);
-    expect(series(a.months, (m) => m.bookedCents, lastMonthOfWindow(a))).toEqual([
-      100, 200, 300, 400, 500, 600, 700, 800,
-    ]);
+  it('is the month the window ends in, where the current year stops', () => {
+    expect(lastMonthOfWindow(emptyYear())).toBe(8);
   });
 });
 

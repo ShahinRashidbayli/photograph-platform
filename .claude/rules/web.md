@@ -43,8 +43,9 @@ paths:
   keeps its own `p-theme`.
 - **Visual system** (ink-on-paper, `lib/design-tokens.ts`): the UI is colourless on
   purpose — ink primary, warm graphite neutrals, colour only for status. One exception:
-  `chartAccent` (orange), for this year's series and the selected figure on Reports —
-  marks and selection only, never text, never a status. Text on a
+  `chartAccent` (orange), for this year's series and the selected figure on Reports,
+  the open tab and the selected row on Leads and Bookings, and the latest activity on
+  Leads — marks and selection only, never text, never a status. Text on a
   `primary`/`primarySolid` fill is `c.onPrimary`, never `#fff` (dark mode inverts the
   fill). Page `<h1>` spreads `pageTitle` (Geist 600, tight tracking) — never a
   hand-rolled title. The Instrument Serif face is for the public portfolio

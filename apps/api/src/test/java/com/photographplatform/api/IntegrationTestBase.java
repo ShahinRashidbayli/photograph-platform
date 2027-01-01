@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
@@ -210,6 +211,31 @@ public abstract class IntegrationTestBase {
         } catch (SQLException e) {
             throw new IllegalStateException("Cross-tenant statement failed: " + sql, e);
         }
+    }
+
+    /** A studio with nothing in it, for tests that need a tenant but not a sign-up. */
+    protected UUID seedTenant() {
+        UUID id = UUID.randomUUID();
+        executeAcrossTenants("INSERT INTO tenants (id, subdomain, owner_email) VALUES (?, ?, ?)",
+            id, "t-" + id, id + "@example.test");
+        return id;
+    }
+
+    /**
+     * An account to mint a token for. A token whose user does not exist is
+     * answered 401 before any role is looked at, so a test about roles needs
+     * the row behind it.
+     *
+     * <p>A staff account is seeded as the studio's owner, and a studio has one
+     * owner ({@code uq_users_tenant_owner}): give each staff account its own
+     * {@link #seedTenant()}.
+     */
+    protected UUID seedAccount(UUID tenantId, String role) {
+        UUID id = UUID.randomUUID();
+        executeAcrossTenants(
+            "INSERT INTO users (id, tenant_id, email, role, staff_role) VALUES (?, ?, ?, ?, ?)",
+            id, tenantId, id + "@example.test", role, "CUSTOMER".equals(role) ? null : "OWNER");
+        return id;
     }
 
     /**

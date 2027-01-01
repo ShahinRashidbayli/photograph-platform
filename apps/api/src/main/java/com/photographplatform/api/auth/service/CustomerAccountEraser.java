@@ -32,9 +32,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class CustomerAccountEraser implements PersonalDataEraser {
 
     private final UserRepository userRepository;
+    private final SessionRevocation sessionRevocation;
 
-    public CustomerAccountEraser(UserRepository userRepository) {
+    public CustomerAccountEraser(UserRepository userRepository, SessionRevocation sessionRevocation) {
         this.userRepository = userRepository;
+        this.sessionRevocation = sessionRevocation;
     }
 
     @Override
@@ -45,7 +47,10 @@ public class CustomerAccountEraser implements PersonalDataEraser {
     @Override
     public List<ErasureOutcome> erase(ErasureSubject subject) {
         Optional<User> account = customerAccount(subject);
-        account.ifPresent(userRepository::delete);
+        account.ifPresent(user -> {
+            sessionRevocation.revokeAllFor(user.getId());
+            userRepository.delete(user);
+        });
         return List.of(ErasureOutcome.deleted("customerAccounts", account.isPresent() ? 1 : 0));
     }
 

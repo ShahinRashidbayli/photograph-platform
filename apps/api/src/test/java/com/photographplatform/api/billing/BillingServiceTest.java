@@ -2,6 +2,7 @@ package com.photographplatform.api.billing;
 
 import com.photographplatform.api.audit.service.AuditService;
 import com.photographplatform.api.billing.config.BillingProperties;
+import com.photographplatform.api.billing.dto.PlanChangeRequest;
 import com.photographplatform.api.billing.dto.StartCheckoutRequest;
 import com.photographplatform.api.billing.service.BillingService;
 import com.photographplatform.api.common.config.TenantContext;
@@ -9,16 +10,24 @@ import com.photographplatform.api.common.exception.ConflictException;
 import com.photographplatform.api.common.exception.UpstreamServiceException;
 import com.photographplatform.api.entitlement.service.EntitlementService;
 import com.photographplatform.api.tenant.domain.Plan;
+import com.photographplatform.api.tenant.domain.SubscriptionStatus;
 import com.photographplatform.api.tenant.domain.Tenant;
 import com.photographplatform.api.tenant.repository.TenantRepository;
 import com.stripe.StripeClient;
 import com.stripe.exception.ApiConnectionException;
 import com.stripe.model.Customer;
+import com.stripe.model.Price;
+import com.stripe.model.Subscription;
+import com.stripe.model.SubscriptionItem;
+import com.stripe.model.SubscriptionItemCollection;
+import com.stripe.param.billingportal.SessionCreateParams;
 import com.stripe.service.CustomerService;
+import com.stripe.service.SubscriptionService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,6 +35,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -38,6 +48,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -187,7 +198,93 @@ class BillingServiceTest {
             .hasMessageContaining("Choose a plan first");
     }
 
+    // ── one subscription per Studio ─────────────────────────────────────────
+
+    /**
+     * A subscribed Studio picking another plan lands in the portal's
+     * plan-change confirmation for that price, on the item it already pays
+     * for — and no Checkout session is created beside it.
+     */
+    @Test
+    @DisplayName("a plan change opens the portal on the new price, never a checkout")
+    void planChangeDeepLinksThePortalToTheNewPrice() throws Exception {
+        tenant.setStripeCustomerId("cus_live");
+        tenant.applySubscription("sub_live", SubscriptionStatus.ACTIVE, null);
+        SubscriptionService subscriptions = mock(SubscriptionService.class);
+        when(stripeClient.subscriptions()).thenReturn(subscriptions);
+        when(subscriptions.retrieve("sub_live")).thenReturn(subscriptionOn("si_live", "price_pro_m"));
+        com.stripe.service.billingportal.SessionService portalSessions =
+            mock(com.stripe.service.billingportal.SessionService.class);
+        com.stripe.service.BillingPortalService portal =
+            mock(com.stripe.service.BillingPortalService.class);
+        when(stripeClient.billingPortal()).thenReturn(portal);
+        when(portal.sessions()).thenReturn(portalSessions);
+        com.stripe.model.billingportal.Session session = new com.stripe.model.billingportal.Session();
+        session.setUrl("https://billing.stripe.com/p/session/test");
+        ArgumentCaptor<SessionCreateParams> params = ArgumentCaptor.forClass(SessionCreateParams.class);
+        when(portalSessions.create(params.capture())).thenReturn(session);
+
+        String url = serviceWithStripe()
+            .openPlanChange(new PlanChangeRequest("STUDIO", "YEARLY")).url();
+
+        assertThat(url).isEqualTo("https://billing.stripe.com/p/session/test");
+        SessionCreateParams sent = params.getValue();
+        assertThat(sent.getCustomer()).isEqualTo("cus_live");
+        assertThat(sent.getFlowData().getType())
+            .isEqualTo(SessionCreateParams.FlowData.Type.SUBSCRIPTION_UPDATE_CONFIRM);
+        SessionCreateParams.FlowData.SubscriptionUpdateConfirm confirm =
+            sent.getFlowData().getSubscriptionUpdateConfirm();
+        assertThat(confirm.getSubscription()).isEqualTo("sub_live");
+        assertThat(confirm.getItems()).singleElement().satisfies(item -> {
+            assertThat(item.getId()).isEqualTo("si_live");
+            assertThat(item.getPrice()).isEqualTo("price_studio_y");
+        });
+        verify(stripeClient, never()).checkout();
+    }
+
+    @Test
+    @DisplayName("a plan change without a live subscription is refused before Stripe")
+    void planChangeWithoutALiveSubscriptionIsRefused() {
+        // Our own trial reads TRIALING too, but has no Stripe subscription.
+        tenant.setStripeCustomerId("cus_trial");
+
+        assertThatThrownBy(() -> serviceWithStripe()
+                .openPlanChange(new PlanChangeRequest("STUDIO", "MONTHLY")))
+            .isInstanceOf(ConflictException.class)
+            .hasMessageContaining("Choose a plan first");
+        verifyNoInteractions(stripeClient);
+    }
+
+    @Test
+    @DisplayName("a plan change to the price already paid for is refused")
+    void planChangeToTheCurrentPriceIsRefused() throws Exception {
+        tenant.setStripeCustomerId("cus_live");
+        tenant.applySubscription("sub_live", SubscriptionStatus.ACTIVE, null);
+        SubscriptionService subscriptions = mock(SubscriptionService.class);
+        when(stripeClient.subscriptions()).thenReturn(subscriptions);
+        when(subscriptions.retrieve("sub_live")).thenReturn(subscriptionOn("si_live", "price_pro_m"));
+
+        assertThatThrownBy(() -> serviceWithStripe()
+                .openPlanChange(new PlanChangeRequest("PRO", "MONTHLY")))
+            .isInstanceOf(ConflictException.class)
+            .hasMessageContaining("already on this plan");
+        verify(stripeClient, never()).billingPortal();
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────
+
+    private static Subscription subscriptionOn(String itemId, String priceId) {
+        Price price = new Price();
+        price.setId(priceId);
+        SubscriptionItem item = new SubscriptionItem();
+        item.setId(itemId);
+        item.setPrice(price);
+        SubscriptionItemCollection items = new SubscriptionItemCollection();
+        items.setData(List.of(item));
+        Subscription subscription = new Subscription();
+        subscription.setItems(items);
+        return subscription;
+    }
 
     private BillingService serviceWithStripe() {
         return service(Optional.of(stripeClient));

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
-import { asyncError, asyncErrorText, type AsyncError } from '@/lib/async-error';
+import { apiErrorCode, asyncError, asyncErrorText, type AsyncError } from '@/lib/async-error';
 import { useThemeStore } from '@/store/themeStore';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
 import { StatStrip } from '@/components/StatStrip';
@@ -160,7 +160,7 @@ export default function PortfolioAdminPage() {
       { id: photo.id, published: !photo.published },
       {
         onError: (e) => {
-          const code = (e as { response?: { data?: { code?: string } } })?.response?.data?.code;
+          const code = apiErrorCode(e);
           // EMAIL_NOT_VERIFIED is surfaced globally by the axios interceptor toast
           // — no need to alert again here.
           if (code !== 'EMAIL_NOT_VERIFIED') {

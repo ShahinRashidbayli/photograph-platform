@@ -3,6 +3,7 @@ package com.photographplatform.api.billing.controller;
 import com.photographplatform.api.billing.dto.BillingStatusResponse;
 import com.photographplatform.api.billing.dto.CheckoutSessionResponse;
 import com.photographplatform.api.billing.dto.DevPlanRequest;
+import com.photographplatform.api.billing.dto.PlanChangeRequest;
 import com.photographplatform.api.billing.dto.StartCheckoutRequest;
 import com.photographplatform.api.auth.service.OwnershipGuard;
 import com.photographplatform.api.billing.service.BillingService;
@@ -86,5 +87,17 @@ public class BillingController {
     public ResponseEntity<CheckoutSessionResponse> portal() {
         ownershipGuard.requireOwner();
         return ResponseEntity.ok(billingService.openPortal());
+    }
+
+    /**
+     * Opens the portal on the confirmation of a switch to another plan — how
+     * a Studio with a live subscription changes plan, since checkout would
+     * open a second subscription. Owner only, like the portal itself.
+     */
+    @PostMapping("/plan-change")
+    public ResponseEntity<CheckoutSessionResponse> planChange(
+        @Valid @RequestBody PlanChangeRequest request) {
+        ownershipGuard.requireOwner();
+        return ResponseEntity.ok(billingService.openPlanChange(request));
     }
 }

@@ -98,7 +98,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<ErrorResponse> handleConflict(
         ConflictException ex, HttpServletRequest request) {
-        return respond(HttpStatus.CONFLICT, ErrorCode.CONFLICT, ex.getMessage(), request);
+        return respond(HttpStatus.CONFLICT, ex.getCode(), ex.getMessage(), request);
     }
 
     /**

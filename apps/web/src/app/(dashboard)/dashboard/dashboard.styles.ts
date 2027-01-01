@@ -238,6 +238,16 @@ export const getDashboardStyles = (theme: DashboardTheme): Record<string, React.
       borderRadius: '50%',
       flexShrink: 0,
     },
+    // A lead's priority: signal bars and its word, with no pill (see the page).
+    leadPriority: {
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: '7px',
+      flexShrink: 0,
+      fontSize: '0.75rem',
+      fontWeight: 500,
+      whiteSpace: 'nowrap',
+    },
     avatarBubble: {
       width: '34px',
       height: '34px',

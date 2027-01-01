@@ -156,29 +156,28 @@ export default function DashboardPage() {
     return { ...toneToVisual(meta.tone, colors), label: t(meta.labelKey) };
   };
 
-  const getLeadScoreStyle = (score: string) => {
+  // A lead's score is a priority, not a status, so it is drawn as signal bars
+  // rather than the dotted pill of the bookings beside it: as a pill, each
+  // colour it took (green, grey, amber) already named a booking status there.
+  // Only High is in colour, amber, as the one lead that wants a reply soon.
+  const getLeadPriority = (score: string) => {
     if (score === 'HIGH') {
       return {
-        bg: colors.successBg,
-        color: colors.successText,
-        dot: colors.success,
+        level: 3,
+        bars: colors.warning,
+        color: colors.warningText,
         label: t('leadScore.HIGH'),
       };
     }
     if (score === 'MED') {
       return {
-        bg: colors.warningBg,
-        color: colors.warningText,
-        dot: colors.warning,
+        level: 2,
+        bars: colors.textMuted,
+        color: colors.textMuted,
         label: t('leadScore.MED'),
       };
     }
-    return {
-      bg: colors.neutralBg,
-      color: colors.neutralText,
-      dot: colors.neutral,
-      label: t('leadScore.LOW'),
-    };
+    return { level: 1, bars: colors.textMuted, color: colors.textMuted, label: t('leadScore.LOW') };
   };
 
   if (!isPhotographer) {
@@ -391,7 +390,7 @@ export default function DashboardPage() {
           ) : (
             <div style={styles.listContainer}>
               {sortedLeads.map((lead, idx) => {
-                const score = getLeadScoreStyle(lead.score);
+                const priority = getLeadPriority(lead.score);
                 const palette = pickAvatarColor(lead.id, colors.isDark);
                 return (
                   <Link
@@ -422,20 +421,13 @@ export default function DashboardPage() {
                         </div>
                       </div>
                     </div>
-                    <span
-                      style={{
-                        ...styles.badge,
-                        background: score.bg,
-                        color: score.color,
-                      }}
-                    >
-                      <span
-                        style={{
-                          ...styles.badgeDot,
-                          background: score.dot,
-                        }}
+                    <span style={{ ...styles.leadPriority, color: priority.color }}>
+                      <PriorityBars
+                        level={priority.level}
+                        on={priority.bars}
+                        off={colors.borderActive}
                       />
-                      {score.label}
+                      {priority.label}
                     </span>
                   </Link>
                 );
@@ -527,5 +519,24 @@ function ListSkeleton({ styles, kind }: ListSkeletonProps) {
         </div>
       ))}
     </div>
+  );
+}
+
+/** Three rising bars, the first `level` of them filled: High 3, Medium 2, Low 1. */
+function PriorityBars({ level, on, off }: { level: number; on: string; off: string }) {
+  return (
+    <svg width="13" height="11" viewBox="0 0 13 11" aria-hidden style={{ flexShrink: 0 }}>
+      {[0, 1, 2].map((i) => (
+        <rect
+          key={i}
+          x={i * 5}
+          y={6 - i * 3}
+          width="3"
+          height={5 + i * 3}
+          rx="1"
+          fill={i < level ? on : off}
+        />
+      ))}
+    </svg>
   );
 }

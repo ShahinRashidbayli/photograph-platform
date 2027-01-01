@@ -38,6 +38,7 @@ export const portfolio: Record<keyof EnPortfolio, string> = {
     'Lade deine ersten Fotos hoch — sie erscheinen hier als Entwürfe, bis du sie veröffentlichst.',
   'portfolio.empty.inCategory': 'Noch keine Fotos in dieser Kategorie.',
 
+  'portfolio.category.all': 'Alle',
   'portfolio.category.label': 'Fotokategorie',
   'portfolio.category.assign': 'Kategorie zuweisen',
   'portfolio.category.none': 'Ohne Kategorie',

@@ -13,6 +13,9 @@ export const common: Record<keyof EnCommon, string> = {
   'auth.emailPlaceholder': 'name@beispiel.de',
   'auth.showPassword': 'Passwort anzeigen',
   'auth.hidePassword': 'Passwort verbergen',
+  'auth.audienceLabel': 'Anmelden als',
+  'auth.audienceStudio': 'Studio',
+  'auth.audienceClient': 'Kundenportal',
 
   // ── Warten nach einer Sperre / einem Limit ────────────────────────────────
   'auth.retrySeconds_one': '{count} Sekunde',

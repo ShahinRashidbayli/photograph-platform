@@ -1,5 +1,5 @@
 import React from 'react';
-import { renderHook, screen, waitFor } from '@testing-library/react';
+import { renderHook, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderWithProviders, setupUser } from '@/test-utils/render';
 import { http, HttpResponse, server } from '@/test-utils/msw';
@@ -60,6 +60,43 @@ describe('signing in', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith('/dashboard'));
     expect(queryClient.getQueryData(bookingsQueryKey(true))).toBeUndefined();
     expect(useAuthStore.getState().user?.email).toBe('anna@example.de');
+  });
+});
+
+describe('choosing the sign-in', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'));
+
+  /** A client who typed the platform address in lands here, often with a link to finish. */
+  it('offers the client portal beside the studio, still headed for the link', async () => {
+    window.history.replaceState({}, '', '/login?next=%2Fbookings%2F42');
+    renderWithProviders(<LoginPage />, { lang: 'en' });
+
+    const choice = screen.getByRole('navigation', { name: 'Sign in as' });
+    expect(within(choice).getByRole('link', { name: 'Studio' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    await waitFor(() =>
+      expect(within(choice).getByRole('link', { name: 'Client portal' })).toHaveAttribute(
+        'href',
+        '/customer/auth/login?next=%2Fbookings%2F42'
+      )
+    );
+  });
+
+  /** "Forgot password?" sits on the password's label line, but not in the way of typing. */
+  it('tabs from the email straight to the password', async () => {
+    const user = setupUser();
+    renderWithProviders(<LoginPage />, { lang: 'en' });
+
+    screen.getByLabelText(/Email address/).focus();
+    await user.tab();
+
+    expect(screen.getByLabelText(/^Password/)).toHaveFocus();
+    expect(screen.getByRole('link', { name: 'Forgot password?' })).toHaveAttribute(
+      'href',
+      '/forgot-password'
+    );
   });
 });
 

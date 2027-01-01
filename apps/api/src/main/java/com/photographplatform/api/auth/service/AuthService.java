@@ -21,6 +21,7 @@ import com.photographplatform.api.common.exception.TooManyRequestsException;
 import com.photographplatform.api.common.exception.UnauthorizedException;
 import com.photographplatform.api.common.security.JwtService;
 import com.photographplatform.api.common.security.RateLimiter;
+import com.photographplatform.api.common.security.SecurityUtils;
 import com.photographplatform.api.tenant.domain.Plan;
 import com.photographplatform.api.tenant.domain.Tenant;
 import com.photographplatform.api.tenant.repository.TenantRepository;
@@ -29,7 +30,9 @@ import com.photographplatform.api.common.util.TokenUtils;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
@@ -205,7 +208,7 @@ public class AuthService {
         auditService.logQuietly("USER_REGISTERED", "USER", user.getId(),
             tenant.getId(), user.getId(), ipAddress);
 
-        return buildAuthResult(user, tenant);
+        return buildAuthResult(user, tenant, UUID.randomUUID());
     }
 
     // ── Login ─────────────────────────────────────────────────────────────────
@@ -298,7 +301,7 @@ public class AuthService {
             auditService.logQuietly("USER_LOGIN", "USER", user.getId(),
                 tenant.getId(), user.getId(), ipAddress);
 
-            return buildAuthResult(user, tenant);
+            return buildAuthResult(user, tenant, UUID.randomUUID());
         });
     }
 
@@ -313,6 +316,12 @@ public class AuthService {
         RefreshToken stored = refreshTokenRepository.findByTokenHash(tokenHash)
             .orElseThrow(() -> new UnauthorizedException("Invalid refresh token"));
 
+        if (stored.getEndedAt() != null) {
+            // Signed out on that device. Not reuse: a second tab, or a client
+            // that kept its copy, presenting it must not end the user's other
+            // sessions as the branch below would.
+            throw new UnauthorizedException("Session ended");
+        }
         if (stored.isUsed() || stored.getExpiresAt().isBefore(OffsetDateTime.now(clock))) {
             // Reuse / expiry detected — invalidate the entire family for safety.
             refreshTokenRepository.invalidateAllForUser(stored.getUserId());
@@ -327,26 +336,53 @@ public class AuthService {
         Tenant tenant = tenantRepository.findById(stored.getTenantId())
             .orElseThrow(() -> new UnauthorizedException("Tenant not found"));
 
-        return buildAuthResult(user, tenant);
+        return buildAuthResult(user, tenant, stored.getSessionId());
     }
 
     // ── Logout ────────────────────────────────────────────────────────────────
 
     /**
-     * Ends the session on both halves of it.
+     * Signs out the device in hand, and only that one: the user's other
+     * devices stay signed in. Signing out everywhere is {@link #logoutEverywhere}.
      *
-     * <p>Invalidating the refresh token alone left the access token working for
-     * the rest of its 24 hours, because a JWT carries its own authority and the
-     * filter had nothing to check it against. "Sign out" therefore did not sign
-     * anyone out until their token happened to expire.
+     * <p>Ends the session on both halves of it. Invalidating the refresh token
+     * alone left the access token working for the rest of its 24 hours, because
+     * a JWT carries its own authority — so the access token's session is ended
+     * too, not just the refresh cookie's. They are normally the same session;
+     * either may be missing (an expired access token, a token from before
+     * sessions existed, a client without cookies).
+     *
+     * @param accessSessionId the {@code sid} of the access token presented, or null
+     * @param refreshToken the refresh token presented, or null
      */
     @Transactional
-    public void logout(UUID userId) {
-        if (userId == null) {
-            return; // idempotent
+    public void logout(UUID accessSessionId, String refreshToken) {
+        Set<UUID> sessions = new HashSet<>();
+        if (accessSessionId != null) {
+            sessions.add(accessSessionId);
         }
-        refreshTokenRepository.invalidateAllForUser(userId);
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            // Holding the refresh token is what entitles the caller to end its
+            // session: the hash lookup is the same proof /refresh accepts.
+            refreshTokenRepository.findByTokenHash(TokenUtils.sha256(refreshToken))
+                .ifPresent(stored -> sessions.add(stored.getSessionId()));
+        }
+        sessions.forEach(sessionRevocation::endSession);
+    }
+
+    /**
+     * Signs the user out on every device, this one included: every refresh
+     * token dies and every access token issued so far is refused. The same two
+     * writes a password reset makes, without changing the password — except that
+     * the refresh tokens are marked ended, not merely used (see
+     * {@link RefreshTokenRepository#endAllForUser}).
+     */
+    @Transactional
+    public void logoutEverywhere(UUID userId, String ipAddress) {
+        refreshTokenRepository.endAllForUser(userId, OffsetDateTime.now(clock));
         sessionRevocation.revokeAllFor(userId);
+        auditService.logQuietly("USER_LOGOUT_ALL_DEVICES", "USER", userId,
+            SecurityUtils.currentTenantId(), userId, ipAddress);
     }
 
     // ── Me ────────────────────────────────────────────────────────────────────
@@ -485,14 +521,17 @@ public class AuthService {
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    private AuthResult buildAuthResult(User user, Tenant tenant) {
-        String accessToken = jwtService.generateToken(user.getId(), tenant.getId(), user.getRole());
+    /** @param sessionId a new one for a sign-in, the stored one for a refresh */
+    private AuthResult buildAuthResult(User user, Tenant tenant, UUID sessionId) {
+        String accessToken = jwtService.generateToken(
+            user.getId(), tenant.getId(), user.getRole(), sessionId);
         String rawRefresh = TokenUtils.generateSecureToken();
         String refreshHash = TokenUtils.sha256(rawRefresh);
 
         refreshTokenRepository.save(new RefreshToken(
             user.getId(),
             tenant.getId(),
+            sessionId,
             refreshHash,
             OffsetDateTime.now(clock).plus(Duration.ofMillis(refreshTokenExpiryMs))
         ));

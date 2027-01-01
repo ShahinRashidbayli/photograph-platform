@@ -113,6 +113,23 @@ export function useLogout() {
   });
 }
 
+/**
+ * Signs out every device, this one included. Not best-effort like
+ * `useLogout`: when it fails the other devices are still signed in, and the
+ * user has to be told rather than shown a sign-in screen that suggests it
+ * worked. Clearing the user is the caller's, after navigating away — the same
+ * reason as `useLogout`.
+ */
+export function useLogoutEverywhere() {
+  const forget = useForgetSession();
+  return useMutation({
+    mutationFn: async () => {
+      await api.post('/api/auth/logout-all');
+    },
+    onSuccess: forget,
+  });
+}
+
 export interface SubdomainAvailability {
   subdomain: string;
   available: boolean;

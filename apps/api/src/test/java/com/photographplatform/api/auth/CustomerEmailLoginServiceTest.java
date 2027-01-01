@@ -113,7 +113,7 @@ class CustomerEmailLoginServiceTest {
         lenient().when(tokenRepository.findFirstByUserIdAndUsedAtIsNullOrderByCreatedAtDesc(any()))
             .thenAnswer(inv -> Optional.ofNullable(liveCodes.get((UUID) inv.getArgument(0)))
                 .filter(c -> !c.isUsed()));
-        lenient().when(jwtService.generateToken(any(), any(), anyString())).thenReturn("jwt");
+        lenient().when(jwtService.generateToken(any(), any(), anyString(), any())).thenReturn("jwt");
     }
 
     // ── requesting ────────────────────────────────────────────────────────────
@@ -275,7 +275,7 @@ class CustomerEmailLoginServiceTest {
         assertThatThrownBy(() -> service.verifyLoginCodeByEmail(EMAIL, "123456", IP))
             .isInstanceOf(UnauthorizedException.class)
             .hasMessage("That code isn't valid. Request a new one.");
-        verify(jwtService, never()).generateToken(any(), any(), anyString());
+        verify(jwtService, never()).generateToken(any(), any(), anyString(), any());
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────

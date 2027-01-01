@@ -30,8 +30,16 @@ public class RefreshToken {
     @Column(name = "expires_at", nullable = false)
     private OffsetDateTime expiresAt;
 
+    /** One sign-in on one device; every token its rotation produces carries it. */
+    @Column(name = "session_id", nullable = false, updatable = false)
+    private UUID sessionId;
+
     @Column(nullable = false)
     private boolean used = false;
+
+    /** When this session was signed out; NULL while it is open. */
+    @Column(name = "ended_at")
+    private OffsetDateTime endedAt;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -40,9 +48,11 @@ public class RefreshToken {
     protected RefreshToken() {
     }
 
-    public RefreshToken(UUID userId, UUID tenantId, String tokenHash, OffsetDateTime expiresAt) {
+    public RefreshToken(
+        UUID userId, UUID tenantId, UUID sessionId, String tokenHash, OffsetDateTime expiresAt) {
         this.userId = userId;
         this.tenantId = tenantId;
+        this.sessionId = sessionId;
         this.tokenHash = tokenHash;
         this.expiresAt = expiresAt;
     }
@@ -65,6 +75,14 @@ public class RefreshToken {
 
     public OffsetDateTime getExpiresAt() {
         return expiresAt;
+    }
+
+    public UUID getSessionId() {
+        return sessionId;
+    }
+
+    public OffsetDateTime getEndedAt() {
+        return endedAt;
     }
 
     public boolean isUsed() {

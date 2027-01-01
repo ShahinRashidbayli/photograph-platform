@@ -219,7 +219,10 @@ public class PasswordResetService {
 
         // After the revocation, never before: the new session must be the one
         // that survives it. SessionService stamps its token past the revocation
-        // instant, which revokeAllFor has just written onto this user.
+        // instant, which revokeAllFor has just written onto this user. It reads
+        // that instant off this very entity, so revokeAllFor must keep setting
+        // it on the managed User: were it to become a bulk update, `user` would
+        // hold the old instant and the new session would die on first use.
         return sessionService.open(user, tenant);
     }
 

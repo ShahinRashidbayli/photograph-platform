@@ -455,7 +455,8 @@ class EndpointRoleMatrixIT extends IntegrationTestBase {
     }
 
     private String tokenFor(String role) {
-        return jwtService.generateToken(UUID.randomUUID(), UUID.randomUUID(), role);
+        UUID tenantId = seedTenant();
+        return jwtService.generateToken(seedAccount(tenantId, role), tenantId, role);
     }
 
     /** What the chain answered, and enough of it to tell 403s apart. */

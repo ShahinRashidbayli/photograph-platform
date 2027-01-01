@@ -105,7 +105,8 @@ class AuthBoundaryIT extends IntegrationTestBase {
     @Test
     void validTokenWithWrongRoleIs403NotAn401RefreshLoop() {
         UUID tenantId = registerPhotographerAndReadTenantId();
-        String customerToken = jwtService.generateToken(UUID.randomUUID(), tenantId, "CUSTOMER");
+        String customerToken = jwtService.generateToken(
+            seedAccount(tenantId, "CUSTOMER"), tenantId, "CUSTOMER");
 
         ResponseEntity<Map<String, Object>> resp = get(PROTECTED_ENDPOINT, bearer(customerToken));
 

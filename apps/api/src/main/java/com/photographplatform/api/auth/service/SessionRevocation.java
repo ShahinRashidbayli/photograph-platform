@@ -1,11 +1,13 @@
 package com.photographplatform.api.auth.service;
 
+import com.photographplatform.api.auth.domain.User;
 import com.photographplatform.api.auth.repository.UserRepository;
 import com.photographplatform.api.common.security.TokenRevocationCheck;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -79,10 +81,20 @@ public class SessionRevocation implements TokenRevocationCheck {
      */
     @Override
     public boolean isTokenStillValid(UUID userId, Instant issuedAt) {
-        Instant revokedAt = revokedAtFor(userId);
-        if (revokedAt == null) {
+        String cached = read(userId);
+        if (cached == null) {
+            Optional<User> user = userRepository.findById(userId);
+            if (user.isEmpty()) {
+                // No account, no session. Not cached: there is nothing to
+                // remember about a user who does not exist.
+                return false;
+            }
+            cached = remember(userId, user.get().getTokensValidAfter());
+        }
+        if (NEVER.equals(cached)) {
             return true;
         }
+        Instant revokedAt = Instant.ofEpochMilli(Long.parseLong(cached));
         // Not isAfter: a token minted in the same second as the revocation must
         // lose. Second-resolution `iat` means a token issued moments before a
         // logout can carry the identical timestamp, and letting it through
@@ -96,6 +108,10 @@ public class SessionRevocation implements TokenRevocationCheck {
      * <p>Writes the database first: Redis is a cache and losing it must not
      * lose a revocation. The cache write follows so the next request sees the
      * change without waiting for a read-through.
+     *
+     * <p>Also called just before an account is deleted. The row cannot carry
+     * the instant then, but the cache can already hold {@link #NEVER} for this
+     * user, and that entry would outlive the account.
      */
     @Transactional
     public void revokeAllFor(UUID userId) {
@@ -108,21 +124,12 @@ public class SessionRevocation implements TokenRevocationCheck {
         LOG.info("Revoked all access tokens for user {}", userId);
     }
 
-    private Instant revokedAtFor(UUID userId) {
-        String cached = read(userId);
-        if (cached != null) {
-            return NEVER.equals(cached) ? null : Instant.ofEpochMilli(Long.parseLong(cached));
-        }
-
-        OffsetDateTime stored = userRepository.findById(userId)
-            .map(u -> u.getTokensValidAfter())
-            .orElse(null);
-        if (stored == null) {
-            cacheNever(userId);
-            return null;
-        }
-        cache(userId, stored.toInstant());
-        return stored.toInstant();
+    /** Caches what the database says about this user, and returns it as cached. */
+    private String remember(UUID userId, OffsetDateTime tokensValidAfter) {
+        String value = tokensValidAfter == null
+            ? NEVER : String.valueOf(tokensValidAfter.toInstant().toEpochMilli());
+        write(userId, value);
+        return value;
     }
 
     private String read(UUID userId) {
@@ -139,10 +146,6 @@ public class SessionRevocation implements TokenRevocationCheck {
 
     private void cache(UUID userId, Instant revokedAt) {
         write(userId, String.valueOf(revokedAt.toEpochMilli()));
-    }
-
-    private void cacheNever(UUID userId) {
-        write(userId, NEVER);
     }
 
     private void write(UUID userId, String value) {

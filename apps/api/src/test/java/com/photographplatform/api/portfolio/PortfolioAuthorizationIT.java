@@ -57,7 +57,8 @@ class PortfolioAuthorizationIT extends IntegrationTestBase {
 
         // A genuine CUSTOMER token scoped to the photographer's tenant — exactly
         // what CustomerAuthService.verifyMagicLink would mint.
-        String customerToken = jwtService.generateToken(UUID.randomUUID(), tenantId, "CUSTOMER");
+        String customerToken = jwtService.generateToken(
+            seedAccount(tenantId, "CUSTOMER"), tenantId, "CUSTOMER");
 
         ResponseEntity<String> listResp = rest.exchange(
             PHOTOS_ENDPOINT, HttpMethod.GET,

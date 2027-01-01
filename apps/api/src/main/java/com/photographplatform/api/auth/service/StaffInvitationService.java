@@ -54,6 +54,7 @@ public class StaffInvitationService {
     private final OwnershipGuard ownershipGuard;
     private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
+    private final SessionRevocation sessionRevocation;
     private final AuditService auditService;
     private final Clock clock;
 
@@ -65,6 +66,7 @@ public class StaffInvitationService {
         OwnershipGuard ownershipGuard,
         EmailService emailService,
         PasswordEncoder passwordEncoder,
+        SessionRevocation sessionRevocation,
         AuditService auditService,
         Clock clock
     ) {
@@ -75,6 +77,7 @@ public class StaffInvitationService {
         this.ownershipGuard = ownershipGuard;
         this.emailService = emailService;
         this.passwordEncoder = passwordEncoder;
+        this.sessionRevocation = sessionRevocation;
         this.auditService = auditService;
         this.clock = clock;
     }
@@ -310,6 +313,8 @@ public class StaffInvitationService {
         if (member.isOwner()) {
             throw new ConflictException("The studio owner cannot be removed");
         }
+        // Their access ends with their seat, not when their token runs out.
+        sessionRevocation.revokeAllFor(memberId);
         userRepository.delete(member);
         auditService.logQuietly("STAFF_REMOVED", "USER", memberId, tenantId, actorId, ipAddress);
     }
@@ -407,6 +412,7 @@ public class StaffInvitationService {
         // Logged before the row goes, or the audit trail loses the actor it is
         // about — audit rows outlive the accounts they describe.
         auditService.logQuietly("STAFF_LEFT", "USER", actorId, tenantId, actorId, ipAddress);
+        sessionRevocation.revokeAllFor(actorId);
         userRepository.delete(actor);
     }
 

@@ -3,6 +3,7 @@ package com.photographplatform.api.auth.service;
 import com.photographplatform.api.audit.service.AuditService;
 import com.photographplatform.api.auth.domain.PasswordResetToken;
 import com.photographplatform.api.auth.domain.User;
+import com.photographplatform.api.auth.dto.AuthResult;
 import com.photographplatform.api.auth.repository.PasswordResetTokenRepository;
 import com.photographplatform.api.auth.repository.RefreshTokenRepository;
 import com.photographplatform.api.auth.repository.UserRepository;
@@ -11,6 +12,8 @@ import com.photographplatform.api.common.util.Normalize;
 import com.photographplatform.api.common.util.TokenUtils;
 import com.photographplatform.api.notification.dto.OutgoingEmail;
 import com.photographplatform.api.notification.service.EmailService;
+import com.photographplatform.api.tenant.domain.Tenant;
+import com.photographplatform.api.tenant.repository.TenantRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
@@ -43,6 +46,11 @@ import org.springframework.transaction.annotation.Transactional;
  *       point of a reset when the account is already compromised: without it,
  *       the attacker's existing session survives the password change and the
  *       reset accomplishes nothing.</li>
+ *   <li>It then opens one new session, for the person who just proved they
+ *       hold the mailbox — through {@link SessionService}, like every other
+ *       sign-in, so whatever a sign-in will demand later a reset demands too.
+ *       Making them type the new password a second time proved nothing the
+ *       link had not.</li>
  * </ul>
  *
  * <h2>Why customers are excluded</h2>
@@ -71,6 +79,8 @@ public class PasswordResetService {
     private final Clock clock;
     private final AuditService auditService;
     private final SessionRevocation sessionRevocation;
+    private final TenantRepository tenantRepository;
+    private final SessionService sessionService;
 
     public PasswordResetService(
         UserRepository userRepository,
@@ -81,7 +91,9 @@ public class PasswordResetService {
         RateLimiter rateLimiter,
         Clock clock,
         AuditService auditService,
-        SessionRevocation sessionRevocation
+        SessionRevocation sessionRevocation,
+        TenantRepository tenantRepository,
+        SessionService sessionService
     ) {
         this.userRepository = userRepository;
         this.tokenRepository = tokenRepository;
@@ -92,6 +104,8 @@ public class PasswordResetService {
         this.clock = clock;
         this.auditService = auditService;
         this.sessionRevocation = sessionRevocation;
+        this.tenantRepository = tenantRepository;
+        this.sessionService = sessionService;
     }
 
     /**
@@ -146,14 +160,15 @@ public class PasswordResetService {
     }
 
     /**
-     * Consumes a reset token and sets the new password.
+     * Consumes a reset token, sets the new password, ends every earlier
+     * session and opens a new one.
      *
      * <p>Every failure mode — unknown token, expired, already used, missing user
      * — surfaces the same message, so the endpoint never becomes a token-status
      * oracle.
      */
     @Transactional
-    public void reset(String rawToken, String newPassword, String ipAddress) {
+    public AuthResult reset(String rawToken, String newPassword, String ipAddress) {
         if (rawToken == null || rawToken.isBlank()) {
             throw new UnauthorizedException("Invalid or expired reset link");
         }
@@ -166,6 +181,8 @@ public class PasswordResetService {
         }
 
         User user = userRepository.findById(token.getUserId())
+            .orElseThrow(() -> new UnauthorizedException("Invalid or expired reset link"));
+        Tenant tenant = tenantRepository.findById(user.getTenantId())
             .orElseThrow(() -> new UnauthorizedException("Invalid or expired reset link"));
 
         // Defence in depth: the request path never issues tokens to passwordless
@@ -199,6 +216,11 @@ public class PasswordResetService {
         sessionRevocation.revokeAllFor(user.getId());
 
         tryAudit("PASSWORD_RESET_COMPLETED", user, ipAddress);
+
+        // After the revocation, never before: the new session must be the one
+        // that survives it. SessionService stamps its token past the revocation
+        // instant, which revokeAllFor has just written onto this user.
+        return sessionService.open(user, tenant);
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────

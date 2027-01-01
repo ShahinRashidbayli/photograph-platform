@@ -3,7 +3,6 @@ package com.photographplatform.api.auth.service;
 import com.photographplatform.api.auth.domain.RefreshToken;
 import com.photographplatform.api.auth.domain.StaffRole;
 import com.photographplatform.api.auth.domain.User;
-import com.photographplatform.api.auth.dto.AuthResponse;
 import com.photographplatform.api.auth.dto.AuthResult;
 import com.photographplatform.api.auth.dto.LoginRequest;
 import com.photographplatform.api.auth.dto.MeResponse;
@@ -19,7 +18,6 @@ import com.photographplatform.api.common.domain.CustomerLanguage;
 import com.photographplatform.api.common.exception.ConflictException;
 import com.photographplatform.api.common.exception.TooManyRequestsException;
 import com.photographplatform.api.common.exception.UnauthorizedException;
-import com.photographplatform.api.common.security.JwtService;
 import com.photographplatform.api.common.security.RateLimiter;
 import com.photographplatform.api.tenant.domain.Plan;
 import com.photographplatform.api.tenant.domain.Tenant;
@@ -35,7 +33,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -68,7 +65,7 @@ public class AuthService {
     private final TenantRepository tenantRepository;
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
-    private final JwtService jwtService;
+    private final SessionService sessionService;
     private final PasswordEncoder passwordEncoder;
     private final StringRedisTemplate redis;
     private final RateLimiter rateLimiter;
@@ -78,7 +75,6 @@ public class AuthService {
     private final SessionRevocation sessionRevocation;
     private final BillingProperties billingProperties;
     private final Clock clock;
-    private final long refreshTokenExpiryMs;
     /** See {@link #login} for why that method drives transactions by hand. */
     private final TransactionTemplate readOnlyTransaction;
     private final TransactionTemplate writeTransaction;
@@ -94,7 +90,7 @@ public class AuthService {
         TenantRepository tenantRepository,
         UserRepository userRepository,
         RefreshTokenRepository refreshTokenRepository,
-        JwtService jwtService,
+        SessionService sessionService,
         PasswordEncoder passwordEncoder,
         StringRedisTemplate redis,
         RateLimiter rateLimiter,
@@ -104,13 +100,12 @@ public class AuthService {
         SessionRevocation sessionRevocation,
         BillingProperties billingProperties,
         Clock clock,
-        PlatformTransactionManager transactionManager,
-        @Value("${app.jwt.refresh-token-expiry-ms}") long refreshTokenExpiryMs
+        PlatformTransactionManager transactionManager
     ) {
         this.tenantRepository = tenantRepository;
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
-        this.jwtService = jwtService;
+        this.sessionService = sessionService;
         this.passwordEncoder = passwordEncoder;
         this.redis = redis;
         this.rateLimiter = rateLimiter;
@@ -120,7 +115,6 @@ public class AuthService {
         this.sessionRevocation = sessionRevocation;
         this.billingProperties = billingProperties;
         this.clock = clock;
-        this.refreshTokenExpiryMs = refreshTokenExpiryMs;
         this.readOnlyTransaction = new TransactionTemplate(transactionManager);
         this.readOnlyTransaction.setReadOnly(true);
         this.writeTransaction = new TransactionTemplate(transactionManager);
@@ -205,7 +199,7 @@ public class AuthService {
         auditService.logQuietly("USER_REGISTERED", "USER", user.getId(),
             tenant.getId(), user.getId(), ipAddress);
 
-        return buildAuthResult(user, tenant);
+        return sessionService.open(user, tenant);
     }
 
     // ── Login ─────────────────────────────────────────────────────────────────
@@ -284,7 +278,7 @@ public class AuthService {
         UUID userId = userOpt.orElseThrow().getId();
 
         // Re-read inside the write transaction: the instance above is detached,
-        // and buildAuthResult persists a refresh token that must commit with the
+        // and opening the session persists a refresh token that must commit with the
         // last-login stamp.
         return writeTransaction.execute(status -> {
             User user = userRepository.findById(userId)
@@ -298,7 +292,7 @@ public class AuthService {
             auditService.logQuietly("USER_LOGIN", "USER", user.getId(),
                 tenant.getId(), user.getId(), ipAddress);
 
-            return buildAuthResult(user, tenant);
+            return sessionService.open(user, tenant);
         });
     }
 
@@ -327,7 +321,7 @@ public class AuthService {
         Tenant tenant = tenantRepository.findById(stored.getTenantId())
             .orElseThrow(() -> new UnauthorizedException("Tenant not found"));
 
-        return buildAuthResult(user, tenant);
+        return sessionService.open(user, tenant);
     }
 
     // ── Logout ────────────────────────────────────────────────────────────────
@@ -484,31 +478,6 @@ public class AuthService {
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
-
-    private AuthResult buildAuthResult(User user, Tenant tenant) {
-        String accessToken = jwtService.generateToken(user.getId(), tenant.getId(), user.getRole());
-        String rawRefresh = TokenUtils.generateSecureToken();
-        String refreshHash = TokenUtils.sha256(rawRefresh);
-
-        refreshTokenRepository.save(new RefreshToken(
-            user.getId(),
-            tenant.getId(),
-            refreshHash,
-            OffsetDateTime.now(clock).plus(Duration.ofMillis(refreshTokenExpiryMs))
-        ));
-
-        AuthResponse response = new AuthResponse(
-            user.getId(),
-            user.getEmail(),
-            user.getFullName(),
-            user.getRole(),
-            user.isEmailVerified(),
-            new AuthResponse.TenantInfo(tenant.getSubdomain(), tenant.getPlan()),
-            avatarUrlResolver.resolve(user.getAvatarUrl()),
-            user.getLanguage().code()
-        );
-        return new AuthResult(response, accessToken, rawRefresh);
-    }
 
     /**
      * Not a plain limiter: on reaching the threshold it writes a separate lock

@@ -300,7 +300,7 @@ export function InboxDetail({
               <span style={statusPill(fg, bg)}>{t(statusKey)}</span>
               {sourceKey && <Badge>{t(sourceKey)}</Badge>}
               {f.score === 'HIGH' && item.group !== 'closed' && (
-                <span style={statusPill(c.warningText, c.warningBg)}>
+                <span style={statusPill(c.onPrimary, c.primarySolid)}>
                   {t(SCORE_LABEL_KEY.HIGH)}
                 </span>
               )}

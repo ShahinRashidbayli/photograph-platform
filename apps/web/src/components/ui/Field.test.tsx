@@ -70,6 +70,19 @@ describe('Field', () => {
     expect(screen.getByLabelText('Tax treatment')).toHaveValue('KLEINUNTERNEHMER');
   });
 
+  /** Inline puts label and control on one row; the wiring must not change with it. */
+  it('keeps label and hint wired up when inline', () => {
+    render(
+      <Field label="Language of your emails" hint="Sent in this language." inline>
+        {(props) => <Input {...props} />}
+      </Field>
+    );
+
+    expect(screen.getByLabelText('Language of your emails')).toHaveAccessibleDescription(
+      'Sent in this language.'
+    );
+  });
+
   /** Two fields on one form must not collide on a hardcoded id. */
   it('gives each field its own id', () => {
     render(

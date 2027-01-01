@@ -44,7 +44,7 @@ export function BookingInvoices({ booking, theme }: { booking: Booking; theme: T
   const { t } = useTranslation();
   const { data: invoices, isLoading, isError, refetch } = useBookingInvoices(booking.id);
 
-  if (isLoading) return <p style={{ ...s.body, marginTop: 20 }}>{t('invoices.loading')}</p>;
+  if (isLoading) return <p style={s.body}>{t('invoices.loading')}</p>;
 
   // A quiet row with a way forward, not a bare sentence: the payment figures
   // above still come from the booking, so the section is not empty — only the

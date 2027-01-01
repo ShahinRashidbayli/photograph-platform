@@ -116,7 +116,7 @@ export const getBookingsStyles = (theme: BookingsTheme): Record<string, React.CS
 
     container: {
       display: 'grid',
-      gridTemplateColumns: 'minmax(320px, 380px) minmax(0, 1fr)',
+      gridTemplateColumns: 'minmax(340px, 400px) minmax(0, 1fr)',
       gap: space.lg,
       flex: 1,
       width: '100%',
@@ -136,14 +136,53 @@ export const getBookingsStyles = (theme: BookingsTheme): Record<string, React.CS
     // second wrapping row of count chips under the search box, which cost a
     // whole bordered band of the panel before the first booking appeared.
     listHeader: {
-      padding: `${space.md} ${space.lg}`,
-      borderBottom: `1px solid ${c.border}`,
+      padding: `${space.lg} ${space.lg} 0`,
       display: 'flex',
       alignItems: 'center',
-      gap: space.sm,
+      gap: space.md,
+    },
+    // The filters as tabs under the search: one underlined row, rather than a
+    // wrapping row of bordered chips that read as five more buttons.
+    tabs: {
+      display: 'flex',
+      gap: space.lg,
+      borderBottom: `1px solid ${c.border}`,
+      overflowX: 'auto',
+      scrollbarWidth: 'none',
+    },
+    tab: {
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: 6,
+      padding: `${space.sm} 0 10px`,
+      // Per side, never `border` + `borderBottomColor`: React warns when the
+      // active tab swaps a longhand under a shorthand that covers it.
+      borderTop: 0,
+      borderLeft: 0,
+      borderRight: 0,
+      borderBottom: '2px solid transparent',
+      background: 'transparent',
+      color: c.textMuted,
+      fontSize: fontSize.base,
+      fontFamily: 'inherit',
+      whiteSpace: 'nowrap',
+      cursor: 'pointer',
+      flexShrink: 0,
+    },
+    tabActive: {
+      borderBottom: `2px solid ${c.chartAccent}`,
+      color: c.text,
+      fontWeight: 500,
+    },
+    tabCount: {
+      fontSize: fontSize.xs,
+      fontVariantNumeric: 'tabular-nums',
+      color: c.textSubtle,
     },
     searchBox: {
       width: '100%',
+      minHeight: 40,
+      boxSizing: 'border-box',
       padding: `${space.sm} ${space.md}`,
       border: `1px solid ${c.border}`,
       borderRadius: radius.control,
@@ -177,17 +216,19 @@ export const getBookingsStyles = (theme: BookingsTheme): Record<string, React.CS
     listScroll: {
       flex: 1,
       overflowY: 'auto',
-      padding: space.sm,
+      padding: `0 ${space.lg} ${space.lg}`,
     },
+    // Each booking is a card of its own, so where one ends and the next begins
+    // never has to be read off the text.
     listItem: {
       width: '100%',
       padding: space.md,
-      marginBottom: space.xs,
-      borderRadius: radius.control,
-      border: '1px solid transparent',
+      marginBottom: space.sm,
+      borderRadius: radius.card,
+      border: `1px solid ${c.border}`,
       cursor: 'pointer',
       transition: 'background 0.16s ease, border-color 0.16s ease',
-      background: 'transparent',
+      background: c.surface,
       display: 'grid',
       gridTemplateColumns: '52px minmax(0, 1fr)',
       gap: space.md,
@@ -198,11 +239,12 @@ export const getBookingsStyles = (theme: BookingsTheme): Record<string, React.CS
       // Feeds the `.bk-row:hover` rule in the page's stylesheet.
       ['--bk-row-hover' as string]: c.surfaceHover,
     },
-    // A quiet fill and a hairline ring — the selected row used to carry a
-    // heavy outline that read like a stuck focus ring.
+    // A fill a step up and the orange accent, the same selection as on Leads.
+    // Not ink: an ink ring read as a stuck focus ring (that one is ink, 2px,
+    // offset).
     listItemActive: {
-      background: c.surfaceHover,
-      border: `1px solid ${c.border}`,
+      background: c.surfaceActive,
+      border: `1px solid ${c.chartAccent}`,
     },
     listItemDate: {
       width: '52px',
@@ -214,7 +256,7 @@ export const getBookingsStyles = (theme: BookingsTheme): Record<string, React.CS
       alignItems: 'center',
       justifyContent: 'center',
       flexShrink: 0,
-      background: c.surface,
+      background: c.surfaceHover,
       border: `1px solid ${c.border}`,
     },
     // Past shoots: the same block, sunk a step into the page.
@@ -236,6 +278,14 @@ export const getBookingsStyles = (theme: BookingsTheme): Record<string, React.CS
     listItemOpen: {
       fontSize: fontSize.sm,
       color: c.warningText,
+      whiteSpace: 'nowrap',
+      fontVariantNumeric: 'tabular-nums',
+      flexShrink: 0,
+    },
+    listItemOverdue: {
+      fontSize: fontSize.sm,
+      fontWeight: 500,
+      color: c.dangerText,
       whiteSpace: 'nowrap',
       fontVariantNumeric: 'tabular-nums',
       flexShrink: 0,
@@ -311,10 +361,10 @@ export const getBookingsStyles = (theme: BookingsTheme): Record<string, React.CS
       position: 'sticky',
       top: 0,
       zIndex: 1,
-      padding: `${space.sm} ${space.xs} ${space.xs}`,
+      padding: `${space.md} ${space.xxs} ${space.sm}`,
       background: c.surface,
-      fontSize: fontSize.xs,
-      fontWeight: 550,
+      fontSize: fontSize.sm,
+      fontWeight: 500,
       color: c.textMuted,
     },
 

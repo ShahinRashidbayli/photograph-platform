@@ -9,6 +9,11 @@ interface FieldShellProps {
   hint?: React.ReactNode;
   /** Replaces the hint and marks the control invalid. */
   error?: string | null;
+  /**
+   * Label and control on one row, the hint under both: for a single setting
+   * inside a card ("Language of your emails  [Deutsch]"), not for a form.
+   */
+  inline?: boolean;
   children: (_props: {
     id: string;
     'aria-describedby'?: string;
@@ -24,31 +29,57 @@ interface FieldShellProps {
  * reader announces an unlabelled field and never reads the error at all. Doing
  * it once here means every form in the app gets it right.
  */
-export function Field({ label, hint, error, children }: FieldShellProps) {
+export function Field({ label, hint, error, inline = false, children }: FieldShellProps) {
   const c = useColors();
   const id = useId();
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
 
+  const labelEl = (
+    <label
+      htmlFor={id}
+      style={
+        inline
+          ? { fontSize: '0.8125rem', color: c.textMuted }
+          : {
+              display: 'block',
+              marginBottom: 5,
+              fontSize: '0.82rem',
+              fontWeight: 600,
+              color: c.textMuted,
+              letterSpacing: '0.02em',
+            }
+      }
+    >
+      {label}
+    </label>
+  );
+  const control = children({
+    id,
+    'aria-describedby': describedBy,
+    'aria-invalid': error ? true : undefined,
+  });
+
   return (
     <div>
-      <label
-        htmlFor={id}
-        style={{
-          display: 'block',
-          marginBottom: 5,
-          fontSize: '0.82rem',
-          fontWeight: 600,
-          color: c.textMuted,
-          letterSpacing: '0.02em',
-        }}
-      >
-        {label}
-      </label>
-      {children({
-        id,
-        'aria-describedby': describedBy,
-        'aria-invalid': error ? true : undefined,
-      })}
+      {inline ? (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
+          }}
+        >
+          {labelEl}
+          {control}
+        </div>
+      ) : (
+        <>
+          {labelEl}
+          {control}
+        </>
+      )}
       {error ? (
         <p
           id={`${id}-error`}

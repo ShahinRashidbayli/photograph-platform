@@ -7,14 +7,24 @@ type Colors = ReturnType<typeof getColors>;
  * The booking detail pane and the sections inside it (progress, session,
  * payment, invoices, contract, gallery, notes).
  *
- * <p>One file so the sections share one rhythm: the same section padding, the
- * same heading, the same hairline between them. The pane used to be four
- * components each with its own idea of a section title (0.72rem uppercase in
- * one, 0.75rem in another), which is most of why it read as assembled rather
- * than designed. Sections are divided by hairlines, never nested in cards.
+ * <p>One file so the sections share one rhythm: the same card, the same
+ * heading, the same padding. The pane used to be four components each with
+ * its own idea of a section title (0.72rem uppercase in one, 0.75rem in
+ * another), which is most of why it read as assembled rather than designed.
+ *
+ * <p>Each section is a card of its own. They were hairline bands down one
+ * column until 2026-12, which read as one long form: the session facts, the
+ * client and the money ran into each other, and the eye had no edge to find
+ * them by. As cards they sit side by side where the pane is wide enough.
  */
 export function getDetailStyles(c: Colors) {
-  const sectionPad = `${space.xxl} ${space.xxl}`;
+  const cardPad = `${space.lg} ${space.xl}`;
+  const card = {
+    background: c.surface,
+    border: `1px solid ${c.border}`,
+    borderRadius: radius.card,
+    minWidth: 0,
+  } satisfies React.CSSProperties;
   return {
     // The pane scrolls as one; the header (with the actions) stays pinned so
     // the lead action is reachable from the notes at the bottom.
@@ -44,7 +54,9 @@ export function getDetailStyles(c: Colors) {
       fontSize: fontSize.md,
       flexShrink: 0,
     },
-    identity: { flex: '1 1 180px', minWidth: 0 },
+    // Wide enough that a narrow pane moves the actions to a row of their own
+    // rather than squeezing the name and date into a column of fragments.
+    identity: { flex: '1 1 300px', minWidth: 0 },
     titleRow: { display: 'flex', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
     title: {
       margin: 0,
@@ -93,13 +105,69 @@ export function getDetailStyles(c: Colors) {
       borderTop: `1px solid ${c.border}`,
     },
 
-    progressBox: {
-      margin: `0 ${space.xxl}`,
-      padding: `${space.lg} ${space.xl}`,
-      background: c.surfaceAlt,
-      border: `1px solid ${c.borderSoft}`,
-      borderRadius: radius.card,
+    // Everything under the header: the cards, with one gap between them.
+    pane: {
+      padding: `0 ${space.xxl} ${space.xxl}`,
+      display: 'flex',
+      flexDirection: 'column',
+      gap: space.lg,
     },
+    // Session on the left; payment and client stacked on the right. The page's
+    // stylesheet folds it to one column when the pane is narrow.
+    cols: {
+      display: 'grid',
+      gridTemplateColumns: 'minmax(0, 1.15fr) minmax(0, 1fr)',
+      gap: space.lg,
+      alignItems: 'start',
+    },
+    colStack: { display: 'flex', flexDirection: 'column', gap: space.lg, minWidth: 0 },
+    card,
+    cardPadded: { ...card, padding: cardPad },
+    cardHead: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: space.md,
+      padding: cardPad,
+      flexWrap: 'wrap',
+    },
+    cardHeadAside: { fontSize: fontSize.base, color: c.textSubtle },
+    cardBody: { padding: `0 ${space.xl} ${space.lg}` },
+    // The one thing that cannot wait, under the header. Not the `Alert`
+    // primitive: that announces itself (role="alert") and this is not news —
+    // it would interrupt a screen reader every time the booking is opened.
+    banner: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: space.md,
+      padding: `${space.md} ${space.lg}`,
+      borderRadius: radius.card,
+      background: c.dangerBg,
+      border: `1px solid ${c.dangerBorder}`,
+      color: c.dangerText,
+      fontSize: fontSize.md,
+      lineHeight: leading.snug,
+      flexWrap: 'wrap',
+    },
+    bannerText: { flex: '1 1 220px', minWidth: 0 },
+    // A link (mailto:) dressed as the small secondary `Button`.
+    bannerAction: {
+      display: 'inline-flex',
+      alignItems: 'center',
+      minHeight: 32,
+      padding: '6px 12px',
+      borderRadius: radius.control,
+      background: c.surface,
+      color: c.text,
+      border: `1px solid ${c.border}`,
+      fontSize: '0.8125rem',
+      fontWeight: 550,
+      textDecoration: 'none',
+      whiteSpace: 'nowrap',
+      ['--ui-btn-hover' as string]: c.surfaceHover,
+    },
+
+    progressBox: { ...card, padding: cardPad },
     stepList: {
       listStyle: 'none',
       margin: 0,
@@ -159,31 +227,32 @@ export function getDetailStyles(c: Colors) {
       fontVariantNumeric: 'tabular-nums',
     },
 
-    split: {
-      padding: sectionPad,
-      display: 'grid',
-      gridTemplateColumns: 'minmax(0, 1.35fr) minmax(0, 1fr)',
-      gap: space.xxxl,
-    },
-    splitSide: { borderLeft: `1px solid ${c.borderSoft}`, paddingLeft: space.xxl },
-    eyebrow: {
-      margin: `0 0 ${space.md}`,
-      fontSize: fontSize.base,
-      fontWeight: 500,
-      color: c.textSubtle,
-    },
-    dl: { margin: 0, display: 'flex', flexDirection: 'column', gap: space.md },
+    dl: { margin: 0, display: 'flex', flexDirection: 'column' },
+    // One fact per row, a hairline above each: label left, value right, so the
+    // eye runs down the labels and across to the one it wants.
     dlRow: {
       display: 'grid',
-      gridTemplateColumns: '120px minmax(0, 1fr)',
+      gridTemplateColumns: '124px minmax(0, 1fr)',
       gap: space.md,
       alignItems: 'baseline',
+      padding: `${space.md} ${space.xl}`,
+      borderTop: `1px solid ${c.borderSoft}`,
     },
     dt: { color: c.textSubtle, fontSize: fontSize.base },
-    dd: { margin: 0, color: c.text, fontWeight: 500, fontSize: fontSize.md, minWidth: 0 },
+    dd: {
+      margin: 0,
+      color: c.text,
+      fontWeight: 500,
+      fontSize: fontSize.md,
+      lineHeight: leading.snug,
+      minWidth: 0,
+    },
     ddMuted: { margin: 0, color: c.textSubtle, fontSize: fontSize.md },
     inlineLink: {
-      marginLeft: space.sm,
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: 6,
+      marginTop: space.xs,
       fontSize: fontSize.base,
       fontWeight: 400,
       color: c.textMuted,
@@ -197,7 +266,7 @@ export function getDetailStyles(c: Colors) {
       color: c.text,
     },
 
-    section: { borderTop: `1px solid ${c.borderSoft}`, padding: sectionPad },
+    section: { ...card, padding: cardPad },
     sectionHead: {
       display: 'flex',
       alignItems: 'center',
@@ -206,7 +275,6 @@ export function getDetailStyles(c: Colors) {
       marginBottom: space.lg,
       flexWrap: 'wrap',
     },
-    sectionTitleRow: { display: 'flex', alignItems: 'center', gap: space.sm },
     h3: { margin: 0, fontSize: fontSize.lg, fontWeight: 600, color: c.text },
     body: { margin: 0, fontSize: fontSize.md, color: c.textMuted, lineHeight: leading.normal },
     bodyStrong: { margin: 0, fontSize: fontSize.md, fontWeight: 500, color: c.text },
@@ -214,15 +282,31 @@ export function getDetailStyles(c: Colors) {
     figures: {
       display: 'grid',
       gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-      gap: space.lg,
+      gap: space.md,
     },
     figureLabel: { fontSize: fontSize.base, color: c.textSubtle },
     figureValue: {
-      fontSize: '22px',
+      fontSize: '19px',
       fontWeight: 600,
       letterSpacing: '-0.01em',
       fontVariantNumeric: 'tabular-nums',
+      whiteSpace: 'nowrap',
       color: c.text,
+    },
+    payActions: {
+      display: 'grid',
+      gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
+      gap: space.sm,
+      marginTop: space.lg,
+    },
+    payNote: {
+      display: 'flex',
+      justifyContent: 'space-between',
+      gap: space.md,
+      marginTop: space.md,
+      fontSize: fontSize.base,
+      color: c.textSubtle,
+      fontVariantNumeric: 'tabular-nums',
     },
     barTrack: {
       marginTop: space.md,
@@ -234,7 +318,6 @@ export function getDetailStyles(c: Colors) {
     barFill: { height: '100%', borderRadius: radius.pill, background: c.success },
 
     table: {
-      marginTop: space.xl,
       border: `1px solid ${c.borderSoft}`,
       borderRadius: radius.card,
       overflow: 'hidden',
@@ -264,7 +347,7 @@ export function getDetailStyles(c: Colors) {
       color: c.textMuted,
     },
     emptyNote: {
-      marginTop: space.xl,
+      margin: 0,
       padding: `${space.md} ${space.lg}`,
       border: `1px dashed ${c.primaryBorder}`,
       borderRadius: radius.card,
@@ -273,7 +356,6 @@ export function getDetailStyles(c: Colors) {
       lineHeight: leading.normal,
     },
     quietError: {
-      marginTop: space.xl,
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'space-between',
@@ -286,15 +368,10 @@ export function getDetailStyles(c: Colors) {
     },
 
     docs: {
-      borderTop: `1px solid ${c.borderSoft}`,
       display: 'grid',
       gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-    },
-    docCell: { padding: sectionPad, minWidth: 0 },
-    docCellDivided: {
-      padding: sectionPad,
-      minWidth: 0,
-      borderRight: `1px solid ${c.borderSoft}`,
+      gap: space.lg,
+      alignItems: 'start',
     },
 
     notesLabel: {
@@ -310,7 +387,7 @@ export function getDetailStyles(c: Colors) {
       width: '100%',
       boxSizing: 'border-box',
       resize: 'vertical',
-      minHeight: 88,
+      minHeight: 72,
       border: `1px solid ${c.border}`,
       borderRadius: radius.card,
       padding: `${space.md} ${space.lg}`,

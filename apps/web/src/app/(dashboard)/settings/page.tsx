@@ -16,6 +16,7 @@ import { Alert, Button, Field, Input } from '@/components/ui';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SettingsSection } from './SettingsSection';
+import { SignOutEverywhere } from './SignOutEverywhere';
 import { COMPANY } from '@/lib/legal-content';
 
 /**
@@ -405,6 +406,8 @@ export default function SettingsPage() {
           {error && <Alert tone="danger">{error}</Alert>}
         </div>
       </section>
+
+      <SignOutEverywhere />
 
       {/* Account closure. There is no closure endpoint yet, and closing a studio is
           not a delete: invoices stay 10 years (GoBD), customers and galleries belong to

@@ -195,6 +195,10 @@ class PasswordResetServiceTest {
         service.reset("raw-token", NEW_PASSWORD, "1.2.3.4");
 
         verify(refreshTokenRepository).invalidateAllForUser(USER_ID);
+        // Every device, not only one: signing out became per-session, a reset
+        // stays user-wide and ejects access tokens too.
+        verify(sessionRevocation).revokeAllFor(USER_ID);
+        verify(sessionRevocation, never()).endSession(any());
     }
 
     /** Clicking a link sent to the address proves the address is theirs. */

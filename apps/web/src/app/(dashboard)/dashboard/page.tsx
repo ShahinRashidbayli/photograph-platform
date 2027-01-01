@@ -280,7 +280,9 @@ export default function DashboardPage() {
           styles={styles}
           colors={colors}
           label={t('dashboard.kpi.bookingsThisMonth')}
-          value={summary ? String(summary.billableBookingsThisMonth) : '—'}
+          // A summary from an API older than the web, which lacks the month's
+          // count, printed "undefined" here.
+          value={String(summary?.billableBookingsThisMonth ?? '—')}
           trend={t('dashboard.kpi.upcomingTotal', { count: kpis.upcoming })}
           trendColor={colors.textMuted}
         />

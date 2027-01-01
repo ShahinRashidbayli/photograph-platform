@@ -199,4 +199,20 @@ describe('DashboardPage', () => {
     expect(await screen.findByText('Maria Weber')).toBeInTheDocument();
     expect(await within(await tile('Bookings this month')).findByText('—')).toBeInTheDocument();
   });
+
+  // An API built before the month's count existed answers without it; the
+  // tile printed "undefined".
+  it('shows a dash for this month when the summary has no count for it', async () => {
+    server.use(
+      http.get('/api/analytics/summary', () =>
+        HttpResponse.json({ year: 2027, bookedCents: 0, invoicedCents: 0, collectedCents: 0 })
+      )
+    );
+    renderWithProviders(<DashboardPage />, { lang: 'en' });
+
+    const thisMonth = await tile('Bookings this month');
+    expect(await within(await tile('Booked')).findByText('€0')).toBeInTheDocument();
+    expect(within(thisMonth).getByText('—')).toBeInTheDocument();
+    expect(within(thisMonth).queryByText('undefined')).not.toBeInTheDocument();
+  });
 });

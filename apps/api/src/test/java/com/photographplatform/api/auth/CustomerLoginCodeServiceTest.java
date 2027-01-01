@@ -105,7 +105,7 @@ class CustomerLoginCodeServiceTest {
             .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(tokenRepository.save(any(LoginCode.class)))
             .thenAnswer(inv -> inv.getArgument(0));
-        lenient().when(jwtService.generateToken(any(), any(), anyString())).thenReturn("jwt");
+        lenient().when(jwtService.generateToken(any(), any(), anyString(), any())).thenReturn("jwt");
     }
 
     // ── issuing ───────────────────────────────────────────────────────────────

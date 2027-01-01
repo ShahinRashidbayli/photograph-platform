@@ -31,6 +31,9 @@ public final class LogFields {
     /** Meta's id for an incoming DM: an id only, never its text or sender. */
     public static final String INSTAGRAM_MESSAGE_ID = "instagram_message_id";
 
+    /** One sign-in on one device (refresh_tokens.session_id); never a token. */
+    public static final String SESSION_ID = "session_id";
+
     /** A lead's row id: the Enquiry a log line is about, never its sender or text. */
     public static final String LEAD_ID = "lead_id";
 

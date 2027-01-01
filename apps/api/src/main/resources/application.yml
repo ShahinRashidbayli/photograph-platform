@@ -226,9 +226,13 @@ app:
     access-token-expiry-ms: 86400000      # 24h
     refresh-token-expiry-ms: 2592000000   # 30d
   r2:
-    endpoint: ${R2_ENDPOINT:https://placeholder.r2.cloudflarestorage.com}
-    access-key: ${R2_ACCESS_KEY:placeholder}
-    secret-key: ${R2_SECRET_KEY:placeholder}
+    # No defaults: R2Config refuses to start until these are set. A placeholder
+    # endpoint used to resolve to a real Cloudflare host, so an unconfigured API
+    # booted clean and then shipped invoice PDFs to a third party that rejected
+    # them. Locally, infra/.env.example points them at the MinIO container.
+    endpoint: ${R2_ENDPOINT:}
+    access-key: ${R2_ACCESS_KEY:}
+    secret-key: ${R2_SECRET_KEY:}
     bucket: ${R2_BUCKET:fotolio-media-dev}
     presigned-expiry-minutes: ${R2_PRESIGNED_EXPIRY_MINUTES:60}
     # true for the local MinIO container, false for Cloudflare R2. A mismatch
@@ -344,7 +348,7 @@ app:
     # /api/public/webhooks/instagram in the Meta app dashboard.
     webhook-verify-token: ${INSTAGRAM_WEBHOOK_VERIFY_TOKEN:}
   stripe:
-    # Blank (not a placeholder like r2.endpoint above) is deliberate here:
+    # Blank is deliberate here:
     # StripeConfig's @ConditionalOnProperty requires a non-empty value, so the
     # card/SEPA path stays cleanly absent (Optional.empty()) rather than
     # constructing a StripeClient with a key that would 401 on first real call.

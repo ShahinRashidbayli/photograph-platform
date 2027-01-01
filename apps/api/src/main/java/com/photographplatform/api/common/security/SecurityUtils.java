@@ -29,6 +29,17 @@ public final class SecurityUtils {
     }
 
     /**
+     * The session (one sign-in on one device) the current request's access
+     * token belongs to, or {@code null} for an anonymous request or a token
+     * minted before sessions existed. Set by {@link JwtAuthFilter}.
+     */
+    @Nullable
+    public static UUID currentSessionId() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getDetails() instanceof UUID sessionId ? sessionId : null;
+    }
+
+    /**
      * The current request's tenant id, or {@code null} if none is bound.
      *
      * <p>{@link JwtAuthFilter} extracts the {@code tenant_id} JWT claim and pins

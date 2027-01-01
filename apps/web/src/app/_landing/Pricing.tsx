@@ -153,7 +153,7 @@ export function Pricing() {
                     the one picked and checkout preselects the same period. */}
                 <Link
                   href={`/register?plan=${plan.id}&period=${yearly ? 'yearly' : 'monthly'}`}
-                  className={`lp-btn lp-btn-block ${plan.highlighted ? 'lp-btn-olive' : 'lp-btn-line'}`}
+                  className={`lp-btn lp-btn-block ${plan.highlighted ? 'lp-btn-accent' : 'lp-btn-line'}`}
                 >
                   {t('landing.pricing.choose', { plan: plan.tier })}
                 </Link>

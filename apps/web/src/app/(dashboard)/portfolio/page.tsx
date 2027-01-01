@@ -370,7 +370,7 @@ function Header({ colors, onUploadClick }: { colors: ColorTokens; onUploadClick:
         >
           <path d="M12 5v14M5 12h14" />
         </svg>
-        Upload photos
+        {t('portfolio.upload.button')}
       </button>
     </div>
   );
@@ -775,7 +775,7 @@ function CategoryBar({
     <div
       style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 18 }}
     >
-      {chip('All', 'all', countFor('all'))}
+      {chip(t('portfolio.category.all'), 'all', countFor('all'))}
       {categories.map((cat) => (
         <CategoryChip
           key={cat.id}
@@ -1001,7 +1001,7 @@ function EmptyState({ colors, onUploadClick }: { colors: ColorTokens; onUploadCl
           cursor: 'pointer',
         }}
       >
-        Upload photos
+        {t('portfolio.upload.button')}
       </button>
     </div>
   );
@@ -1128,6 +1128,7 @@ function useColors(theme: Theme): ColorTokens {
     dangerBg: c.dangerBg,
     dangerText: c.dangerText,
     invertedBg: c.primarySolid,
-    invertedText: '#FFFFFF',
+    // Not #fff: dark mode inverts the primary fill to near-white.
+    invertedText: c.onPrimary,
   };
 }

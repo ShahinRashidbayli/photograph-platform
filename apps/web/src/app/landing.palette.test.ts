@@ -8,7 +8,7 @@ import { join } from 'path';
  * <p>jsdom does not apply the stylesheet, so no component test can measure a
  * rendered colour. This reads the `--lp-*` values for both themes straight
  * from `globals.css` — the values the browser paints — and checks the pairs
- * the page actually sets: text on each ground, the olive ask and accent, the
+ * the page actually sets: text on each ground, the orange ask and accent, the
  * status chips and the focus ring. Changing a token so a pair drops below the
  * floor fails here, not in an audit after release.
  *
@@ -93,13 +93,14 @@ const PAIRS: Pair[] = [
   ...['bg', 'band', 'surface'].flatMap((ground): Pair[] => [
     ['text', ground, TEXT, 'body text'],
     ['muted', ground, TEXT, 'secondary text'],
-    ['olive', ground, RING, 'the focus ring'],
+    ['accent', ground, RING, 'the focus ring'],
   ]),
-  // The olive as text: the step numbers on the ground, "Recommended" and
-  // "Just booked" on a card. Never on the band, where it falls short.
-  ['olive', 'bg', TEXT, 'the step numbers and the italic accent'],
-  ['olive', 'surface', TEXT, 'the recommended plan’s flag'],
-  ['on-olive', 'olive', TEXT, 'the olive button'],
+  // The accent as text: the step numbers on the ground, "Recommended" and
+  // "Enquiry accepted" on a card. Never on the band, where it falls short.
+  ['accent', 'bg', TEXT, 'the step numbers and the italic accent'],
+  ['accent', 'surface', TEXT, 'the recommended plan’s flag'],
+  ['on-accent', 'accent', TEXT, 'the accent button'],
+  ['green', 'band', TEXT, 'the ticks at the foot of the hero’s window'],
   ['bg', 'text', TEXT, 'an ink button inside a picture'],
   ...['green', 'amber', 'grey'].map((tone): Pair => [tone, `${tone}-bg`, TEXT, 'a status chip']),
 ];

@@ -12,12 +12,11 @@ import { useLangStore, type Lang } from '@/store/langStore';
  * every screen reads it from there, synchronously. So for these hooks the
  * store is the cache: a mutation that returns the user writes it there.
  *
- * <p>Whenever the session changes hands — sign in, sign up, a password reset, an
- * accepted invitation, sign out — every
- * cached query is dropped. The app moves between them with client-side
- * navigation, so the cache outlives the session: without this, a studio that
- * signed in on the same tab as another saw that studio's bookings, leads and
- * invoices until each list refetched.
+ * <p>Whenever the session changes hands — sign in, sign up, a password reset,
+ * an accepted invitation, sign out — every cached query is dropped. The app
+ * moves between them with client-side navigation, so the cache outlives the
+ * session: without this, a studio that signed in on the same tab as another
+ * saw that studio's bookings, leads and invoices until each list refetched.
  */
 
 export function sessionUserKey() {

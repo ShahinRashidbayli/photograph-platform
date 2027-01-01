@@ -26,8 +26,9 @@ import org.springframework.web.bind.annotation.RestController;
  * account yet — creating one, and signing it in, is the whole point of the
  * call. The token is the only credential, which is why it is a one-time
  * SHA-256-hashed secret with a seven-day life, and why both endpoints answer
- * expired, spent and unknown tokens identically. Distinguishing them would turn this into an oracle for
- * which addresses have been invited to which studio.
+ * expired, spent and unknown tokens identically. Distinguishing them would
+ * turn this into an oracle for which addresses have been invited to which
+ * studio.
  */
 @RestController
 @RequestMapping("/api/public/invitations")

@@ -47,7 +47,6 @@ it('a used reset link shows the reset page’s invalid-link message', async () =
   renderWithProviders(<ResetPasswordPage />, { lang: 'en' });
 
   await user.type(screen.getByLabelText('New password'), 'correct-horse-battery-9');
-  await user.type(screen.getByLabelText('Confirm new password'), 'correct-horse-battery-9');
   await user.click(screen.getByRole('button', { name: 'Update password' }));
 
   expect(

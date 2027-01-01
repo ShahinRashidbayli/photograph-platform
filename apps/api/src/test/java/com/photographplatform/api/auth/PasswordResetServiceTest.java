@@ -181,7 +181,7 @@ class PasswordResetServiceTest {
     @DisplayName("a valid token sets the new password and burns the token")
     void validTokenResetsPassword() {
         User user = photographer();
-        when(tokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(liveToken()));
+        when(tokenRepository.findByTokenHashForUpdate(anyString())).thenReturn(Optional.of(liveToken()));
         when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
 
         service.reset("raw-token", NEW_PASSWORD, "1.2.3.4");
@@ -201,7 +201,7 @@ class PasswordResetServiceTest {
     @DisplayName("a completed reset revokes every existing session")
     void resetRevokesRefreshTokens() {
         User user = photographer();
-        when(tokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(liveToken()));
+        when(tokenRepository.findByTokenHashForUpdate(anyString())).thenReturn(Optional.of(liveToken()));
         when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
 
         service.reset("raw-token", NEW_PASSWORD, "1.2.3.4");
@@ -223,7 +223,7 @@ class PasswordResetServiceTest {
     void resetOpensASessionAfterRevoking() {
         User user = photographer();
         AuthResult session = new AuthResult(null, "access", "refresh");
-        when(tokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(liveToken()));
+        when(tokenRepository.findByTokenHashForUpdate(anyString())).thenReturn(Optional.of(liveToken()));
         when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
         when(sessionService.open(user, tenant)).thenReturn(session);
 
@@ -239,7 +239,7 @@ class PasswordResetServiceTest {
     @Test
     @DisplayName("a refused reset opens no session")
     void refusedResetOpensNoSession() {
-        when(tokenRepository.findByTokenHash(anyString())).thenReturn(Optional.empty());
+        when(tokenRepository.findByTokenHashForUpdate(anyString())).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.reset("raw-token", NEW_PASSWORD, "1.2.3.4"))
             .isInstanceOf(UnauthorizedException.class);
@@ -253,7 +253,7 @@ class PasswordResetServiceTest {
     void resetVerifiesEmail() {
         User user = photographer();
         when(user.isEmailVerified()).thenReturn(false);
-        when(tokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(liveToken()));
+        when(tokenRepository.findByTokenHashForUpdate(anyString())).thenReturn(Optional.of(liveToken()));
         when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
 
         service.reset("raw-token", NEW_PASSWORD, "1.2.3.4");
@@ -266,7 +266,7 @@ class PasswordResetServiceTest {
     void usedTokenIsRefused() {
         PasswordResetToken used = liveToken();
         used.markUsed();
-        when(tokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(used));
+        when(tokenRepository.findByTokenHashForUpdate(anyString())).thenReturn(Optional.of(used));
 
         assertThatThrownBy(() -> service.reset("raw-token", NEW_PASSWORD, "1.2.3.4"))
             .isInstanceOf(UnauthorizedException.class);
@@ -279,7 +279,7 @@ class PasswordResetServiceTest {
     void expiredTokenIsRefused() {
         PasswordResetToken expired = new PasswordResetToken(
             USER_ID, "hash", OffsetDateTime.now().minusMinutes(1));
-        when(tokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(expired));
+        when(tokenRepository.findByTokenHashForUpdate(anyString())).thenReturn(Optional.of(expired));
 
         assertThatThrownBy(() -> service.reset("raw-token", NEW_PASSWORD, "1.2.3.4"))
             .isInstanceOf(UnauthorizedException.class);
@@ -291,7 +291,7 @@ class PasswordResetServiceTest {
     @Test
     @DisplayName("an unknown token is refused")
     void unknownTokenIsRefused() {
-        when(tokenRepository.findByTokenHash(anyString())).thenReturn(Optional.empty());
+        when(tokenRepository.findByTokenHashForUpdate(anyString())).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.reset("raw-token", NEW_PASSWORD, "1.2.3.4"))
             .isInstanceOf(UnauthorizedException.class)
@@ -307,7 +307,7 @@ class PasswordResetServiceTest {
     void tokenForPasswordlessAccountIsRefused() {
         User customer = mock(User.class);
         when(customer.getPasswordHash()).thenReturn(null);
-        when(tokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(liveToken()));
+        when(tokenRepository.findByTokenHashForUpdate(anyString())).thenReturn(Optional.of(liveToken()));
         when(userRepository.findById(USER_ID)).thenReturn(Optional.of(customer));
 
         assertThatThrownBy(() -> service.reset("raw-token", NEW_PASSWORD, "1.2.3.4"))

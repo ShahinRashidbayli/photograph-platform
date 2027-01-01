@@ -173,7 +173,7 @@ public class PasswordResetService {
             throw new UnauthorizedException("Invalid or expired reset link");
         }
 
-        PasswordResetToken token = tokenRepository.findByTokenHash(TokenUtils.sha256(rawToken))
+        PasswordResetToken token = tokenRepository.findByTokenHashForUpdate(TokenUtils.sha256(rawToken))
             .orElseThrow(() -> new UnauthorizedException("Invalid or expired reset link"));
 
         if (token.isUsed() || token.isExpired()) {

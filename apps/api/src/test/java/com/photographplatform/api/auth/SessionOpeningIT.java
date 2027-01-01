@@ -15,7 +15,10 @@ import com.photographplatform.api.auth.repository.StaffInvitationRepository;
 import com.photographplatform.api.common.util.TokenUtils;
 import com.photographplatform.api.tenant.repository.TenantRepository;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -101,6 +104,38 @@ class SessionOpeningIT extends IntegrationTestBase {
 
         assertThat(again.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(extractCookie(again, "access_token")).isNull();
+    }
+
+    /**
+     * The same link sent twice at once — a double submit, or whoever else holds
+     * the mailbox. Only one request may spend it: the other would open a second
+     * session that the first one's "end every earlier session" never saw.
+     */
+    @Test
+    void aResetLinkSpentTwiceAtOnceOpensOneSession() {
+        AuthResponse owner = register("Tara", "tara@test.com", "tara-foto", "STARTER");
+        String rawToken = TokenUtils.generateSecureToken();
+        resetTokenRepository.save(new PasswordResetToken(
+            owner.id(), TokenUtils.sha256(rawToken), OffsetDateTime.now().plusMinutes(30)));
+        CountDownLatch start = new CountDownLatch(1);
+
+        List<CompletableFuture<HttpStatus>> both = List.of(1, 2).stream()
+            .map(i -> CompletableFuture.supplyAsync(() -> {
+                try {
+                    start.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(e);
+                }
+                return HttpStatus.valueOf(rest.postForEntity("/api/auth/password/reset",
+                    new ResetPasswordRequest(rawToken, NEW_PASSWORD), String.class)
+                    .getStatusCode().value());
+            }))
+            .toList();
+        start.countDown();
+
+        assertThat(both.stream().map(CompletableFuture::join).toList())
+            .containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.UNAUTHORIZED);
     }
 
     @Test

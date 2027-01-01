@@ -439,6 +439,19 @@ public class Tenant {
     }
 
     /**
+     * True while a Stripe subscription exists that may still bill this
+     * tenant. A plan change must then go through that subscription: a second
+     * checkout would open a second subscription and charge twice.
+     *
+     * <p>The subscription id is what separates Stripe's trial from our own:
+     * both read TRIALING, but only a webhook writes the id.
+     */
+    public boolean hasLiveSubscription() {
+        return stripeSubscriptionId != null && !stripeSubscriptionId.isBlank()
+            && getSubscriptionStatus().isLive();
+    }
+
+    /**
      * True once every field §14 UStG requires on an invoice issuer is
      * present: the issuer's full name and address (Abs. 4 Nr. 1) and either
      * the Steuernummer or the Umsatzsteuer-ID (Abs. 4 Nr. 2).

@@ -37,7 +37,10 @@ public enum SubscriptionStatus {
      */
     PAST_DUE,
 
-    /** Ended — voluntarily or after Stripe exhausted its retries. */
+    /**
+     * Ended — voluntarily, after Stripe exhausted its retries, or before it
+     * ever started (Stripe's {@code incomplete_expired}).
+     */
     CANCELED,
 
     /** Checkout began and the first payment never completed. */
@@ -57,6 +60,22 @@ public enum SubscriptionStatus {
         return this == ACTIVE || this == PAST_DUE;
     }
 
+    /**
+     * True when a Stripe subscription in this status still exists and may yet
+     * bill: a plan change has to go through it, never through a second
+     * checkout. Wider than {@link #grantsAccess()} on purpose — an UNPAID or
+     * INCOMPLETE subscription grants nothing, but a new one beside it would
+     * charge the Studio twice once the first is settled.
+     *
+     * <p>TRIALING here is Stripe's trial. Our own pre-checkout trial is
+     * TRIALING too, with no subscription id — see
+     * {@link Tenant#hasLiveSubscription()}, which tells them apart.
+     */
+    public boolean isLive() {
+        return this == TRIALING || this == ACTIVE || this == PAST_DUE
+            || this == UNPAID || this == INCOMPLETE;
+    }
+
     public static SubscriptionStatus fromStripe(String stripeStatus) {
         if (stripeStatus == null) {
             return NONE;
@@ -66,7 +85,12 @@ public enum SubscriptionStatus {
             case "active" -> ACTIVE;
             case "past_due" -> PAST_DUE;
             case "canceled" -> CANCELED;
-            case "incomplete", "incomplete_expired" -> INCOMPLETE;
+            case "incomplete" -> INCOMPLETE;
+            // Dead, not merely incomplete: Stripe gave up on the first payment
+            // and the subscription can never become active. Folded into
+            // INCOMPLETE it read as live, and a Studio whose first payment
+            // expired could never check out again (isLive refuses that).
+            case "incomplete_expired" -> CANCELED;
             case "unpaid" -> UNPAID;
             default -> NONE;
         };

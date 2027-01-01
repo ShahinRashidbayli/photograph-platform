@@ -2,6 +2,7 @@ package com.photographplatform.api.entitlement;
 
 import com.photographplatform.api.tenant.domain.Plan;
 import com.photographplatform.api.tenant.domain.SubscriptionStatus;
+import com.photographplatform.api.tenant.domain.Tenant;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,11 +24,40 @@ class SubscriptionStatusTest {
         assertThat(SubscriptionStatus.fromStripe("unpaid")).isEqualTo(SubscriptionStatus.UNPAID);
     }
 
+    /**
+     * {@code incomplete_expired} is dead: Stripe gave up on the first payment.
+     * Folded into INCOMPLETE it counted as a live subscription, and a Studio
+     * whose first payment expired could never check out again.
+     */
     @Test
-    void bothIncompleteFlavoursCollapseToIncomplete() {
+    void anExpiredFirstPaymentIsCancelledNotIncomplete() {
         assertThat(SubscriptionStatus.fromStripe("incomplete")).isEqualTo(SubscriptionStatus.INCOMPLETE);
         assertThat(SubscriptionStatus.fromStripe("incomplete_expired"))
-            .isEqualTo(SubscriptionStatus.INCOMPLETE);
+            .isEqualTo(SubscriptionStatus.CANCELED);
+    }
+
+    /** Live: a Stripe subscription that may still bill, so a second one must not be opened. */
+    @Test
+    void everyStatusThatMayStillBillIsLive() {
+        assertThat(SubscriptionStatus.values())
+            .filteredOn(SubscriptionStatus::isLive)
+            .containsExactlyInAnyOrder(
+                SubscriptionStatus.TRIALING, SubscriptionStatus.ACTIVE,
+                SubscriptionStatus.PAST_DUE, SubscriptionStatus.UNPAID,
+                SubscriptionStatus.INCOMPLETE);
+    }
+
+    /** Our own trial and Stripe's both read TRIALING; only Stripe's has a subscription id. */
+    @Test
+    void ourOwnTrialIsNotALiveSubscription() {
+        Tenant tenant = new Tenant("anna-foto", "anna@example.test");
+        assertThat(tenant.hasLiveSubscription()).isFalse();
+
+        tenant.applySubscription("sub_1", SubscriptionStatus.TRIALING, null);
+        assertThat(tenant.hasLiveSubscription()).isTrue();
+
+        tenant.applySubscription("sub_1", SubscriptionStatus.CANCELED, null);
+        assertThat(tenant.hasLiveSubscription()).isFalse();
     }
 
     /**

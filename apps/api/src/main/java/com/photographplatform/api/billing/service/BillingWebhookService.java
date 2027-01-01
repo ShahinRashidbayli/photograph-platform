@@ -4,6 +4,7 @@ import com.photographplatform.api.audit.service.AuditService;
 import com.photographplatform.api.billing.config.BillingProperties;
 import com.photographplatform.api.common.cache.GateCache;
 import com.photographplatform.api.common.exception.ConflictException;
+import com.photographplatform.api.common.logging.LogFields;
 import com.photographplatform.api.payment.repository.ProcessedStripeEventRepository;
 import com.photographplatform.api.tenant.domain.Plan;
 import com.photographplatform.api.tenant.domain.SubscriptionStatus;
@@ -19,7 +20,6 @@ import com.stripe.net.Webhook;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -136,12 +136,28 @@ public class BillingWebhookService {
         }
         Tenant tenant = resolved.get();
 
+        // One Studio, one subscription. While the stored one is live, an event
+        // about another — a duplicate checkout, one made by hand in the
+        // dashboard — must not replace it: its deletion would otherwise lock a
+        // Studio that is still paying. A new subscription after the stored one
+        // has ended is the normal resubscribe and goes through. The claim
+        // stands; a retry would decide the same.
         SubscriptionStatus status = "customer.subscription.deleted".equals(eventType)
             // Stripe sends the subscription's last status on the delete event,
             // which can still read "active". The event itself is the fact:
             // the subscription is gone.
             ? SubscriptionStatus.CANCELED
             : SubscriptionStatus.fromStripe(subscription.getStatus());
+        if (tenant.hasLiveSubscription()
+            && !tenant.getStripeSubscriptionId().equals(subscription.getId())) {
+            // A live stranger may be billing the Studio a second time: someone
+            // has to cancel and refund it. A dead one is a late echo, harmless.
+            (status.isLive() ? LOG.atError() : LOG.atWarn())
+                .addKeyValue(LogFields.TENANT_ID, tenant.getId())
+                .log("Ignoring {} for Stripe subscription {} ({}): the tenant's live subscription is {}",
+                    eventType, subscription.getId(), status, tenant.getStripeSubscriptionId());
+            return;
+        }
 
         Plan previousPlan = tenant.plan();
         priceIdOf(subscription).ifPresentOrElse(
@@ -199,7 +215,7 @@ public class BillingWebhookService {
     }
 
     private Optional<String> priceIdOf(Subscription subscription) {
-        return firstItem(subscription)
+        return SubscriptionItems.first(subscription)
             .map(SubscriptionItem::getPrice)
             .map(com.stripe.model.Price::getId);
     }
@@ -213,19 +229,11 @@ public class BillingWebhookService {
      * is correct for our single-price subscriptions.
      */
     private OffsetDateTime currentPeriodEnd(Subscription subscription) {
-        return firstItem(subscription)
+        return SubscriptionItems.first(subscription)
             .map(SubscriptionItem::getCurrentPeriodEnd)
             .map(epochSeconds -> OffsetDateTime.ofInstant(
                 Instant.ofEpochSecond(epochSeconds), ZoneOffset.UTC))
             .orElse(null);
-    }
-
-    private Optional<SubscriptionItem> firstItem(Subscription subscription) {
-        if (subscription.getItems() == null) {
-            return Optional.empty();
-        }
-        List<SubscriptionItem> items = subscription.getItems().getData();
-        return items == null || items.isEmpty() ? Optional.empty() : Optional.of(items.get(0));
     }
 
     /**

@@ -133,6 +133,7 @@ public class InquiryRequestService {
             .orElseThrow(() -> new UnauthorizedException("Authentication required"));
         Tenant tenant = tenantRepository.findById(tenantId)
             .orElseThrow(() -> new UnauthorizedException("Authentication required"));
+        nameIfNameless(customer, req.fullName());
 
         String score = calculateScore(
             req.budgetRange(), req.eventType(), req.proposedDate(), LocalDate.now(clock));
@@ -393,6 +394,25 @@ public class InquiryRequestService {
      * the email is the only handle we have, and it's better in the subject line
      * than a literal "null".
      */
+    /**
+     * Sign-in asks for no name, so a Customer may reach their first Enquiry
+     * without one; the studio needs it, and this is where it is asked for. The
+     * account keeps it, so later Enquiries and the booking made from one carry
+     * it too. An account that already has a name keeps its own: this is not a
+     * way to rename one.
+     */
+    private void nameIfNameless(User customer, String fullName) {
+        if (customer.getFullName() != null && !customer.getFullName().isBlank()) {
+            return;
+        }
+        String name = Normalize.trimToNull(fullName);
+        if (name == null) {
+            throw new IllegalArgumentException("fullName: your name is required");
+        }
+        customer.setFullName(name);
+        userRepository.save(customer);
+    }
+
     private static String displayName(User customer) {
         String name = customer.getFullName();
         return name == null || name.isBlank() ? customer.getEmail() : name;

@@ -12,6 +12,9 @@ import jakarta.validation.constraints.Size;
  * the code is for that studio, and a first request creates the account. Without
  * one, the client gave only their email, and codes go out for every studio that
  * knows it ({@code CustomerAuthService#requestLoginCodeByEmail}).
+ *
+ * <p>No name: sign-in asks for an address and a code, nothing else. The studio
+ * learns the Customer's name from its own booking or from their first Enquiry.
  */
 public record CustomerMagicLinkRequest(
     @NotBlank @Email @Size(max = 320) String email,
@@ -20,7 +23,6 @@ public record CustomerMagicLinkRequest(
     @Pattern(regexp = "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
         message = "subdomain must be 3-63 chars, start and end with alphanumeric, hyphens allowed in between")
     String subdomain,
-    @Size(max = 200) String fullName,
     // Optional: the sign-in page's UI language, which the code email is written
     // in. Absent is German. Not stored: a Customer's language lives on their
     // leads, requests and bookings, and an address may be several Customers.

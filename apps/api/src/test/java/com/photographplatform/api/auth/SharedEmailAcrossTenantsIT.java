@@ -158,7 +158,7 @@ class SharedEmailAcrossTenantsIT extends IntegrationTestBase {
     private void requestLoginCode(String email, String subdomain) {
         ResponseEntity<Void> resp = rest.postForEntity(
             "/api/auth/customer/login-code/request",
-            new CustomerMagicLinkRequest(email, subdomain, "Client", null),
+            new CustomerMagicLinkRequest(email, subdomain, null),
             Void.class);
         assertThat(resp.getStatusCode())
             .as("requesting a sign-in code should create the customer account")

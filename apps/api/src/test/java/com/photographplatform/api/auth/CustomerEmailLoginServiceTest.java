@@ -124,7 +124,7 @@ class CustomerEmailLoginServiceTest {
         when(userRepository.findCustomersByEmail(EMAIL)).thenReturn(List.of(clientOfA));
         when(bookingQueryService.tenantsWithClientEmail(EMAIL)).thenReturn(List.of(studioA.getId()));
 
-        service.requestLoginCodeByEmail(EMAIL, null, CustomerLanguage.EN, IP);
+        service.requestLoginCodeByEmail(EMAIL, CustomerLanguage.EN, IP);
 
         EmailMessage mail = sentMail();
         assertThat(mail.to()).isEqualTo(EMAIL);
@@ -141,7 +141,7 @@ class CustomerEmailLoginServiceTest {
         when(userRepository.findCustomersByEmail(EMAIL)).thenReturn(List.of(clientOfA));
         when(bookingQueryService.tenantsWithClientEmail(EMAIL)).thenReturn(List.of(studioA.getId()));
 
-        service.requestLoginCodeByEmail(EMAIL, null, CustomerLanguage.EN, IP);
+        service.requestLoginCodeByEmail(EMAIL, CustomerLanguage.EN, IP);
 
         assertThat(sentMail().htmlBody()).contains("Lichtblick Fotografie").doesNotContain("Studio Alpha");
     }
@@ -158,8 +158,10 @@ class CustomerEmailLoginServiceTest {
         when(bookingQueryService.tenantsWithClientEmail(EMAIL))
             .thenReturn(List.of(studioA.getId(), studioB.getId()));
         when(userRepository.findByTenantIdAndEmail(studioB.getId(), EMAIL)).thenReturn(Optional.empty());
+        when(bookingQueryService.clientNameForSignIn(studioB.getId(), EMAIL))
+            .thenReturn(Optional.of("Maria Klein"));
 
-        service.requestLoginCodeByEmail(EMAIL, "Maria Klein", CustomerLanguage.EN, IP);
+        service.requestLoginCodeByEmail(EMAIL, CustomerLanguage.EN, IP);
 
         EmailMessage mail = sentMail();
         assertThat(mail.subject()).isEqualTo("Your sign-in codes");
@@ -170,6 +172,8 @@ class CustomerEmailLoginServiceTest {
         verify(userRepository).save(created.capture());
         assertThat(created.getValue().getTenantId()).isEqualTo(studioB.getId());
         assertThat(created.getValue().getRole()).isEqualTo("CUSTOMER");
+        // Sign-in asks for no name; the studio's booking already has one.
+        assertThat(created.getValue().getFullName()).isEqualTo("Maria Klein");
     }
 
     /** Staff sign in with a password; a customer code for their address would be a way round it. */
@@ -182,7 +186,7 @@ class CustomerEmailLoginServiceTest {
         staff.setRole("PHOTOGRAPHER");
         when(userRepository.findByTenantIdAndEmail(studioB.getId(), EMAIL)).thenReturn(Optional.of(staff));
 
-        service.requestLoginCodeByEmail(EMAIL, null, CustomerLanguage.EN, IP);
+        service.requestLoginCodeByEmail(EMAIL, CustomerLanguage.EN, IP);
 
         verify(tokenRepository, never()).save(any(LoginCode.class));
         assertThat(sentMail().subject()).isEqualTo("Signing in to Fotolio");
@@ -198,7 +202,7 @@ class CustomerEmailLoginServiceTest {
         when(userRepository.findCustomersByEmail(EMAIL)).thenReturn(List.of());
         when(bookingQueryService.tenantsWithClientEmail(EMAIL)).thenReturn(List.of());
 
-        service.requestLoginCodeByEmail(EMAIL, null, CustomerLanguage.EN, IP);
+        service.requestLoginCodeByEmail(EMAIL, CustomerLanguage.EN, IP);
 
         verify(tokenRepository, never()).save(any(LoginCode.class));
         EmailMessage mail = sentMail();
@@ -213,7 +217,7 @@ class CustomerEmailLoginServiceTest {
         when(userRepository.findCustomersByEmail(EMAIL)).thenReturn(List.of());
         when(bookingQueryService.tenantsWithClientEmail(EMAIL)).thenReturn(List.of());
 
-        service.requestLoginCodeByEmail(EMAIL, null, CustomerLanguage.EN, IP);
+        service.requestLoginCodeByEmail(EMAIL, CustomerLanguage.EN, IP);
 
         verify(rateLimiter).check(eq("login:req:email:any:" + EMAIL), anyInt(), any(), anyString());
         verify(rateLimiter).check(startsWith("login:req:ip:"), anyInt(), any(), anyString());
@@ -227,7 +231,7 @@ class CustomerEmailLoginServiceTest {
         User clientOfB = customer(studioB);
         when(userRepository.findCustomersByEmail(EMAIL)).thenReturn(List.of(clientOfA, clientOfB));
         when(bookingQueryService.tenantsWithClientEmail(EMAIL)).thenReturn(List.of());
-        service.requestLoginCodeByEmail(EMAIL, null, CustomerLanguage.EN, IP);
+        service.requestLoginCodeByEmail(EMAIL, CustomerLanguage.EN, IP);
         String codeForB = codeFor(sentMail(), "Studio Beta");
 
         var result = service.verifyLoginCodeByEmail(EMAIL, codeForB, IP);
@@ -243,7 +247,7 @@ class CustomerEmailLoginServiceTest {
         User clientOfB = customer(studioB);
         when(userRepository.findCustomersByEmail(EMAIL)).thenReturn(List.of(clientOfA, clientOfB));
         when(bookingQueryService.tenantsWithClientEmail(EMAIL)).thenReturn(List.of());
-        service.requestLoginCodeByEmail(EMAIL, null, CustomerLanguage.EN, IP);
+        service.requestLoginCodeByEmail(EMAIL, CustomerLanguage.EN, IP);
         List<String> issued = codesIn(sentMail());
         String wrong = "000000";
         while (issued.contains(wrong)) {

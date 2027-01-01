@@ -19,9 +19,6 @@ export const auth = {
   'customerLogin.emailLabel': 'Email address',
   'customerLogin.studioLabel': 'Your photographer',
   'customerLogin.studioChange': 'Change',
-  'customerLogin.fullNameLabel': 'Full name',
-  'customerLogin.optional': '(optional)',
-  'customerLogin.fullNameHelper': 'Only used the first time you sign in.',
   'customerLogin.submit': 'Send me a code →',
   'customerLogin.submitLoading': 'Sending code…',
   'customerLogin.footer':

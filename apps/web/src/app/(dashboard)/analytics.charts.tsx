@@ -7,13 +7,15 @@ import { useTranslation } from '@/lib/i18n';
 /**
  * The chart forms the Reports screen needs, and nothing else.
  *
- * <p>Bars, for the reason the form heuristic gives: every question here is a
- * magnitude across a small set of labelled things (months, packages,
- * photographers). No pie: a photographer does not ask what share of a whole
- * a month was, and a pie is unreadable past three slices.
+ * <p>A line over the months for the figure being charted: the question is how
+ * the year is going against the last one, and a line shows a shape across
+ * twelve months where twelve pairs of columns showed twenty-four separate
+ * heights. Bars for the ranked lists (packages, photographers), because those
+ * are magnitudes across a handful of named things. No pie: a photographer
+ * does not ask what share of a whole a month was.
  *
- * <p>Two inks, one hue: this year in `chartCurrent`, last year in the lighter
- * `chartPrevious` (lib/design-tokens.ts, where the pair is justified).
+ * <p>This year in `chartAccent`, last year dashed in `chartPrevious`
+ * (lib/design-tokens.ts, where the pair is justified).
  */
 
 /**
@@ -41,37 +43,85 @@ export function niceTicks(values: number[], count = 4): number[] {
   return ticks;
 }
 
-export interface Column {
-  /** Axis label — a month initial. */
-  label: string;
-  /** Full label for the tooltip. */
-  title: string;
-  value: number;
-  /** The same month a year earlier; absent when there is nothing to compare with. */
-  previous?: number;
+/**
+ * A smooth path through the points that never bends past them (monotone
+ * cubic, Fritsch–Carlson). A plain spline overshoots: a month of 0 between
+ * two busy ones would dip the line below the axis, and a figure that never
+ * went negative would look as if it had.
+ */
+export function monotonePath(points: [number, number][]): string {
+  const n = points.length;
+  if (n === 0) return '';
+  if (n === 1) return `M${points[0][0]},${points[0][1]}`;
+  const dx: number[] = [];
+  const slope: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    dx.push(points[i + 1][0] - points[i][0]);
+    slope.push((points[i + 1][1] - points[i][1]) / dx[i]);
+  }
+  // A tangent of zero wherever the line turns, so a peak stays a peak.
+  const tangent = [slope[0]];
+  for (let i = 1; i < n - 1; i++) {
+    const a = slope[i - 1];
+    const b = slope[i];
+    tangent.push(a * b <= 0 ? 0 : (2 * a * b) / (a + b));
+  }
+  tangent.push(slope[n - 2]);
+  let d = `M${points[0][0]},${points[0][1]}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i] / 3;
+    const [x0, y0] = points[i];
+    const [x1, y1] = points[i + 1];
+    d += ` C${x0 + h},${y0 + h * tangent[i]} ${x1 - h},${y1 - h * tangent[i + 1]} ${x1},${y1}`;
+  }
+  return d;
 }
 
+/** The width the paths are drawn at; the SVG stretches it to the panel. */
+const VIEW_WIDTH = 1000;
+
 /**
- * This year's months as columns, last year's beside them in the lighter ink.
+ * This year as a line over a flat fill, last year as a dashed line, with a
+ * crosshair and a tooltip for the month under the pointer.
  *
- * <p>Laid out in CSS rather than SVG. The columns are rectangles on a baseline
- * with text under them, which flexbox already describes; an SVG would need its
- * own text scaling and a viewBox that fights the responsive column the page
- * puts it in.
+ * <p>The paths sit in an SVG stretched to the panel (`preserveAspectRatio`
+ * none, strokes that do not scale); the dots, the axis labels and the
+ * tooltip are HTML, so they stay round and crisp at any width. An SVG with
+ * its own text would need a viewBox that fights the responsive column.
+ *
+ * <p>The current year stops at today (`solidThrough` months). Where the months
+ * after today hold shoots already booked (`showAhead`), they continue as a
+ * dotted line under their own legend entry: they are bookings, not a trend.
  */
-export function ColumnChart({
-  columns,
+export function AreaChart({
+  labels,
+  values,
+  solidThrough = values.length,
+  showAhead = false,
+  previous,
   seriesLabel,
   previousLabel,
+  aheadLabel,
   format,
   tickFormat,
-  height = 176,
+  height = 240,
 }: {
-  columns: Column[];
-  /** Names this year's columns: the year itself. */
+  /** Each month's short name, for the axis and the tooltip. */
+  labels: string[];
+  /** This year, one value a month. */
+  values: number[];
+  /** How many months, from January, are behind us and drawn solid. */
+  solidThrough?: number;
+  /** Draws the months after `solidThrough` dotted instead of leaving them out. */
+  showAhead?: boolean;
+  /** Last year, one value a month; absent when there is nothing to compare with. */
+  previous?: number[];
+  /** Names this year's line: the figure and the year. */
   seriesLabel: string;
-  /** Names last year's columns; absent when there is nothing to compare with. */
+  /** Names last year's line; absent when there is nothing to compare with. */
   previousLabel?: string;
+  /** Names the dotted months after today. */
+  aheadLabel?: string;
   /** A value in full, for the tooltip. */
   format: (_value: number) => string;
   /** A value in short, for the axis. */
@@ -82,42 +132,29 @@ export function ColumnChart({
   const { t } = useTranslation();
   const [hover, setHover] = useState<number | null>(null);
   const labelId = useId();
-  const compare = previousLabel !== undefined;
 
-  const ticks = niceTicks(columns.flatMap((col) => [col.value, col.previous ?? 0]));
+  const n = labels.length;
+  const solid = values.slice(0, solidThrough);
+  const ahead = showAhead && solidThrough < n ? values.slice(Math.max(0, solidThrough - 1)) : [];
+  const drawn = [...solid, ...ahead, ...(previous ?? [])];
+  const ticks = niceTicks(drawn);
   const lo = ticks[0];
   const hi = Math.max(ticks[ticks.length - 1], lo + 1);
-  const y = (v: number) => ((v - lo) / (hi - lo)) * height;
-  const zero = y(0);
+  // Column-centred, so a month's point sits over its label and its hit area.
+  const x = (i: number) => ((i + 0.5) / n) * VIEW_WIDTH;
+  const fromBottom = (v: number) => ((v - lo) / (hi - lo)) * height;
+  const y = (v: number) => height - fromBottom(v);
+  const left = (i: number) => `${((i + 0.5) / n) * 100}%`;
+  const points = (vals: number[], offset = 0) =>
+    vals.map((v, i) => [x(i + offset), y(v)] as [number, number]);
 
-  const bar = (value: number, color: string) => {
-    // A small month keeps 2px beside a big one rather than vanishing; only
-    // a month with nothing in it draws nothing.
-    const size = value === 0 ? 0 : Math.max(2, Math.abs(y(value) - zero));
-    return (
-      <span
-        style={{
-          position: 'relative',
-          width: compare ? 'min(14px, 40%)' : 'min(24px, 60%)',
-          height: '100%',
-        }}
-      >
-        <span
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: value < 0 ? zero - size : zero,
-            height: size,
-            background: color,
-            // The data end is rounded, the baseline end square.
-            borderRadius: value < 0 ? '0 0 4px 4px' : '4px 4px 0 0',
-            transition: 'height 0.25s ease, bottom 0.25s ease',
-          }}
-        />
-      </span>
-    );
-  };
+  const solidPath = monotonePath(points(solid));
+  const base = y(Math.max(lo, 0));
+  const fillPath =
+    solid.length > 1 ? `${solidPath} L${x(solid.length - 1)},${base} L${x(0)},${base} Z` : '';
+
+  const isAhead = (i: number) => i >= solidThrough;
+  const shownValue = (i: number) => (!isAhead(i) || ahead.length > 0 ? values[i] : undefined);
 
   return (
     <div>
@@ -135,7 +172,7 @@ export function ColumnChart({
               style={{
                 position: 'absolute',
                 right: 0,
-                bottom: y(t),
+                bottom: fromBottom(t),
                 transform: 'translateY(50%)',
                 fontSize: '0.68rem',
                 lineHeight: 1,
@@ -158,72 +195,144 @@ export function ColumnChart({
                 position: 'absolute',
                 left: 0,
                 right: 0,
-                bottom: y(t),
+                bottom: fromBottom(t),
                 height: 1,
-                // The zero line is the baseline the columns grow from; the
-                // others only help the eye across.
+                // The zero line is the baseline; the others only help the eye across.
                 background: t === 0 ? c.border : c.borderSoft,
               }}
             />
           ))}
-          <div style={{ position: 'absolute', inset: 0, display: 'flex', gap: 6 }}>
-            {columns.map((col, i) => (
+
+          <svg
+            viewBox={`0 0 ${VIEW_WIDTH} ${height}`}
+            preserveAspectRatio="none"
+            width="100%"
+            height={height}
+            style={{ position: 'absolute', inset: 0, overflow: 'visible' }}
+            aria-hidden="true"
+            focusable="false"
+          >
+            {fillPath && <path d={fillPath} fill={c.chartAccentFill} stroke="none" />}
+            {previous && (
+              <path
+                d={monotonePath(points(previous))}
+                fill="none"
+                stroke={c.chartPrevious}
+                strokeWidth={2}
+                strokeDasharray="5 5"
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
+            {ahead.length > 1 && (
+              <path
+                d={monotonePath(points(ahead, solidThrough - 1))}
+                fill="none"
+                stroke={c.chartAccent}
+                strokeWidth={2}
+                strokeDasharray="1 5"
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
+            <path
+              d={solidPath}
+              fill="none"
+              stroke={c.chartAccent}
+              strokeWidth={2}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+
+          {/* Today's point, marked so "where are we now" needs no pointer. */}
+          {hover === null && solid.length > 0 && (
+            <ChartDot
+              left={left(solid.length - 1)}
+              bottom={fromBottom(solid[solid.length - 1])}
+              color={c.chartAccent}
+            />
+          )}
+
+          {hover !== null && (
+            <>
+              <span
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  bottom: 0,
+                  left: left(hover),
+                  width: 1,
+                  background: c.borderActive,
+                }}
+              />
+              {previous && (
+                <ChartDot
+                  left={left(hover)}
+                  bottom={fromBottom(previous[hover])}
+                  color={c.chartPrevious}
+                />
+              )}
+              {shownValue(hover) !== undefined && (
+                <ChartDot
+                  left={left(hover)}
+                  bottom={fromBottom(values[hover])}
+                  color={c.chartAccent}
+                />
+              )}
+            </>
+          )}
+
+          {/* One hit area a month, far wider than the line: the handlers only
+              pick the month the tooltip names. */}
+          <div style={{ position: 'absolute', inset: 0, display: 'flex' }}>
+            {labels.map((label, i) => (
               <div
-                key={col.title}
-                // The handlers only pick the month the tooltip names; the
-                // highlight itself is globals.css's, as web.md asks.
+                key={label}
+                style={{ flex: 1 }}
                 onMouseEnter={() => setHover(i)}
                 onMouseLeave={() => setHover(null)}
-                className="ui-row-hover"
-                style={{
-                  flex: 1,
-                  display: 'flex',
-                  justifyContent: 'center',
-                  // The 2px surface gap between a month's two columns.
-                  gap: 2,
-                  borderRadius: 4,
-                  ['--ui-row-hover' as string]: c.surfaceHover,
-                }}
-              >
-                {compare && bar(col.previous ?? 0, c.chartPrevious)}
-                {bar(col.value, c.chartCurrent)}
-              </div>
+              />
             ))}
           </div>
 
-          {/* A tooltip rather than a number on every column: twelve labelled
+          {/* A tooltip rather than a number on every point: twelve labelled
               values are noise, and the table below carries all of them. */}
           {hover !== null && (
             <div
               style={{
                 position: 'absolute',
-                top: -6,
-                left: `${((hover + 0.5) / columns.length) * 100}%`,
-                transform: 'translate(-50%, -100%)',
+                top: -8,
+                left: left(hover),
+                // Kept inside the panel at either end of the year.
+                transform: `translate(${hover >= n * 0.75 ? '-100%' : hover < n * 0.25 ? '0%' : '-50%'}, -100%)`,
                 background: c.surface,
                 border: `1px solid ${c.border}`,
                 borderRadius: 8,
-                boxShadow: c.overlayShadow,
+                boxShadow: c.shadowPopover,
                 padding: '8px 10px',
                 fontSize: '0.78rem',
                 whiteSpace: 'nowrap',
                 pointerEvents: 'none',
-                zIndex: 2,
+                zIndex: 3,
               }}
             >
-              <div style={{ fontWeight: 600, color: c.text, marginBottom: 4 }}>
-                {columns[hover].title}
-              </div>
-              <TooltipRow
-                color={c.chartCurrent}
-                label={seriesLabel}
-                value={format(columns[hover].value)}
-              />
-              {compare && (
+              <div style={{ fontWeight: 600, color: c.text, marginBottom: 4 }}>{labels[hover]}</div>
+              {shownValue(hover) !== undefined && (
+                <TooltipRow
+                  color={c.chartAccent}
+                  dash={isAhead(hover) ? 'dotted' : 'solid'}
+                  label={isAhead(hover) && aheadLabel ? aheadLabel : seriesLabel}
+                  value={format(values[hover])}
+                />
+              )}
+              {previous && previousLabel && (
                 <TooltipRow
                   color={c.chartPrevious}
+                  dash="dashed"
                   label={previousLabel}
-                  value={format(columns[hover].previous ?? 0)}
+                  value={format(previous[hover])}
                 />
               )}
             </div>
@@ -231,10 +340,10 @@ export function ColumnChart({
         </div>
 
         <div />
-        <div style={{ display: 'flex', gap: 6, marginTop: 6 }} aria-hidden="true">
-          {columns.map((col, i) => (
+        <div style={{ display: 'flex', marginTop: 6 }} aria-hidden="true">
+          {labels.map((label, i) => (
             <div
-              key={col.title}
+              key={label}
               style={{
                 flex: 1,
                 textAlign: 'center',
@@ -242,14 +351,14 @@ export function ColumnChart({
                 color: hover === i ? c.text : c.textSubtle,
               }}
             >
-              {col.label}
+              {label}
             </div>
           ))}
         </div>
       </div>
 
       <span id={labelId} style={SR_ONLY}>
-        {compare
+        {previousLabel
           ? t('analytics.seriesAgainst', { current: seriesLabel, previous: previousLabel })
           : seriesLabel}
       </span>
@@ -257,95 +366,96 @@ export function ColumnChart({
   );
 }
 
-function TooltipRow({ color, label, value }: { color: string; label: string; value: string }) {
+function ChartDot({ left, bottom, color }: { left: string; bottom: number; color: string }) {
+  const c = useColors();
+  return (
+    <span
+      aria-hidden="true"
+      style={{
+        position: 'absolute',
+        left,
+        bottom,
+        width: 10,
+        height: 10,
+        transform: 'translate(-50%, 50%)',
+        borderRadius: 999,
+        background: color,
+        // The surface ring keeps the dot apart from the line it sits on.
+        boxShadow: `0 0 0 2px ${c.surface}`,
+        pointerEvents: 'none',
+        zIndex: 2,
+      }}
+    />
+  );
+}
+
+type Dash = 'solid' | 'dashed' | 'dotted';
+
+/** A line key, not a box: the key draws the line the way the chart does. */
+function LineKey({ color, dash }: { color: string; dash: Dash }) {
+  return (
+    <span
+      aria-hidden="true"
+      style={{ width: 14, height: 0, borderTop: `2px ${dash} ${color}`, flexShrink: 0 }}
+    />
+  );
+}
+
+function TooltipRow({
+  color,
+  dash,
+  label,
+  value,
+}: {
+  color: string;
+  dash: Dash;
+  label: string;
+  value: string;
+}) {
   const c = useColors();
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: c.textMuted }}>
-      {/* A line key, not a box: at tooltip density a filled box is ink doing a label's job. */}
-      <span
-        style={{ width: 10, height: 3, borderRadius: 2, background: color, flexShrink: 0 }}
-        aria-hidden="true"
-      />
+      <LineKey color={color} dash={dash} />
       {label}
       {/* The value in text ink, never the series colour. */}
-      <span style={{ marginLeft: 'auto', paddingLeft: 12, color: c.text, fontWeight: 600 }}>
+      <span style={{ marginLeft: 'auto', paddingLeft: 14, color: c.text, fontWeight: 600 }}>
         {value}
       </span>
     </div>
   );
 }
 
-/** Names this year and last year. Always rendered when both are drawn: identity is never colour alone. */
-export function CompareLegend({ current, previous }: { current: string; previous?: string }) {
+/**
+ * Names the lines a chart draws. Always rendered when there is more than one:
+ * identity is never colour alone, and here the dash says it too.
+ */
+export function LineLegend({
+  current,
+  previous,
+  ahead,
+}: {
+  current: string;
+  previous?: string;
+  ahead?: string;
+}) {
   const c = useColors();
-  if (previous === undefined) return null;
+  const entries: { label: string; color: string; dash: Dash }[] = [
+    { label: current, color: c.chartAccent, dash: 'solid' },
+    ...(ahead ? [{ label: ahead, color: c.chartAccent, dash: 'dotted' as const }] : []),
+    ...(previous ? [{ label: previous, color: c.chartPrevious, dash: 'dashed' as const }] : []),
+  ];
+  if (entries.length < 2) return null;
   return (
-    <div style={{ display: 'flex', gap: 16, fontSize: '0.8rem', color: c.textMuted }}>
-      {[
-        { label: previous, color: c.chartPrevious },
-        { label: current, color: c.chartCurrent },
-      ].map((s) => (
-        <span key={s.label} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span
-            style={{ width: 10, height: 10, borderRadius: 3, background: s.color }}
-            aria-hidden="true"
-          />
-          {s.label}
+    <div
+      style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: '0.8rem', color: c.textMuted }}
+    >
+      {entries.map((e) => (
+        <span key={e.label} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <LineKey color={e.color} dash={e.dash} />
+          {e.label}
         </span>
       ))}
     </div>
-  );
-}
-
-/**
- * A tile's trend: one value a month, in last year's lighter ink, with the
- * latest month marked in this year's. Decoration beside a figure that already
- * says everything, so screen readers skip it; the months are in the tables.
- */
-export function Sparkline({
-  values,
-  width = 96,
-  height = 28,
-}: {
-  values: number[];
-  width?: number;
-  height?: number;
-}) {
-  const c = useColors();
-  if (values.length < 2) return null;
-  // Room for the end dot and its ring.
-  const pad = 6;
-  const lo = Math.min(0, ...values);
-  const hi = Math.max(...values);
-  const span = hi - lo || 1;
-  const x = (i: number) => pad + (i * (width - 2 * pad)) / (values.length - 1);
-  const y = (v: number) => height - pad - ((v - lo) / span) * (height - 2 * pad);
-  const last = values.length - 1;
-  return (
-    <svg
-      width={width}
-      height={height}
-      viewBox={`0 0 ${width} ${height}`}
-      aria-hidden="true"
-      focusable="false"
-    >
-      <polyline
-        points={values.map((v, i) => `${x(i)},${y(v)}`).join(' ')}
-        fill="none"
-        stroke={c.chartPrevious}
-        strokeWidth={2}
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-      <circle
-        cx={x(last)}
-        cy={y(values[last])}
-        r={4}
-        fill={c.chartCurrent}
-        stroke={c.surface}
-        strokeWidth={2}
-      />
-    </svg>
   );
 }
 
@@ -412,7 +522,7 @@ export function RankedBars({
           <div style={{ height: 8, background: c.borderSoft, borderRadius: 999 }}>
             <div
               style={{
-                // As in ColumnChart: a small value keeps 2px, nothing draws nothing.
+                // A small value keeps 2% so it stays visible; nothing draws nothing.
                 width: `${row.value === 0 ? 0 : Math.max(2, (row.value / max) * 100)}%`,
                 height: '100%',
                 background: row.color ?? c.chartCurrent,

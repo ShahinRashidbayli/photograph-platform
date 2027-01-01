@@ -108,6 +108,28 @@ describe('nothing unbuilt is promised', () => {
       /most popular|am beliebtesten|made in germany|legally binding|rechtsverbindlich/i
     );
   });
+
+  // The booking chapter said "the date books itself" from "your free times",
+  // and Starter sold "online booking". There is no availability or slot model:
+  // the client sends an enquiry with a preferred date and the studio accepts it.
+  it.each(['en', 'de'] as const)('never says the client books a time on their own (%s)', (lang) => {
+    asLocale(lang);
+    const { container } = render(<LandingPage />);
+    expect(container.textContent).not.toMatch(
+      /free times|freien? Zeiten|books itself|trägt sich selbst ein|picks? a slot|wählt einen Termin|Termin (aus)?wählen|online.?booking|Online-?Buchung/i
+    );
+  });
+
+  it.each([
+    ['en', 'Booking requests & calendar', 'Accepted, in the calendar.'],
+    ['de', 'Buchungsanfragen & Kalender', 'Angenommen, im Kalender.'],
+  ] as const)('says the studio accepts the enquiry into a booking (%s)', (lang, row, head) => {
+    asLocale(lang);
+    const { container } = render(<LandingPage />);
+    expect(rowOf(row)).toBeInTheDocument();
+    const chapter = container.querySelector('#step-booking') as HTMLElement;
+    expect(within(chapter).getByRole('heading')).toHaveTextContent(head);
+  });
 });
 
 describe('the page carries no photo credits', () => {
@@ -336,7 +358,32 @@ describe('the hero', () => {
     expect(within(heroOf()).getByText('Anfrage senden')).toBeInTheDocument();
   });
 
-  // The first screen showed the same olive "Start free trial" twice, in the
+  // The headline promises enquiry to gallery; the picture showed only the form.
+  it.each([
+    [
+      'en',
+      ['Enquiry accepted', 'Contract signed', 'Deposit paid', 'Gallery delivered'],
+      /no credit card/i,
+    ],
+    [
+      'de',
+      ['Anfrage angenommen', 'Vertrag unterschrieben', 'Anzahlung bezahlt', 'Galerie geliefert'],
+      /keine kreditkarte/i,
+    ],
+  ] as const)(
+    'follows the enquiry to the gallery, and names the terms (%s)',
+    (lang, steps, note) => {
+      asLocale(lang);
+      render(<LandingPage />);
+      const shown = steps.map((step) => within(heroOf()).getByText(step));
+      shown.slice(1).forEach((el, i) => {
+        expect(shown[i].compareDocumentPosition(el)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      });
+      expect(within(heroOf()).getByText(note)).toBeInTheDocument();
+    }
+  );
+
+  // The first screen showed the same accented "Start free trial" twice, in the
   // bar and under the headline. The bar's waits until the hero's has gone.
   it('keeps one ask on screen: the bar’s button folds while the hero’s is in view', () => {
     const io = fakeIntersectionObserver();

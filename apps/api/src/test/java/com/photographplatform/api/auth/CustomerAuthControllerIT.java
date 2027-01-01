@@ -99,6 +99,29 @@ class CustomerAuthControllerIT extends IntegrationTestBase {
         assertThat(meResp.getBody().role()).isEqualTo("CUSTOMER");
     }
 
+    /** Customers sign out per device and everywhere just like Studio users. */
+    @Test
+    void aCustomerSignsOutOneDeviceThenEveryDevice() {
+        registerPhotographer("gina@test.com", "gina-foto");
+        ResponseEntity<AuthResponse> laptop = signInCustomer("lisa@example.com", "gina-foto");
+        ResponseEntity<AuthResponse> phone = signInCustomer("lisa@example.com", "gina-foto");
+        ResponseEntity<AuthResponse> tablet = signInCustomer("lisa@example.com", "gina-foto");
+
+        rest.exchange("/api/auth/logout", HttpMethod.POST,
+            new HttpEntity<>(bearerHeaders(extractCookie(laptop, "access_token"))), Void.class);
+        assertThat(me(laptop)).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(me(phone)).isEqualTo(HttpStatus.OK);
+
+        HttpHeaders write = bearerHeaders(extractCookie(phone, "access_token"));
+        write.add(HttpHeaders.COOKIE, "XSRF-TOKEN=test-csrf-token");
+        write.add("X-XSRF-TOKEN", "test-csrf-token");
+        ResponseEntity<Void> everywhere = rest.exchange("/api/auth/logout-all", HttpMethod.POST,
+            new HttpEntity<>(write), Void.class);
+        assertThat(everywhere.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(me(phone)).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(me(tablet)).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
     @Test
     void usedCodeCannotBeReplayed() {
         registerPhotographer("bob@test.com", "bob-foto");
@@ -216,6 +239,24 @@ class CustomerAuthControllerIT extends IntegrationTestBase {
         // Photographer registration also triggers a verification email — flush so
         // extractLoginCode() picks up only the login-code mail.
         reset(emailService);
+    }
+
+    private ResponseEntity<AuthResponse> signInCustomer(String email, String subdomain) {
+        reset(emailService);
+        rest.postForEntity("/api/auth/customer/login-code/request",
+            new CustomerMagicLinkRequest(email, subdomain, null, null), Void.class);
+        ResponseEntity<AuthResponse> verified = rest.postForEntity(
+            "/api/auth/customer/login-code/verify",
+            new CustomerLoginCodeVerifyRequest(email, subdomain, extractLoginCode()),
+            AuthResponse.class);
+        assertThat(verified.getStatusCode()).isEqualTo(HttpStatus.OK);
+        return verified;
+    }
+
+    private HttpStatus me(ResponseEntity<AuthResponse> session) {
+        return HttpStatus.valueOf(rest.exchange("/api/auth/me", HttpMethod.GET,
+            new HttpEntity<>(bearerHeaders(extractCookie(session, "access_token"))), String.class)
+            .getStatusCode().value());
     }
 
     private String extractLoginCode() {

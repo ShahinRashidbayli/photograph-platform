@@ -67,6 +67,9 @@ export default function DashboardPage() {
   // on every plan (ADR-004): this page used to add up the booking list with
   // its own status list, and counted enquiries as money for a while.
   // Best-effort like leads: a failed read shows a dash, not an error.
+  // "Bookings this month" is the summary's too, its Billable count for the
+  // month: counted here from the booking list, it took in next year's,
+  // cancelled and (in dev) demo bookings.
   const { data: summary } = useYearSummary();
   const year = summaryYear(summary);
 
@@ -89,8 +92,6 @@ export default function DashboardPage() {
 
   const kpis = useMemo(() => {
     const now = startOfToday();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const thisMonthBookings = bookings.filter((b) => parseApiDate(b.eventDate) >= monthStart);
     // These ask "is it still on?", so they exclude Not happening rather than
     // keep only Billable, which would drop enquiries from the counts and the list.
     const happening = bookings.filter((b) => !isNotHappening(b.status));
@@ -102,7 +103,6 @@ export default function DashboardPage() {
     ).length;
     const newLeads = leads.filter((l) => l.status === 'NEW').length;
     return {
-      thisMonth: thisMonthBookings.length,
       activeClients,
       upcoming,
       newLeads,
@@ -280,7 +280,7 @@ export default function DashboardPage() {
           styles={styles}
           colors={colors}
           label={t('dashboard.kpi.bookingsThisMonth')}
-          value={String(kpis.thisMonth)}
+          value={summary ? String(summary.billableBookingsThisMonth) : '—'}
           trend={t('dashboard.kpi.upcomingTotal', { count: kpis.upcoming })}
           trendColor={colors.textMuted}
         />

@@ -1,5 +1,5 @@
 import { isNotHappening } from '@/lib/booking-status';
-import type { Booking, Lead } from '@/types/api';
+import type { Booking, Lead, LeadActivity } from '@/types/api';
 import type { Inquiry } from './inquiryTypes';
 import { inquiryDisplayName } from './inquiryTypes';
 import type { InboxSource } from './leadTypes';
@@ -122,6 +122,75 @@ export function buildInbox(
     waiting: by('waiting').sort(newest),
     closed: by('closed').sort(newest),
   };
+}
+
+// ─── The tabs over the list ────────────────────────────────────────────────
+
+/**
+ * What the list shows. A declined request has no tab of its own — nothing is
+ * left to do with it — and is found under `all`.
+ */
+export type InboxTab = 'reply' | 'waiting' | 'converted' | 'all';
+
+/** Whether the request became a booking. */
+export function isBooked(item: InboxItem): boolean {
+  return item.kind === 'lead'
+    ? item.lead.status === 'BOOKED'
+    : item.inquiry.status === 'BOOKING_CREATED' || item.inquiry.status === 'ACCEPTED';
+}
+
+/** A tab's rows. `all` runs newest first; the others keep their group's order. */
+export function itemsIn(inbox: Inbox, tab: InboxTab): InboxItem[] {
+  if (tab === 'reply') return inbox.reply;
+  if (tab === 'waiting') return inbox.waiting;
+  if (tab === 'converted') return inbox.closed.filter(isBooked);
+  return [...inbox.reply, ...inbox.waiting, ...inbox.closed].sort(
+    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
+  );
+}
+
+/** Where the inbox opens: on the people waiting for an answer, if there are any. */
+export function openingTab(inbox: Inbox): InboxTab {
+  if (inbox.reply.length) return 'reply';
+  return inbox.waiting.length ? 'waiting' : 'all';
+}
+
+/** The narrowest tab a request is listed under, for a link that opens it. */
+export function tabOf(item: InboxItem): InboxTab {
+  if (item.group !== 'closed') return item.group;
+  return isBooked(item) ? 'converted' : 'all';
+}
+
+// ─── What has happened so far ──────────────────────────────────────────────
+
+export type ActivityKind = 'received' | 'replied' | 'declined' | 'converted' | 'edited' | 'noted';
+
+export type ActivityEvent = { kind: ActivityKind; at: string };
+
+const ACTIVITY_KIND: Record<string, ActivityKind> = {
+  LEAD_REPLIED: 'replied',
+  LEAD_REJECTED: 'declined',
+  LEAD_CONVERTED: 'converted',
+  LEAD_UPDATED: 'edited',
+  LEAD_NOTES_UPDATED: 'noted',
+};
+
+/**
+ * A request's history, newest first. The arrival comes from the request
+ * itself, so it is there for a client's request (which has no activity
+ * endpoint) and when the history fails to load. An action this screen does not
+ * know is left out rather than shown as a raw code, and a run of the same one
+ * — the note saves on every blur — counts once, at its latest.
+ */
+export function activityOf(item: InboxItem, log: LeadActivity[] = []): ActivityEvent[] {
+  const events = log
+    .flatMap((a): ActivityEvent[] => {
+      const kind = ACTIVITY_KIND[a.action];
+      return kind ? [{ kind, at: a.createdAt }] : [];
+    })
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+    .filter((e, i, all) => e.kind !== all[i - 1]?.kind);
+  return [...events, { kind: 'received', at: item.createdAt }];
 }
 
 /** Whole days a request has been waiting, by the calendar (received yesterday = 1). */

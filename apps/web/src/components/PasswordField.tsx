@@ -19,6 +19,13 @@ interface PasswordFieldProps {
   error?: string;
   /** Helper text or a strength meter rendered under the field. */
   children?: ReactNode;
+  /**
+   * A link set on the label's line, right-aligned — sign-in's "Forgot
+   * password?". It comes after the input in the DOM and is only *placed* on
+   * the label line, so Tab still goes from the email straight to the password,
+   * and nobody typing their credentials lands on the reset link in between.
+   */
+  labelAside?: ReactNode;
 }
 
 /**
@@ -42,6 +49,7 @@ export function PasswordField({
   autoFocus,
   error,
   children,
+  labelAside,
 }: Readonly<PasswordFieldProps>) {
   const theme = useThemeStore((st) => st.theme);
   const colors = getColors(theme);
@@ -55,7 +63,7 @@ export function PasswordField({
   const helpId = `${id}-help`;
 
   return (
-    <div style={s.formGroup}>
+    <div style={{ ...s.formGroup, position: 'relative' }}>
       <label style={s.label} htmlFor={id}>
         {label}
       </label>
@@ -104,6 +112,10 @@ export function PasswordField({
           <EyeIcon off={visible} />
         </button>
       </div>
+
+      {labelAside && (
+        <div style={{ position: 'absolute', top: 0, right: 0, lineHeight: 1.2 }}>{labelAside}</div>
+      )}
 
       {error ? (
         <div id={errorId} style={{ ...s.helperText, color: colors.danger }} role="alert">

@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders, setupUser } from '@/test-utils/render';
 import CustomerLoginPage from './page';
 
@@ -361,5 +361,30 @@ describe('CustomerLoginPage', () => {
 
     expect(await screen.findByText('Lena Hoffmann')).toBeInTheDocument();
     expect(screen.getByLabelText('Email address')).toHaveValue('maria@example.test');
+  });
+
+  /**
+   * This page's own half of the switch keeps the whole query, so the studio
+   * hint survives; the studio half keeps only where the client was headed.
+   */
+  it('keeps the studio and the link across the Studio / Client portal switch', async () => {
+    mockSearch = new URLSearchParams('subdomain=studio-lichtblick&next=%2Fbookings%2F42');
+    mockedApi.get.mockResolvedValue({
+      data: { subdomain: 'studio-lichtblick', legalName: 'Lena Hoffmann' },
+    } as never);
+    render();
+    await screen.findByText('Lena Hoffmann');
+
+    const choice = screen.getByRole('navigation', { name: 'Sign in as' });
+    const portal = within(choice).getByRole('link', { name: 'Client portal' });
+    expect(portal).toHaveAttribute('aria-current', 'page');
+    expect(portal).toHaveAttribute(
+      'href',
+      '/customer/auth/login?subdomain=studio-lichtblick&next=%2Fbookings%2F42'
+    );
+    expect(within(choice).getByRole('link', { name: 'Studio' })).toHaveAttribute(
+      'href',
+      '/login?next=%2Fbookings%2F42'
+    );
   });
 });

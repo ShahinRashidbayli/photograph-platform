@@ -133,7 +133,11 @@ export function CustomerPortal() {
         />
       )}
       {requesting && (
-        <RequestSessionModal email={user?.email ?? null} onClose={() => setRequesting(false)} />
+        <RequestSessionModal
+          email={user?.email ?? null}
+          askName={!user?.fullName?.trim()}
+          onClose={() => setRequesting(false)}
+        />
       )}
     </>
   );

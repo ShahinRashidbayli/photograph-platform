@@ -140,6 +140,18 @@ public class BookingQueryService {
     }
 
     /**
+     * The name a studio booked this address under, for the Customer account
+     * sign-in creates from that booking. Empty when the studio has no booking
+     * for it, or when the booking only carries the address itself — a booking
+     * made from the Enquiry of a Customer without a name does.
+     */
+    public Optional<String> clientNameForSignIn(UUID tenantId, String email) {
+        return Optional.ofNullable(bookingRepository.findClientNameForSignIn(tenantId, email))
+            .map(String::trim)
+            .filter(name -> !name.isEmpty() && !name.equalsIgnoreCase(email.trim()));
+    }
+
+    /**
      * The Customer behind a booking, for a Customer message about something
      * hung off it. Tenant-scoped by RLS, so another studio's id resolves to
      * nothing.

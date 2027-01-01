@@ -75,7 +75,7 @@ public class SessionRevocation implements TokenRevocationCheck {
 
     /**
      * Whether a token issued at {@code issuedAt} is still acceptable for this
-     * user.
+     * user. A token whose account no longer exists is not.
      *
      * @param issuedAt the JWT's {@code iat} claim
      */

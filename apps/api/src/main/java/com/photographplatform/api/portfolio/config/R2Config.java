@@ -2,8 +2,8 @@ package com.photographplatform.api.portfolio.config;
 
 import jakarta.annotation.PostConstruct;
 import java.net.URI;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import java.util.ArrayList;
+import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,9 +18,6 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 @ConditionalOnProperty(name = "app.r2.endpoint")
 public class R2Config {
 
-    private static final Logger LOG = LoggerFactory.getLogger(R2Config.class);
-    private static final String PLACEHOLDER_CREDENTIAL = "placeholder";
-
     private final R2Properties props;
 
     public R2Config(R2Properties props) {
@@ -28,34 +25,42 @@ public class R2Config {
     }
 
     /**
-     * Fail fast on a half-configured object store instead of booting into
-     * runtime upload failures. The endpoint carries a placeholder default, so
-     * this config is always active; that means a production deploy that sets
-     * R2_ENDPOINT but forgets the keys would otherwise start clean and only
-     * break when a photographer tries to upload.
+     * Refuse to start without object storage instead of booting into runtime
+     * failures. Production config declares {@code app.r2.endpoint} with a blank
+     * default, so this config is always active outside the test suite (whose
+     * config omits the key, leaving storage absent there on purpose).
      *
-     * <p>All placeholders = R2 simply isn't configured (local dev) → warn and
-     * carry on. A real endpoint with placeholder keys = a misconfigured deploy
-     * → refuse to start.
+     * <p>This used to warn and carry on when the values were placeholders, and
+     * the placeholder endpoint resolved to a real Cloudflare host: presign
+     * answered 200 for uploads that could never land, and issuing an invoice
+     * sent its PDF — customer data — to a third party before failing with a
+     * generic 500. The message names the environment variables, not their
+     * values, so it is safe in a log.
      */
     @PostConstruct
-    void validateCredentials() {
-        boolean keysArePlaceholders = PLACEHOLDER_CREDENTIAL.equals(props.getAccessKey())
-            || PLACEHOLDER_CREDENTIAL.equals(props.getSecretKey());
-        if (!keysArePlaceholders) {
-            return;
+    void requireStorageConfigured() {
+        List<String> missing = new ArrayList<>();
+        if (isBlank(props.getEndpoint())) {
+            missing.add("R2_ENDPOINT");
         }
-        boolean endpointIsPlaceholder = props.getEndpoint() == null
-            || props.getEndpoint().contains(PLACEHOLDER_CREDENTIAL);
-        if (endpointIsPlaceholder) {
-            LOG.warn("R2 object store is not configured (placeholder credentials). Media uploads "
-                + "and gallery delivery will not work until R2_ENDPOINT, R2_ACCESS_KEY and "
-                + "R2_SECRET_KEY are set.");
-            return;
+        if (isBlank(props.getAccessKey())) {
+            missing.add("R2_ACCESS_KEY");
         }
-        throw new IllegalStateException("R2_ENDPOINT is set to '" + props.getEndpoint()
-            + "' but R2_ACCESS_KEY / R2_SECRET_KEY are still placeholders. Refusing to start "
-            + "with a half-configured object store.");
+        if (isBlank(props.getSecretKey())) {
+            missing.add("R2_SECRET_KEY");
+        }
+        if (isBlank(props.getBucket())) {
+            missing.add("R2_BUCKET");
+        }
+        if (!missing.isEmpty()) {
+            throw new IllegalStateException("Object storage is not configured: set "
+                + String.join(", ", missing) + ". For local development, infra/.env.example "
+                + "points them at the MinIO container from infra/docker-compose.yml.");
+        }
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     @Bean

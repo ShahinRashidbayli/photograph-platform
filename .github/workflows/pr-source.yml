@@ -1,0 +1,33 @@
+name: PR Source Check
+
+# main is production: only a release branch or a hotfix merges into it
+# (CLAUDE.md, "Branches"). A ruleset cannot say where a pull request comes
+# from, so this check does, and the main ruleset requires it.
+#
+# `edited` too: retargeting a pull request to main is an edit, and it must be
+# checked again.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+
+# It reads the branch name from the event payload and nothing else.
+permissions: {}
+
+jobs:
+  source:
+    name: Release or hotfix branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the source branch
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [[ "$HEAD_REF" =~ ^(release|hotfix)/[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "✅ $HEAD_REF may merge into main."
+            exit 0
+          fi
+          echo "❌ Only release/X.Y.Z and hotfix/X.Y.Z merge into main, which is production."
+          echo "   Got: \"$HEAD_REF\". Target the current release branch (the default branch) instead."
+          exit 1

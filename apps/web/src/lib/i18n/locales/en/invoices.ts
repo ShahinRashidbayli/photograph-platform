@@ -60,11 +60,17 @@ export const invoices = {
   'invoices.manage.actionsFor': 'Actions for invoice {number}',
   'invoices.manage.recordTransfer': 'Record bank transfer',
   'invoices.manage.storno': 'Storno',
-  'invoices.manage.recordTitle': 'Record a bank transfer?',
+  'invoices.manage.recordTitle': 'Record a bank transfer',
   'invoices.manage.recordBody':
-    'Marks {amount} as received on invoice {number}. Only do this once the money is actually in your account — your client sees it as paid immediately.',
+    'Enter the amount that arrived for invoice {number}. Only record it once the money is actually in your account — your client sees it immediately.',
   'invoices.manage.recordConfirm': 'Mark as received',
   'invoices.manage.recordError': 'Could not record the payment.',
+  'invoices.manage.recordAmount': 'Amount received (€)',
+  'invoices.manage.recordAmountInvalid': 'Enter an amount above zero.',
+  'invoices.manage.recordOutstanding': '{amount} outstanding on this invoice.',
+  'invoices.manage.recordPartial': 'A part payment: {amount} stays outstanding.',
+  'invoices.manage.recordOver':
+    "{amount} more than outstanding. The invoice is paid; the rest first settles what this booking's other invoices still ask for, and anything left is Credit.",
   'invoices.manage.stornoTitle': 'Storno invoice {number}?',
   'invoices.manage.stornoBody':
     'This issues a separate correction invoice that cancels this one out. Neither document can be deleted afterwards — that is what GoBD requires — so both stay in your records and in the DATEV export.',

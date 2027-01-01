@@ -171,7 +171,8 @@ public class BookingMapper {
         return userRepository.findById(userId).map(BookingMapper::displayName).orElse(null);
     }
 
-    private static String displayName(User user) {
+    /** How an assignee is named wherever booking names one: the list and the report. */
+    static String displayName(User user) {
         return user.getFullName() != null && !user.getFullName().isBlank()
             ? user.getFullName()
             : user.getEmail();

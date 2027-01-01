@@ -3,35 +3,89 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 import api from '@/lib/api';
 import { asyncError } from '@/lib/async-error';
+import { useEntitlements } from '@/hooks/useEntitlements';
+import type { LeadSource } from '@/types/api';
 
-export interface MonthlyAmount {
+/**
+ * One window's figures as raw values. Mirrors `AnalyticsResponse.Figures` on
+ * the API. Rates and changes are worked out on screen, never sent.
+ */
+export interface Figures {
+  /** Booked: the quoted value of the Billable bookings with a shoot in the window. */
+  bookedCents: number;
+  /** Invoiced in the window, net of Storno. */
+  invoicedCents: number;
+  /** Collected in the window, by the day the money arrived. */
+  collectedCents: number;
+  billableBookings: number;
+  /** Bookings with a shoot in the window that were cancelled or declined. */
+  notHappening: number;
+  /** Enquiries that arrived in the window, the Customer portal included. */
+  enquiries: number;
+  /** Of those, the ones that became a Billable booking. */
+  wonEnquiries: number;
+}
+
+/** One calendar month. Mirrors `AnalyticsResponse.MonthFigures` on the API. */
+export interface MonthFigures {
+  /** 1-12 */
   month: number;
+  bookedCents: number;
   invoicedCents: number;
   collectedCents: number;
+  billableBookings: number;
+  enquiries: number;
+}
+
+/**
+ * Codes, never words: the screen names each in the user's language. A lead's
+ * own source, or `PORTAL` for a signed-in Customer's request, as on the API
+ * (`AnalyticsResponse.EnquirySourceCode`) and in the Enquiries inbox.
+ */
+export type EnquirySourceCode = LeadSource | 'PORTAL';
+
+/** A slice of the window's Billable bookings. Mirrors `AnalyticsResponse.BookedShare`. */
+export interface BookedShare {
+  /** As the studio wrote it; null for no package, or no photographer. */
+  name: string | null;
+  billableBookings: number;
+  bookedCents: number;
 }
 
 /** Mirrors `AnalyticsResponse` on the API. */
 export interface Analytics {
   year: number;
+  /** Newest first. */
   availableYears: number[];
-  revenue: {
-    invoicedCents: number;
-    collectedCents: number;
+  /**
+   * The days `current` covers and `previous` is compared with, as ISO dates:
+   * 1 January to today for the current year, the whole year otherwise. The
+   * previous dates are null for a year that has not started.
+   */
+  window: { from: string; to: string; previousFrom: string | null; previousTo: string | null };
+  current: Figures;
+  /** Null for a year that has not started: nothing is like it to compare with. */
+  previous: Figures | null;
+  /** The current year's Billable bookings with a shoot after today; null for any other year. */
+  stillToShoot: { billableBookings: number; bookedCents: number } | null;
+  /** The whole calendar year, January first: later months hold the shoots already booked. */
+  months: MonthFigures[];
+  /** The year before, the same way; null when `previous` is. */
+  previousMonths: MonthFigures[] | null;
+  /** Where the year's Live invoices stand today. */
+  money: {
     outstandingCents: number;
-    invoiceCount: number;
+    overdueCents: number;
+    overdueInvoices: number;
+    liveInvoices: number;
     averageInvoiceCents: number;
-    months: MonthlyAmount[];
   };
-  bookings: {
-    total: number;
-    byStatus: { status: string; count: number }[];
-    months: { month: number; count: number }[];
-    topPackages: { name: string; count: number; revenueCents: number }[];
-    leadsReceived: number;
-    leadsConverted: number;
-    /** Who shot what. `name` is null for the unassigned bucket. */
-    byPhotographer: { name: string | null; count: number; revenueCents: number }[];
-  };
+  /** Biggest first. */
+  enquirySources: { source: EnquirySourceCode; enquiries: number; wonEnquiries: number }[];
+  /** Biggest first. */
+  packages: BookedShare[];
+  /** Biggest first. */
+  photographers: BookedShare[];
 }
 
 /** Mirrors `YearSummaryResponse` on the API. */
@@ -44,6 +98,8 @@ export interface YearSummary {
   invoicedCents: number;
   /** The payments that arrived this year — the report's year total. */
   collectedCents: number;
+  /** The Billable bookings with a shoot this month (Europe/Berlin), past days included. */
+  billableBookingsThisMonth: number;
 }
 
 /**
@@ -65,8 +121,8 @@ export function yearSummaryKey() {
 }
 
 /**
- * Booked, Invoiced and Collected for the current year: the dashboard tiles and
- * the bookings overview. On every plan; unlike `useAnalytics`, the endpoint
+ * Booked, Invoiced and Collected for the current year, and this month's
+ * Billable bookings: the dashboard tiles and the bookings overview. On every plan; unlike `useAnalytics`, the endpoint
  * has no plan gate.
  *
  * <p>Booking, invoice and payment mutations invalidate it. `staleTime: 0` is
@@ -82,25 +138,29 @@ export function useYearSummary() {
 }
 
 /**
- * One year of the studio's figures, shared by the revenue and booking screens.
- *
- * <p>Both read the same endpoint. Revenue and bookings are the same events
- * counted two ways, so two endpoints would mean two round trips that can
- * disagree whenever one is a month stale — and the payload is small enough
- * that fetching the half you are not showing costs nothing.
+ * One year of the studio's figures, for the Reports screen.
  *
  * <p>`staleTime: 0`: every invoice, payment and booking write changes these
  * numbers, and none of those mutations invalidates them. Cached figures show
  * at once and are re-read behind them, as fresh as the old fetch-on-visit.
  *
- * @returns `locked` when the plan does not include reports. That is a 402 from
- *   the API, not a failure: the screen answers it with an upgrade prompt rather
- *   than an error, because the customer has done nothing wrong.
+ * <p>Not asked while the plan is known to lack reports: the 402 it would get
+ * opened the upgrade dialog on a mere visit, over the lock card already on
+ * screen. Asked when the plan could not be read, so a failed entitlements
+ * call does not hide reports from a plan that has them; the API still gates.
+ *
+ * @returns `locked` when the plan does not include reports — from the
+ *   entitlements, or a 402 from the API. Not a failure: the screen answers it
+ *   with an upgrade prompt rather than an error, because the customer has done
+ *   nothing wrong.
  */
 export function useAnalytics() {
   const [requestedYear, selectYear] = useState<number | null>(null);
+  const { entitlements, isLoading: planLoading, has } = useEntitlements();
+  const planLacksReports = entitlements !== undefined && !has('ANALYTICS');
   const query = useQuery({
     queryKey: analyticsKey(requestedYear),
+    enabled: !planLoading && !planLacksReports,
     staleTime: 0,
     // A 402 will be a 402 again.
     retry: (count, err) => !(axios.isAxiosError(err) && err.response?.status === 402) && count < 1,
@@ -113,12 +173,13 @@ export function useAnalytics() {
         })
       ).data,
   });
-  const locked = axios.isAxiosError(query.error) && query.error.response?.status === 402;
+  const locked =
+    planLacksReports || (axios.isAxiosError(query.error) && query.error.response?.status === 402);
   return {
     data: query.data ?? null,
     year: query.data?.year ?? null,
-    // The first read, or a newly chosen year — not the background re-read.
-    loading: query.isLoading || query.isPlaceholderData,
+    // The plan, the first read, or a newly chosen year — not the background re-read.
+    loading: planLoading || query.isLoading || query.isPlaceholderData,
     locked,
     error: query.isError && !locked ? asyncError(query.error, 'analytics.loadError') : null,
     selectYear,

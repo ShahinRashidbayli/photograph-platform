@@ -108,8 +108,27 @@ export type ProgressStep =
       phase: 'paid' | 'deposit' | 'open' | 'notInvoiced';
       amountCents: number;
     }
+  | {
+      key: 'payment';
+      state: StepState;
+      phase: 'partial';
+      /** What has arrived so far, below the deposit. */
+      amountCents: number;
+      depositCents: number;
+    }
   | { key: 'shoot'; state: StepState; date: string; days: number }
   | { key: 'gallery'; state: StepState; photoCount: number | null };
+
+/**
+ * Only a completed booking has had its shoot. A passed date on a confirmed one
+ * means nobody marked it yet, which is what "Mark completed" asks for; ticking
+ * it on the date put the ring on the gallery right after an old Enquiry was
+ * accepted, with the contract still to write. The progress line and the
+ * gallery section share this so the detail never says both.
+ */
+export function isShootDone(booking: Booking): boolean {
+  return booking.status === 'COMPLETED';
+}
 
 /**
  * The booking's way from enquiry to delivered gallery, as the photographer
@@ -120,7 +139,7 @@ export function progressSteps(booking: Booking, ctx: BookingContext): ProgressSt
   if (isNotHappening(booking.status)) return null;
   const isEnquiry = booking.status === 'ENQUIRY';
   const days = daysFromToday(booking.eventDate, ctx.today);
-  const shootDone = booking.status === 'COMPLETED' || (!isEnquiry && days < 0);
+  const shootDone = isShootDone(booking);
   const steps: ProgressStep[] = [{ key: 'confirmed', state: isEnquiry ? 'current' : 'done' }];
 
   if (ctx.contractsEnabled) {
@@ -132,15 +151,33 @@ export function progressSteps(booking: Booking, ctx: BookingContext): ProgressSt
     } else if (c?.status === 'DRAFT') {
       steps.push({ key: 'contract', state: 'current', status: 'DRAFT', at: null });
     } else {
-      steps.push({ key: 'contract', state: 'todo', status: 'NONE', at: null });
+      // A confirmed booking without a contract waits on one: the contract is
+      // the next thing the Studio does, so the ring sits here.
+      steps.push({
+        key: 'contract',
+        state: isEnquiry ? 'todo' : 'current',
+        status: 'NONE',
+        at: null,
+      });
     }
   }
 
   const paid = booking.amountPaidCents ?? 0;
+  const deposit = booking.depositAmountCents ?? 0;
   if (booking.paymentState === 'PAID') {
     steps.push({ key: 'payment', state: 'done', phase: 'paid', amountCents: paid });
-  } else if (paid > 0) {
+  } else if (paid > 0 && paid >= deposit) {
     steps.push({ key: 'payment', state: 'done', phase: 'deposit', amountCents: paid });
+  } else if (paid > 0) {
+    // 50 € in on a 500 € deposit is not "Deposit paid": the step stays the
+    // one waiting, with how far it has got.
+    steps.push({
+      key: 'payment',
+      state: 'current',
+      phase: 'partial',
+      amountCents: paid,
+      depositCents: deposit,
+    });
   } else if (booking.paymentState === 'OPEN' || booking.paymentState === 'OVERDUE') {
     steps.push({
       key: 'payment',

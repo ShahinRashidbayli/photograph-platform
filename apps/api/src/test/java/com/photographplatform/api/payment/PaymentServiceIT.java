@@ -185,20 +185,23 @@ class PaymentServiceIT extends IntegrationTestBase {
             .isInstanceOf(ConflictException.class);
     }
 
+    /**
+     * The transfer as it arrived, though the invoice asked for less: refusing
+     * it left money that is in the studio's account with no way to record it.
+     * The invoice is settled and owes nothing more; the surplus is Credit on
+     * its booking (see {@code CarriedOverPaymentIT}).
+     */
     @Test
-    void manualPaymentAboveTheOutstandingBalanceIsRejected() {
-        // Regression: an explicit amountCents was accepted unchecked, so a
-        // typo ("100000" for "10000") booked revenue the invoice never asked
-        // for — money that then has to be refunded outside the system, and a
-        // DATEV export claiming more turnover than was invoiced.
+    void manualPaymentAboveOutstandingIsRecordedAsItArrived() {
         TestFixture fx = createTenantAndInvoice();
 
-        assertThatThrownBy(() -> asUser(fx, () -> paymentService.recordManualPayment(
-            fx.invoiceId(), new RecordManualPaymentRequest(fx.totalCents() + 1), "203.0.113.5")))
-            .isInstanceOf(ConflictException.class);
+        PaymentResponse payment = asUser(fx, () -> paymentService.recordManualPayment(
+            fx.invoiceId(), new RecordManualPaymentRequest(fx.totalCents() + 5_000), "203.0.113.5"));
 
+        assertThat(payment.amountCents()).isEqualTo(fx.totalCents() + 5_000);
         InvoicePaymentSummaryResponse summary = asUser(fx, () -> paymentService.getSummary(fx.invoiceId()));
-        assertThat(summary.paidCents()).isZero();
+        assertThat(summary.paidCents()).isEqualTo(fx.totalCents() + 5_000);
+        assertThat(summary.outstandingCents()).isZero();
     }
 
     @Test
@@ -211,11 +214,11 @@ class PaymentServiceIT extends IntegrationTestBase {
         assertThatThrownBy(() -> asUser(fx, () -> paymentService.recordManualPayment(
             fx.invoiceId(), new RecordManualPaymentRequest(null), "203.0.113.5")))
             .isInstanceOf(ConflictException.class);
-        // ...and any explicit amount is more than is Outstanding.
+        // ...and an explicit amount has nothing left to settle.
         assertThatThrownBy(() -> asUser(fx, () -> paymentService.recordManualPayment(
             fx.invoiceId(), new RecordManualPaymentRequest(1), "203.0.113.5")))
             .isInstanceOf(ConflictException.class)
-            .hasMessageContaining("exceeds the 0 cents outstanding");
+            .hasMessageContaining("already fully paid");
 
         InvoicePaymentSummaryResponse summary = asUser(fx, () -> paymentService.getSummary(fx.invoiceId()));
         assertThat(summary.payments()).hasSize(1);

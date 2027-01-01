@@ -21,6 +21,7 @@ import com.photographplatform.api.lead.dto.UpdateLeadRequest;
 import com.photographplatform.api.lead.event.LeadCreatedEvent;
 import com.photographplatform.api.lead.repository.LeadRepository;
 import com.photographplatform.api.tenant.domain.Tenant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
@@ -43,6 +44,9 @@ public class LeadService {
      */
     public static final UUID ANONYMOUS_ACTOR_ID =
         UUID.fromString("00000000-0000-0000-0000-000000000000");
+
+    /** Stands in for the IP address on the audit row of an Enquiry Meta delivered, as "stripe-webhook" does. */
+    static final String INSTAGRAM_WEBHOOK = "instagram-webhook";
 
     /**
      * Ordered by {@code createdAt}, then by id.
@@ -347,6 +351,90 @@ public class LeadService {
         );
 
         return mapper.toResponse(saved);
+    }
+
+    /**
+     * Whether this Instagram user already has an Enquiry at the current
+     * studio that the studio has not closed (NEW or REPLIED). A later DM from
+     * them belongs to that conversation, not to a new Enquiry.
+     */
+    @Transactional(readOnly = true)
+    public boolean hasOpenInstagramEnquiry(String igUsername) {
+        return leadRepository.existsByIgUsernameAndSourceAndStatusIn(igUsername, EnquirySource.INSTAGRAM_DM.name(),
+            List.of(LeadStatus.NEW.name(), LeadStatus.REPLIED.name()));
+    }
+
+    /**
+     * Whether an Automated reply has already gone into this Instagram user's
+     * DM conversation with the current studio, on any of their Enquiries,
+     * open or closed: a conversation gets one at most (#197).
+     */
+    @Transactional(readOnly = true)
+    public boolean hasInstagramAutomatedReply(String igUsername) {
+        return leadRepository.existsByIgUsernameAndSourceAndIgAutomatedReplyAtIsNotNull(
+            igUsername, EnquirySource.INSTAGRAM_DM.name());
+    }
+
+    /**
+     * Records that an Automated reply into this Enquiry's DM conversation was
+     * queued. Joins the caller's transaction, so the mark and the queued reply
+     * commit or roll back together.
+     */
+    @Transactional
+    public void markInstagramAutomatedReply(UUID leadId, OffsetDateTime at) {
+        Lead lead = leadRepository.findById(leadId)
+            .orElseThrow(() -> new NotFoundException("Lead not found"));
+        lead.setIgAutomatedReplyAt(at);
+        leadRepository.save(lead);
+    }
+
+    /**
+     * Whether the Enquiry still exists at the current studio. An Automated
+     * reply queued for one the studio has since erased (Art. 17) is not sent.
+     */
+    @Transactional(readOnly = true)
+    public boolean exists(UUID leadId) {
+        return leadRepository.existsById(leadId);
+    }
+
+    /**
+     * Records a DM to the studio's connected Instagram account as an Enquiry.
+     * Whether the DM qualifies is {@code instagram}'s decision; this only
+     * stores it. The tenant must already be bound: the caller is a webhook,
+     * with no signed-in user.
+     *
+     * <p>No email address and no event details: a DM gives neither, so the
+     * score is what the scorer makes of nothing, and the studio fills the rest
+     * in from the inbox.
+     *
+     * @param name        the Customer's Instagram display name, or their username without one
+     * @param igUsername  their Instagram username
+     * @param igMessageId Meta's id for the DM
+     * @param text        the DM itself, which is the Enquiry's message
+     * @param language    the language the DM is written in, for every Customer message about it
+     */
+    @Transactional
+    @SuppressWarnings("checkstyle:ParameterNumber")
+    public UUID createFromInstagramDm(Tenant tenant, String name, String igUsername, String igMessageId,
+                                      String text, CustomerLanguage language) {
+        String score = leadScoringService.rollup(null, null, null);
+        Lead lead = new Lead(name, null, null, null, null, null, text, null);
+        lead.setTenantId(tenant.getId());
+        lead.setScore(score);
+        lead.setSource(EnquirySource.INSTAGRAM_DM);
+        lead.setIgUsername(igUsername);
+        lead.setIgMessageId(igMessageId);
+        lead.setLanguage(language);
+        Lead saved = leadRepository.save(lead);
+
+        auditService.log("LEAD_CREATED", "LEAD", saved.getId(), tenant.getId(),
+            ANONYMOUS_ACTOR_ID, INSTAGRAM_WEBHOOK);
+
+        eventPublisher.publishEvent(
+            LeadCreatedEvent.fromInstagramDm(this, saved.getId(), tenant.getId(), name, score, details(saved),
+                saved.getLanguage(), tenant.getOwnerEmail(), studioOwnerLanguage.of(tenant))
+        );
+        return saved.getId();
     }
 
     private static LeadCreatedEvent.Details details(Lead lead) {

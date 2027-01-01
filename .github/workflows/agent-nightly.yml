@@ -1,0 +1,368 @@
+name: Agent — Nightly Round
+
+# The factory's night shift.
+#
+# Every other agent workflow waits for a label. This one is the clock that
+# puts labels on, so the factory keeps moving while nobody is at the keyboard.
+# It runs no agent itself, only `gh` and `jq`.
+#
+# WHAT IT DOES, ONCE A NIGHT
+#   1. Asks the usage gate (scripts/usage-gate.sh) whether the Claude
+#      subscription has room this week. If not, it labels nothing.
+#   2. Puts `agent:review` on open pull requests nobody has reviewed yet,
+#      oldest first, up to MAX_REVIEWS.
+#   3. Puts `agent:explore` on the next open issues. Explore decides whether
+#      an issue needs a human: an easy call goes on to `agent:implement` by
+#      itself, anything else stops at `needs-a-human`. This workflow never
+#      labels `agent:implement` directly; that call is not a `jq` filter's.
+#   4. Posts what it did, and what is waiting for a person, as a comment on
+#      the "Nightly factory report" issue. The comment is the morning email.
+#      It posts on a night the gate is shut as well.
+#
+# WHICH PULL REQUESTS
+#   Open, against the default branch, from a branch of this repository, and
+#   opened by someone with write access or by Dependabot. No review and no
+#   factory verdict (`<!-- factory:verdict -->`) from someone with write
+#   access yet. No `agent:*` or `needs-a-human` label: such a pull request is
+#   being worked on, waits for a person, or was parked after a failed run, and
+#   retrying a parked one every night would spend usage on the same failure.
+#   The report lists the last two. Not a draft, unless it is the implementer's
+#   own (`agent/…` branch) whose hand-off failed: a person's draft is work in
+#   progress, and the review would mark it ready. Not in conflict with its
+#   base: GitHub starts no workflow on such a pull request, so the label would
+#   hang there unused; the report lists those as needing a rebase. Oldest
+#   first, at most MAX_REVIEWS; the report names the ones left for the next
+#   night.
+#
+#   A pull request reviewed once is not picked again after new commits: the
+#   rework run already hands its own commits back to the review. One whose
+#   review run failed without a verdict is picked again.
+#
+#   Dependabot's pull requests carry no ticket by design. agent-review.yml
+#   gives them a spec of their own, so the review does not stop them for want
+#   of one.
+#
+#   The review fixes what it can as commits on the PR's branch. On your own
+#   PR, pull before you push again.
+#
+# WHICH ISSUES
+#   Open and opened by someone with write access. Nobody assigned: assign
+#   yourself to keep the night shift off an issue. Not an Epic. No open pull
+#   request that closes it already. None of these labels: `agent:*`,
+#   `needs-a-human`, `legal`, `wayfinder:*` (decisions, not implementation
+#   work), `spec:*` (a spec's tickets belong to agent-implement-spec.yml).
+#   Highest priority first, then oldest.
+#
+# WHY THE AUTHOR FILTERS
+#   The repository is public. Every agent workflow trusts its label as an
+#   approval only a collaborator can give, and this one gives it with the
+#   maintainer's PAT. A stranger's issue or pull request must not reach an
+#   agent that way. Dependabot is the one exception: its login carries
+#   GitHub's `[bot]` suffix, which no person can register, and its branches
+#   live in this repository.
+#
+# THE USAGE GATE
+#   Asked once, at the start, with a stricter limit than the agent workflows
+#   use: 40% here against the script's 50%. The value stands still overnight,
+#   and the room between the two is what a night may spend. Every agent
+#   workflow asks the gate again before its agent starts, and the script caps
+#   the agent runs between two readings from the Mac (USAGE_MAX_RUNS).
+#   MAX_REVIEWS and MAX_EXPLORES keep the night's labels within that cap.
+#   Where the gate's number comes from, and why it fails closed, is in
+#   scripts/usage-gate.sh.
+#
+# WHAT IT NEEDS
+#   secrets.FACTORY_PAT — reads the queue, applies the labels, posts the
+#     report. A label applied with the built-in GITHUB_TOKEN starts no
+#     workflow, so the labels have to go on with the PAT.
+#   secrets.CLAUDE_WEEKLY_USAGE — the usage gate's input, set from the
+#     status line on the maintainer's Mac. A secret rather than a variable
+#     because GitHub masks secrets in the logs, and this repository's logs
+#     are public. Without it the gate stays shut and the night shift only
+#     reports.
+#   secrets.GITHUB_TOKEN — the checkout, and the read-only counts in the
+#     report (the release branch's CI, the code-scanning alerts).
+
+on:
+  schedule:
+    # 03:17 in Berlin in winter, 04:17 in summer. Off the top of the hour,
+    # the busiest slot GitHub's scheduler has.
+    - cron: "17 2 * * *"
+  # The button, to run a round by hand.
+  workflow_dispatch:
+
+# A ceiling on the GITHUB_TOKEN. Everything that writes goes through
+# FACTORY_PAT.
+permissions:
+  contents: read # the checkout
+  actions: read # the release branch's last CI run, for the report
+  security-events: read # the code-scanning alert count, for the report
+
+# One round at a time. A second one would label the same work again.
+concurrency:
+  group: agent-nightly
+  cancel-in-progress: false
+
+env:
+  # Percent of the weekly limit, below the agent workflows' 50: see THE USAGE
+  # GATE.
+  USAGE_LIMIT: "40"
+  # Labels a night. Four reviews and two explores fit the gate's six agent
+  # runs between two readings, with the reworks a review can start; the rest
+  # wait for the next night.
+  MAX_REVIEWS: "4"
+  MAX_EXPLORES: "2" # issues labelled `agent:explore` per night
+  REPORT_TITLE: Nightly factory report
+  REPORT_MARKER: "<!-- factory:nightly-report -->"
+
+jobs:
+  round:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      GH_REPO: ${{ github.repository }}
+
+    steps:
+      - name: Checkout the usage gate
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/usage-gate.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Ask the usage gate
+        id: gate
+        env:
+          CLAUDE_WEEKLY_USAGE: ${{ secrets.CLAUDE_WEEKLY_USAGE }}
+          # The read-only GITHUB_TOKEN, to count the agent runs.
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Any exit but 0, a crash included, keeps the gate shut.
+          if reason="$(./scripts/usage-gate.sh)"; then open=true; else open=false; fi
+          echo "Usage gate: $reason"
+          echo "open=$open" >> "$GITHUB_OUTPUT"
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
+
+      - name: Pick tonight's work
+        id: pick
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: |
+          set -euo pipefail
+          base="$(gh repo view "$GH_REPO" --json defaultBranchRef --jq .defaultBranchRef.name)"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+
+          gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" | jq -s 'add' > /tmp/prs.json
+          # The issues endpoint lists pull requests too. Kept: the report
+          # counts the labels on both.
+          gh api --paginate "repos/$GH_REPO/issues?state=open&per_page=100" | jq -s 'add' > /tmp/issues.json
+
+          # ── Pull requests ────────────────────────────────────────────────
+          # The cheap filters first, on what the list already holds.
+          candidates="$(jq -r --arg base "$base" '
+            [ .[]
+              | select(.base.ref == $base)
+              | select(.head.repo.full_name == .base.repo.full_name)
+              | select((.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))
+                  or (.user.login == "dependabot[bot]" and .user.type == "Bot"))
+              | select((.draft | not) or (.head.ref | startswith("agent/")))
+              | select([.labels[].name]
+                  | any(startswith("agent:") or . == "needs-a-human") | not)
+            ] | sort_by(.created_at) | .[].number' /tmp/prs.json)"
+
+          # Then "nobody has reviewed it", one PR at a time. Only reviews and
+          # verdicts from someone with write access count: on a public
+          # repository anyone can leave a review. A review run that failed
+          # (out of usage, say) posts its notice under the same marker, and
+          # that is no review, so it does not count.
+          prs=()
+          later=()
+          conflicted=()
+          for n in $candidates; do
+            reviews="$(gh api --paginate "repos/$GH_REPO/pulls/$n/reviews" | jq -s 'add
+              | map(select(.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))) | length')"
+            verdicts="$(gh api --paginate "repos/$GH_REPO/issues/$n/comments" | jq -s 'add
+              | map(select((.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))
+                  and (.body | contains("<!-- factory:verdict -->"))
+                  and (.body | contains("produced no verdict") | not))) | length')"
+            if [ "$reviews" -ne 0 ] || [ "$verdicts" -ne 0 ]; then
+              continue
+            fi
+            # GitHub works mergeability out when asked, so the first answer
+            # can be "unknown". Only "dirty" means a conflict.
+            merge="$(gh api "repos/$GH_REPO/pulls/$n" --jq .mergeable_state)"
+            if [ "$merge" = "unknown" ]; then
+              sleep 3
+              merge="$(gh api "repos/$GH_REPO/pulls/$n" --jq .mergeable_state)"
+            fi
+            if [ "$merge" = "dirty" ]; then
+              conflicted+=("$n")
+            elif [ "${#prs[@]}" -lt "$MAX_REVIEWS" ]; then
+              prs+=("$n")
+            else
+              later+=("$n")
+            fi
+          done
+
+          # ── Issues ───────────────────────────────────────────────────────
+          # Issues an open pull request already closes, by its closing
+          # keywords or by the implementer's branch name.
+          # The $-words in the query are GraphQL's variables, not the shell's.
+          # shellcheck disable=SC2016
+          taken="$(gh api graphql --paginate -f owner="${GH_REPO%/*}" -f name="${GH_REPO#*/}" -f query='
+            query($owner: String!, $name: String!, $endCursor: String) {
+              repository(owner: $owner, name: $name) {
+                pullRequests(states: OPEN, first: 100, after: $endCursor) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes { headRefName closingIssuesReferences(first: 50) { nodes { number } } }
+                }
+              }
+            }' | jq -s '[ .[].data.repository.pullRequests.nodes[]
+                  | (.closingIssuesReferences.nodes[].number),
+                    (.headRefName | capture("^agent/issue-(?<n>[0-9]+)-").n | tonumber) ]')"
+
+          issues="$(jq -r --argjson taken "$taken" --argjson max "$MAX_EXPLORES" \
+            --arg marker "$REPORT_MARKER" '
+            def priority:
+              [.labels[].name] as $l
+              | if ($l | index("priority-high")) then 0
+                elif ($l | index("priority-medium")) then 1
+                elif ($l | index("priority-low")) then 2
+                else 3 end;
+            [ .[]
+              | select(.pull_request | not)
+              | select(.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))
+              | select(.assignees | length == 0)
+              | select((.type.name // "") != "Epic")
+              | select((.body // "") | contains($marker) | not)
+              | select([.labels[].name]
+                  | any(startswith("agent:") or startswith("wayfinder:") or startswith("spec:")
+                        or . == "needs-a-human" or . == "legal") | not)
+              | select(.number as $n | $taken | index($n) | not)
+            ] | sort_by([priority, .created_at]) | .[:$max]
+            | map(.number | tostring) | join(" ")' /tmp/issues.json)"
+
+          {
+            echo "prs=${prs[*]}"
+            echo "later=${later[*]}"
+            echo "conflicted=${conflicted[*]}"
+            echo "issues=$issues"
+          } >> "$GITHUB_OUTPUT"
+          echo "To review: ${prs[*]:-none}"
+          echo "Next night: ${later[*]:-none}"
+          echo "Needs a rebase: ${conflicted[*]:-none}"
+          echo "To explore: ${issues:-none}"
+
+      - name: Label tonight's work
+        if: steps.gate.outputs.open == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          PRS: ${{ steps.pick.outputs.prs }}
+          ISSUES: ${{ steps.pick.outputs.issues }}
+        run: |
+          set -euo pipefail
+          for n in $PRS; do
+            gh pr edit "$n" --add-label "agent:review"
+          done
+          # All in one go: explore lists the batch 5 seconds after the first
+          # label lands, and takes every issue labelled by then.
+          for n in $ISSUES; do
+            gh issue edit "$n" --add-label "agent:explore"
+          done
+
+      - name: Write the report
+        # On a night the gate is shut, and after a label that would not go
+        # on, too: the report is how anyone finds out.
+        if: ${{ !cancelled() && steps.pick.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPEN: ${{ steps.gate.outputs.open }}
+          REASON: ${{ steps.gate.outputs.reason }}
+          BASE: ${{ steps.pick.outputs.base }}
+          PRS: ${{ steps.pick.outputs.prs }}
+          LATER: ${{ steps.pick.outputs.later }}
+          CONFLICTED: ${{ steps.pick.outputs.conflicted }}
+          ISSUES: ${{ steps.pick.outputs.issues }}
+        run: |
+          set -euo pipefail
+          refs() {
+            local out="" n
+            for n in $1; do out+="#$n "; done
+            echo "${out:-none}"
+          }
+          labelled() {
+            jq -r --arg label "$1" '[ .[] | select([.labels[].name] | index($label)) | .number ]
+              | sort | map("#\(.)") | join(" ") | if . == "" then "none" else . end' /tmp/issues.json
+          }
+
+          # `gh` prints an error body on stdout, so its output is only read
+          # when it succeeded.
+          ci="unknown"
+          if runs="$(gh run list --workflow ci.yml --branch "$BASE" --limit 1 --json conclusion,status,url)"; then
+            ci="$(jq -r '.[0] // empty
+              | "\((.conclusion | select(. != "")) // .status) — \(.url)"' <<< "$runs")"
+          fi
+          # A count and nothing more: an open alert is an unfixed flaw, and
+          # this comment is public.
+          alerts="unknown"
+          if raw="$(gh api --paginate "repos/$GH_REPO/code-scanning/alerts?state=open&per_page=100")"; then
+            alerts="$(jq -s 'add | length' <<< "$raw")"
+          fi
+          dependabot="$(jq '[ .[] | select(.user.login == "dependabot[bot]") ] | length' /tmp/prs.json)"
+
+          {
+            echo "## Nightly round, $(date -u +%Y-%m-%d)"
+            echo
+            if [ "$OPEN" = "true" ]; then
+              echo "**Usage gate:** $REASON"
+              echo
+              echo "- \`agent:review\`: $(refs "$PRS")"
+              echo "- left for the next night (over $MAX_REVIEWS): $(refs "$LATER")"
+              echo "- \`agent:explore\`: $(refs "$ISSUES")"
+            else
+              echo "**Usage gate:** $REASON Nothing was labelled."
+              echo
+              echo "- would have reviewed: $(refs "$PRS")"
+              echo "- would have explored: $(refs "$ISSUES")"
+            fi
+            echo
+            echo "**Waiting for you**"
+            echo
+            echo "- \`needs-a-human\`: $(labelled needs-a-human)"
+            echo "- \`agent:blocked\`: $(labelled agent:blocked)"
+            echo "- needs a rebase before a review can run: $(refs "$CONFLICTED")"
+            echo
+            echo "**State**"
+            echo
+            echo "- CI on \`$BASE\`: ${ci:-unknown}"
+            echo "- Open code-scanning alerts: $alerts"
+            echo "- Open Dependabot PRs: $dependabot"
+            echo
+            echo "[This run]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID)"
+          } > /tmp/report.md
+          cat /tmp/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post the report
+        if: ${{ !cancelled() && steps.pick.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: |
+          set -euo pipefail
+          # The report issue is the one carrying the marker, opened by
+          # someone with write access: anyone can paste the marker.
+          issue="$(jq -r --arg marker "$REPORT_MARKER" '
+            [ .[] | select(.pull_request | not)
+                  | select(.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))
+                  | select((.body // "") | contains($marker)) ]
+            | sort_by(.number) | .[0].number // empty' /tmp/issues.json)"
+          if [ -z "$issue" ]; then
+            issue="$(gh api --method POST "repos/$GH_REPO/issues" \
+              -f title="$REPORT_TITLE" \
+              -f type=Task \
+              -f body="$REPORT_MARKER
+          The night shift (\`.github/workflows/agent-nightly.yml\`) comments here once a night: what it labelled, and what is waiting for a person. Close this issue and the next round opens a new one." \
+              --jq .number)"
+          fi
+          gh issue comment "$issue" --body-file /tmp/report.md

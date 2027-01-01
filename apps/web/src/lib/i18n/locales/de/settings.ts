@@ -63,9 +63,23 @@ export const settings: Record<keyof EnSettings, string> = {
   'settings.subscription.portalError':
     'Abo-Portal konnte nicht geöffnet werden. Bitte erneut versuchen.',
 
-  'settings.danger.title': 'Gefahrenzone',
-  'settings.danger.subtitle': 'Unwiderrufliche Aktionen. Bitte mit Bedacht fortfahren.',
-  'settings.danger.deleteAccount': 'Konto löschen',
+  'settings.signOutEverywhere.title': 'Auf allen Geräten abmelden',
+  'settings.signOutEverywhere.body':
+    'Abmelden beendet die Sitzung nur auf diesem Gerät. Wenn du dich an einem fremden Computer angemeldet oder ein Handy verloren hast, melde dich überall ab: Jeder Browser und jedes Gerät, das bei diesem Konto angemeldet ist, wird abgemeldet – auch dieses.',
+  'settings.signOutEverywhere.action': 'Auf allen Geräten abmelden',
+  'settings.signOutEverywhere.confirmTitle': 'Auf allen Geräten abmelden?',
+  'settings.signOutEverywhere.confirmMessage':
+    'Jedes Gerät, das bei diesem Konto angemeldet ist, wird abgemeldet – auch dieses. Danach musst du dich neu anmelden.',
+  'settings.signOutEverywhere.confirm': 'Überall abmelden',
+  'settings.signOutEverywhere.error':
+    'Abmelden auf allen Geräten ist fehlgeschlagen. Es hat sich nichts geändert: Du bist weiterhin überall angemeldet. Bitte versuche es erneut.',
+
+  'settings.closeAccount.title.photographer': 'Studio schließen',
+  'settings.closeAccount.title.client': 'Konto schließen',
+  'settings.closeAccount.photographer':
+    'Ein Studio lässt sich noch nicht in der App schließen. Wer das Studio besitzt, kann uns darum bitten – von der E-Mail-Adresse des eigenen Kontos aus. Rechnungen müssen die gesetzlich vorgeschriebenen 10 Jahre aufbewahrt werden (GoBD); bevor etwas entfernt wird, klären wir gemeinsam, was mit den Kund:innen und Galerien des Studios geschieht:',
+  'settings.closeAccount.client':
+    'Dein Konto gehört zu dem Studio, mit dem du arbeitest. Wenn du es und deine Daten löschen lassen möchtest, wende dich direkt an das Studio.',
 
   // ── Pakete ────────────────────────────────────────────────────────────
   'settings.packages.title': 'Pakete',
@@ -312,4 +326,5 @@ export const settings: Record<keyof EnSettings, string> = {
 
   'settings.subscription.yourPlan': 'Ihr Tarif',
   'settings.subscription.perMonth': '/ Monat',
+  'settings.subscription.vatNote': 'Alle Preise zzgl. gesetzlicher MwSt.',
 };

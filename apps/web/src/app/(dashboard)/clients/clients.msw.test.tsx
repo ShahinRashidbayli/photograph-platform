@@ -131,6 +131,17 @@ describe('the directory is derived from bookings', () => {
     expect(screen.getByText('Collected')).toBeInTheDocument();
   });
 
+  // The strip counts clients with a shoot ahead, as Übersicht's "Aktive Kunden"
+  // does; it once borrowed the bookings page's "Aktive Buchungen" label.
+  it('labels the clients with a shoot ahead as clients, not bookings', async () => {
+    server.use(http.get('/api/clients', () => HttpResponse.json([CLIENT])));
+    renderWithProviders(<ClientsPage />, { lang: 'de' });
+
+    expect(await screen.findByText('Aktive Kunden')).toBeInTheDocument();
+    expect(screen.getByText('Kunden mit anstehenden Terminen')).toBeInTheDocument();
+    expect(screen.queryByText('Aktive Buchungen')).toBeNull();
+  });
+
   it('explains where clients come from while there are none', async () => {
     server.use(http.get('/api/clients', () => HttpResponse.json([])));
     renderWithProviders(<ClientsPage />, { lang: 'de' });
@@ -235,6 +246,28 @@ describe('the client detail', () => {
       'href',
       '/bookings?id=b1'
     );
+  });
+
+  // One invoice's total is the amount it was written for — rounded, €1,234.56
+  // read as €1,235 next to the invoice number it belongs to.
+  it('shows an invoice total to the cent', async () => {
+    server.use(
+      http.get('/api/clients', () => HttpResponse.json([CLIENT])),
+      http.get('/api/clients/c1', () =>
+        HttpResponse.json({
+          client: CLIENT,
+          bookings: [],
+          galleries: [],
+          invoices: [{ ...INVOICE, totalCents: 123_456 }],
+          contracts: [],
+        })
+      )
+    );
+    renderWithProviders(<ClientsPage />, { lang: 'en' });
+
+    expect(
+      await screen.findByRole('link', { name: /RE-2026-0001.*€1,234\.56/ })
+    ).toBeInTheDocument();
   });
 
   it('calls a purged gallery deleted, not expired', async () => {

@@ -6,18 +6,18 @@ type Colors = ReturnType<typeof getColors>;
 /**
  * The leads inbox: the list of requests and the one being read.
  *
- * <p>Deliberately fewer parts than the booking detail it sits beside in the
- * app. A request is read once and answered; the screen is the message, the
- * few facts that decide the answer, and the answer.
+ * <p>Three cards beside the list. The first is all a photographer needs to
+ * answer — the message, the few facts that decide it, and the answer; who the
+ * client is and what has happened so far sit under it, out of the way.
  */
 export function getInboxStyles(c: Colors) {
   return {
-    searchWrap: { padding: space.md, borderBottom: `1px solid ${c.borderSoft}` },
+    searchWrap: { padding: `${space.xl} ${space.xl} ${space.sm}` },
     search: {
       display: 'flex',
       alignItems: 'center',
       gap: space.sm,
-      height: 38,
+      height: 42,
       padding: `0 ${space.md}`,
       border: `1px solid ${c.border}`,
       borderRadius: radius.control,
@@ -34,42 +34,64 @@ export function getInboxStyles(c: Colors) {
       color: c.text,
       outline: 'none',
     },
-    groupHead: {
+    tabs: {
       display: 'flex',
-      alignItems: 'baseline',
-      justifyContent: 'space-between',
-      gap: space.sm,
-      padding: `${space.md} ${space.sm} ${space.xs}`,
-      fontSize: fontSize.sm,
-      fontWeight: 500,
-      color: c.textSubtle,
+      gap: space.xl,
+      padding: `0 ${space.xl}`,
+      borderBottom: `1px solid ${c.border}`,
+      overflowX: 'auto',
+      scrollbarWidth: 'none',
+      flexShrink: 0,
     },
-    groupToggle: {
-      width: '100%',
-      display: 'flex',
+    tab: {
+      display: 'inline-flex',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      padding: `${space.md} ${space.sm} ${space.xs}`,
-      border: 0,
+      gap: 7,
+      minHeight: 42,
+      padding: 0,
+      // Per side, never `border` + `borderBottom…`: React warns when the
+      // active tab swaps a longhand under a shorthand that covers it.
+      borderTop: 0,
+      borderLeft: 0,
+      borderRight: 0,
+      borderBottom: '2px solid transparent',
       background: 'transparent',
+      color: c.textMuted,
+      fontSize: fontSize.md,
+      fontFamily: 'inherit',
+      whiteSpace: 'nowrap',
       cursor: 'pointer',
-      font: 'inherit',
-      fontSize: fontSize.sm,
-      fontWeight: 500,
-      color: c.textSubtle,
+      flexShrink: 0,
+    },
+    tabActive: { borderBottom: `2px solid ${c.chartAccent}`, color: c.text, fontWeight: 500 },
+    tabCount: { fontVariantNumeric: 'tabular-nums' },
+    tabCountActive: {
+      padding: '1px 8px',
+      borderRadius: radius.pill,
+      background: c.surfaceActive,
+    },
+    rows: {
+      display: 'flex',
+      flexDirection: 'column',
+      gap: space.sm,
+      padding: space.md,
+      overflowY: 'auto',
+      flex: 1,
     },
     groupEmpty: {
-      margin: `0 ${space.sm} ${space.sm}`,
-      fontSize: fontSize.base,
+      padding: `${space.xxl} ${space.md}`,
+      textAlign: 'center',
+      fontSize: fontSize.md,
       color: c.textSubtle,
     },
     row: {
       width: '100%',
       display: 'flex',
       flexDirection: 'column',
-      gap: 2,
+      gap: 5,
       textAlign: 'left',
-      padding: `10px ${space.md}`,
+      flexShrink: 0,
+      padding: `14px ${space.lg}`,
       border: '1px solid transparent',
       borderRadius: 11,
       background: 'transparent',
@@ -78,7 +100,8 @@ export function getInboxStyles(c: Colors) {
       color: c.text,
       ['--ld-row-hover' as string]: c.surfaceHover,
     },
-    rowActive: { background: c.surfaceHover, border: `1px solid ${c.border}` },
+    rowActive: { background: c.surfaceActive, border: `1px solid ${c.chartAccent}` },
+    rowTitle: { display: 'flex', alignItems: 'center', gap: space.sm, minWidth: 0 },
     rowTop: {
       display: 'flex',
       alignItems: 'baseline',
@@ -86,14 +109,8 @@ export function getInboxStyles(c: Colors) {
       gap: space.sm,
     },
     rowName: {
+      fontSize: fontSize.lg,
       fontWeight: 600,
-      whiteSpace: 'nowrap',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
-    },
-    rowNameQuiet: {
-      fontWeight: 500,
-      color: c.textMuted,
       whiteSpace: 'nowrap',
       overflow: 'hidden',
       textOverflow: 'ellipsis',
@@ -106,21 +123,20 @@ export function getInboxStyles(c: Colors) {
       whiteSpace: 'nowrap',
     },
     rowSummary: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: 6,
       fontSize: fontSize.base,
       color: c.textMuted,
-      minWidth: 0,
+      whiteSpace: 'nowrap',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
     },
     rowPreview: {
-      fontSize: fontSize.base,
+      fontSize: fontSize.md,
       color: c.textSubtle,
       whiteSpace: 'nowrap',
       overflow: 'hidden',
       textOverflow: 'ellipsis',
     },
-    ellipsis: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+    rowPreviewActive: { color: c.text },
     highTag: {
       flexShrink: 0,
       fontSize: fontSize.xs,
@@ -128,59 +144,98 @@ export function getInboxStyles(c: Colors) {
       color: c.onPrimary,
       background: c.primarySolid,
       borderRadius: radius.pill,
-      padding: '0 7px',
-      lineHeight: '18px',
+      padding: '0 9px',
+      lineHeight: '20px',
     },
 
     // ── the request ──
-    scroll: { flex: 1, minHeight: 0, overflowY: 'auto' },
-    article: {
-      padding: `${space.xxl} ${space.xxxl} ${space.xxxl}`,
+    column: { display: 'flex', flexDirection: 'column', gap: space.lg, minWidth: 0 },
+    // The three cards are `Card`s; these only lay out what is inside them.
+    main: {
+      minWidth: 0,
+      padding: space.xxl,
       display: 'flex',
       flexDirection: 'column',
       gap: space.xl,
     },
+    pair: {
+      display: 'grid',
+      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+      gap: space.lg,
+    },
+    side: { minWidth: 0, padding: space.xl },
+    sideTitle: { margin: `0 0 ${space.md}`, fontSize: fontSize.lg, fontWeight: 600, color: c.text },
+    dl: { margin: 0, display: 'flex', flexDirection: 'column', gap: space.md },
+    dt: { fontSize: fontSize.base, color: c.textSubtle },
+    dd: { margin: '2px 0 0', fontSize: fontSize.md, color: c.text, overflowWrap: 'anywhere' },
+    ddLink: { color: 'inherit', textDecoration: 'none' },
+    events: {
+      listStyle: 'none',
+      margin: 0,
+      padding: 0,
+      display: 'flex',
+      flexDirection: 'column',
+      gap: space.md,
+    },
+    event: { display: 'flex', alignItems: 'flex-start', gap: space.md, fontSize: fontSize.md },
+    // Nudged onto the first line's optical centre.
+    eventDot: { width: 8, height: 8, marginTop: 6, borderRadius: '50%', flexShrink: 0 },
+    eventAt: { marginTop: 2, fontSize: fontSize.base, color: c.textSubtle },
     // No wrap: the "…" menu stays top-right while the name and pills wrap.
     header: { display: 'flex', alignItems: 'flex-start', gap: space.md },
     titleRow: { display: 'flex', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
     title: {
       margin: 0,
-      fontSize: '22px',
+      fontSize: '24px',
       fontWeight: 600,
       letterSpacing: '-0.015em',
       lineHeight: leading.tight,
       color: c.text,
     },
     meta: { margin: '6px 0 0', color: c.textSubtle, fontSize: fontSize.base },
+    // The Customer's Instagram handle: ink, like the name above it, not a link colour.
+    handle: { color: c.text, fontWeight: 500, textDecoration: 'none' },
     message: {
       margin: 0,
-      fontSize: '17px',
-      lineHeight: 1.65,
-      maxWidth: '62ch',
+      padding: `${space.lg} 18px`,
+      background: c.surfaceAlt,
+      border: `1px solid ${c.border}`,
+      borderRadius: radius.card,
+      fontSize: fontSize.lg,
+      lineHeight: 1.6,
       color: c.text,
       whiteSpace: 'pre-wrap',
       overflowWrap: 'anywhere',
     },
     facts: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 10,
+      display: 'grid',
+      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+      gap: space.xl,
       padding: `${space.lg} 18px`,
       background: c.surfaceAlt,
-      border: `1px solid ${c.borderSoft}`,
+      border: `1px solid ${c.border}`,
       borderRadius: radius.card,
     },
-    factLine: { display: 'flex', alignItems: 'flex-start', gap: 10, color: c.textMuted },
-    factText: {
+    factLabel: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: space.sm,
+      fontSize: fontSize.base,
+      color: c.textMuted,
+    },
+    factValue: {
       display: 'flex',
       alignItems: 'center',
       gap: space.sm,
       flexWrap: 'wrap',
-      minWidth: 0,
+      margin: '6px 0 4px',
+      fontSize: fontSize.lg,
+      fontWeight: 600,
       lineHeight: 1.4,
+      color: c.text,
     },
-    factStrong: { color: c.text, fontWeight: 500 },
-    prio: { margin: 0, paddingLeft: 26, fontSize: fontSize.base, color: c.textSubtle },
+    factSub: { margin: 0, fontSize: fontSize.base, color: c.textSubtle },
+    waitingText: { margin: 0, fontSize: fontSize.md, color: c.textMuted },
     actions: { display: 'flex', gap: space.sm, flexWrap: 'wrap', alignItems: 'center' },
     hint: { margin: 0, fontSize: fontSize.sm, color: c.textSubtle },
     links: {
@@ -192,6 +247,9 @@ export function getInboxStyles(c: Colors) {
       paddingTop: space.lg,
     },
     linkButton: {
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: 7,
       border: 0,
       background: 'none',
       padding: 0,
@@ -201,6 +259,7 @@ export function getInboxStyles(c: Colors) {
       cursor: 'pointer',
       textDecoration: 'none',
     },
+    declineLink: { marginLeft: 'auto', color: c.dangerText },
     closedNote: {
       margin: 0,
       padding: `14px ${space.lg}`,
@@ -211,12 +270,14 @@ export function getInboxStyles(c: Colors) {
     },
     stickyBar: {
       position: 'sticky',
-      bottom: 0,
+      bottom: space.sm,
       display: 'flex',
       gap: space.sm,
-      padding: `${space.md} ${space.lg}`,
+      padding: space.md,
       background: c.surface,
-      borderTop: `1px solid ${c.border}`,
+      border: `1px solid ${c.border}`,
+      borderRadius: radius.card,
+      boxShadow: c.shadowFloating,
     },
   } satisfies Record<string, React.CSSProperties>;
 }
@@ -224,6 +285,8 @@ export function getInboxStyles(c: Colors) {
 /** A link styled as a button — mail and WhatsApp drafts are real links. */
 export function linkButton(c: Colors, variant: 'primary' | 'secondary'): React.CSSProperties {
   const base: React.CSSProperties = {
+    // First: the shorthand resets the size and weight set below it.
+    font: 'inherit',
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -235,7 +298,6 @@ export function linkButton(c: Colors, variant: 'primary' | 'secondary'): React.C
     fontWeight: 500,
     textDecoration: 'none',
     cursor: 'pointer',
-    font: 'inherit',
     boxSizing: 'border-box',
   };
   return variant === 'primary'

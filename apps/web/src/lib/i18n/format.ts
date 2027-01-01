@@ -69,6 +69,18 @@ export type Formatters = {
   };
   /** Plain number with locale grouping — used for interpolated counts. */
   number: (_value: number) => string;
+  /** A share as a whole percentage: 0.54 → "54%" (en) / "54 %" (de). */
+  percent: (_ratio: number) => string;
+  /** A change as a signed whole percentage: 0.12 → "+12%" / "+12 %"; zero has no sign. */
+  signedPercent: (_ratio: number) => string;
+  /** A signed whole number: 3 → "+3", -2 → "-2", 0 → "0". */
+  signedNumber: (_value: number) => string;
+  /** Short currency for a chart axis: "€12K" (en) / "12.000 €" (de, which abbreviates from a million). */
+  eurCompact: (_cents: number) => string;
+  /** Short number for a chart axis: "1.2K" (en) / "1200" (de). */
+  numberCompact: (_value: number) => string;
+  /** Two dates as one span, the shared parts once: "Jan 1 – Dec 7, 2026" / "1. Jan. – 7. Dez. 2026". */
+  dateRange: (_from: DateInput, _to: DateInput) => string;
 } & Record<DateStyleName, (_value: DateInput) => string> & {
     /** "JUL" — the uppercase month used on date pills. */
     monthAbbrUpper: (_value: DateInput) => string;
@@ -91,6 +103,27 @@ function build(locale: Locale): Formatters {
     maximumFractionDigits: 2,
   });
   const number = new Intl.NumberFormat(tag);
+  const percent = new Intl.NumberFormat(tag, { style: 'percent', maximumFractionDigits: 0 });
+  const signedPercent = new Intl.NumberFormat(tag, {
+    style: 'percent',
+    maximumFractionDigits: 0,
+    signDisplay: 'exceptZero',
+  });
+  const signedNumber = new Intl.NumberFormat(tag, {
+    maximumFractionDigits: 0,
+    signDisplay: 'exceptZero',
+  });
+  const currencyCompact = new Intl.NumberFormat(tag, {
+    style: 'currency',
+    currency: 'EUR',
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  });
+  const numberCompact = new Intl.NumberFormat(tag, {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  });
+  const range = new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short', year: 'numeric' });
 
   const dates = Object.fromEntries(
     Object.entries(DATE_STYLES).map(([name, options]) => [
@@ -120,6 +153,12 @@ function build(locale: Locale): Formatters {
       };
     },
     number: (value: number) => number.format(value),
+    percent: (ratio: number) => percent.format(ratio),
+    signedPercent: (ratio: number) => signedPercent.format(ratio),
+    signedNumber: (value: number) => signedNumber.format(value),
+    eurCompact: (cents: number) => currencyCompact.format(cents / 100),
+    numberCompact: (value: number) => numberCompact.format(value),
+    dateRange: (from: DateInput, to: DateInput) => range.formatRange(asDate(from), asDate(to)),
     monthAbbrUpper: (value: DateInput) => dates.monthAbbr.format(asDate(value)).toUpperCase(),
   } as Formatters;
 

@@ -213,7 +213,7 @@ export const DATENSCHUTZ: LegalDoc = {
             { k: 'Redis', v: 'Temporäres Caching/Session-Handling.' },
             {
               k: 'Stripe',
-              v: 'Zahlungsabwicklung – sobald die Zahlungsfunktion aktiviert ist (derzeit noch nicht live).',
+              v: 'Zahlungsabwicklung (Karte, SEPA-Lastschrift), wenn Kund:innen eine Rechnung im Kundenportal bezahlen. Stripe.js wird erst geladen, wenn eine Zahlung gestartet wird – siehe Abschnitt 8.',
             },
           ],
         },
@@ -287,7 +287,11 @@ export const DATENSCHUTZ: LegalDoc = {
       blocks: [
         {
           type: 'p',
-          text: 'Wir verwenden ausschließlich technisch notwendige Cookies bzw. lokale Speicher: ein HTTP-only-Cookie zur Anmeldung/Sitzungsverwaltung sowie eine lokale Speicherung Ihrer Theme-Einstellung (hell/dunkel). Diese sind für den Betrieb erforderlich und nach §25 Abs. 2 TTDSG einwilligungsfrei.',
+          text: 'Wir verwenden ausschließlich technisch notwendige Cookies bzw. lokale Speicher: ein HTTP-only-Cookie zur Anmeldung/Sitzungsverwaltung sowie eine lokale Speicherung Ihrer Theme-Einstellung (hell/dunkel); im Zahlungsschritt zusätzlich die unten beschriebenen Cookies von Stripe. Diese sind für den Betrieb erforderlich und nach §25 Abs. 2 TTDSG einwilligungsfrei.',
+        },
+        {
+          type: 'p',
+          text: 'Zahlungsschritt: Erst wenn Kund:innen im Kundenportal eine Zahlung starten, wird Stripe.js von Stripe (js.stripe.com) geladen. Stripe setzt dabei die Cookies __stripe_mid und __stripe_sid zur Betrugsprävention und sicheren Abwicklung der Zahlung. Sie sind für die ausdrücklich gewünschte Zahlung erforderlich (§25 Abs. 2 Nr. 2 TTDSG); Rechtsgrundlage der Verarbeitung ist Art. 6 Abs. 1 lit. b DSGVO. Ein bloßer Besuch des Kundenportals ohne Zahlung setzt keine Stripe-Cookies. [Speicherdauer nach Stripe-Angaben prüfen: __stripe_mid ca. 1 Jahr, __stripe_sid 30 Minuten.]',
         },
         {
           type: 'p',

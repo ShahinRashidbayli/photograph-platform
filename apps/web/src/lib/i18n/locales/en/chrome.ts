@@ -34,7 +34,6 @@ export const chrome = {
   'nav.gear': 'Gear guide',
   'nav.documents': 'Documents',
   'nav.reports': 'Reports',
-  'nav.revenue': 'Invoiced & Collected',
   'nav.payments': 'Payments',
   'nav.aria.main': 'Main navigation',
   'nav.aria.badgeUnread': '{count} unread',
@@ -53,10 +52,6 @@ export const chrome = {
   'chrome.aria.account': 'User account',
   'chrome.accountMenu': 'Account menu',
   'chrome.settings': 'Settings',
-  'chrome.appearance.label': 'Appearance',
-  'chrome.appearance.light': 'Light',
-  'chrome.appearance.dark': 'Dark',
-  'chrome.appearance.system': 'System',
   'chrome.signOut': 'Sign out',
   'chrome.notifications.title': 'Needs attention',
   'chrome.notifications.loading': 'Checking…',
@@ -81,7 +76,8 @@ export const chrome = {
 
   'verify.bannerTitle': 'Confirm your email.',
   'verify.bannerBody':
-    'We sent a verification link to {email}. Some features will stay locked until you confirm.',
+    "We sent a verification link to {email}. Until you confirm, you can't edit leads or bookings, or publish portfolio photos.",
+  'verify.bannerShort': 'Confirm your email to unlock leads, bookings and publishing.',
   'verify.bannerSent': 'We sent a fresh verification link to {email}. It expires in 24 hours.',
   'verify.bannerError': 'Could not send verification email. Please try again later.',
   'verify.resend': 'Resend email',

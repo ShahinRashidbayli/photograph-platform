@@ -1,72 +1,66 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
-import { FotolioLogo } from '@/components/FotolioLogo';
 import { Icon } from '@/components/Icon';
 import { useTranslation } from '@/lib/i18n';
-import { SECTIONS } from './Nav';
+import { LandingLogo, SECTIONS } from './Nav';
+import { STOCK } from './stock';
 
 /**
- * The close and the footer as one dark block, in both themes: the last ask,
- * then the links. The long light page ends on a dark anchor, and the last call
- * to action stands out on it.
+ * The last ask over one photograph, then a quiet footer.
+ *
+ * The band is dark in both themes: the words sit on the photograph under a
+ * scrim, whatever the page around it is. The footer follows the theme and
+ * carries no dot grid, so the page ends on plain ground.
  */
 export function Closing() {
   const { t } = useTranslation();
   const year = new Date().getFullYear();
 
   return (
-    <footer className="lp-dark lp-footer" data-tone="dark">
-      <div className="lp-wrap">
-        <div className="lp-head-row">
-          <div style={{ maxWidth: 720 }}>
-            <h2 className="lp-h2">{t('landing.close.title')}</h2>
-            <p className="lp-lede" style={{ marginTop: 18, fontSize: '1.1rem' }}>
-              {t('landing.close.text')}
-            </p>
-          </div>
-          {/* One ask, in the page's primary style (ink, inverted on the dark
-              block) — pricing sits directly above, so a "See pricing" here
+    <>
+      <section className="lp-close" data-tone="dark" aria-labelledby="lp-close-title">
+        <Image src={STOCK.sparks.src} alt="" fill sizes="100vw" />
+        <div className="lp-close-inner">
+          <h2 id="lp-close-title">{t('landing.close.title')}</h2>
+          <p>{t('landing.close.text')}</p>
+          {/* One ask: pricing sits directly above, so a "See pricing" here
               only sent people back up. */}
-          <div className="lp-actions" style={{ marginTop: 0 }}>
-            <Link href="/register" className="lp-btn lp-btn-inverse">
-              {t('landing.close.cta')}
-              <Icon name="arrow-right" size={16} strokeWidth={2} />
-            </Link>
-          </div>
+          <Link href="/register" className="lp-btn lp-btn-paper">
+            {t('landing.close.cta')}
+            <Icon name="arrow-right" size={16} strokeWidth={1.75} />
+          </Link>
         </div>
-
-        <div className="lp-footer-grid">
+      </section>
+      <footer className="lp-footer" data-tone="theme">
+        <div className="lp-wrap lp-footer-grid">
           <div className="lp-footer-brand">
-            <FotolioLogo theme="dark" variant="brand" showText />
+            <LandingLogo />
             <p>{t('landing.footer.brandText')}</p>
           </div>
-          <nav className="lp-footer-col" aria-label={t('landing.footer.product')}>
-            <h3>{t('landing.footer.product')}</h3>
+          <nav aria-label={t('landing.footer.product')}>
             {SECTIONS.map((s) => (
               <a key={s.href} href={s.href}>
                 {t(s.labelKey)}
               </a>
             ))}
           </nav>
-          <nav className="lp-footer-col" aria-label={t('landing.footer.account')}>
-            <h3>{t('landing.footer.account')}</h3>
+          <nav aria-label={t('landing.footer.account')}>
             <Link href="/login">{t('landing.nav.signIn')}</Link>
             <Link href="/register">{t('landing.nav.getStarted')}</Link>
             <Link href="/customer/auth/login">{t('landing.nav.clientSignIn')}</Link>
           </nav>
-          <nav className="lp-footer-col" aria-label={t('landing.footer.legal')}>
-            <h3>{t('landing.footer.legal')}</h3>
+          <nav aria-label={t('landing.footer.legal')}>
             <Link href="/impressum">Impressum</Link>
             <Link href="/datenschutz">Datenschutz</Link>
             <Link href="/agb">AGB</Link>
           </nav>
         </div>
-
-        <div className="lp-footer-bottom">
+        <div className="lp-wrap lp-footer-bottom">
           <span>{t('landing.footer.rights', { year: String(year) })}</span>
         </div>
-      </div>
-    </footer>
+      </footer>
+    </>
   );
 }

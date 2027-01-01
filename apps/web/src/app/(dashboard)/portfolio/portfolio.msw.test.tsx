@@ -3,6 +3,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders, setupUser } from '@/test-utils/render';
 import { http, HttpResponse, server } from '@/test-utils/msw';
 import type { PortfolioCategory, PortfolioPhoto } from '@/hooks/usePortfolio';
+import { getColors } from '@/lib/design-tokens';
+import { useThemeStore } from '@/store/themeStore';
 import PortfolioAdminPage from './page';
 
 /**
@@ -77,6 +79,20 @@ describe('PortfolioAdminPage', () => {
     expect(screen.queryByText(/status code/)).not.toBeInTheDocument();
   });
 
+  // The API accepts AVIF; the picker used to hide those files from the photographer.
+  it('offers every image type the API accepts in the file picker', async () => {
+    fakeApi([]);
+    const { container } = renderWithProviders(<PortfolioAdminPage />, { lang: 'en' });
+
+    const input = container.querySelector('input[type="file"]');
+    expect(input?.getAttribute('accept')?.split(',')).toEqual([
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'image/avif',
+    ]);
+  });
+
   it('offers "Uncategorised" for photos filed under a category that no longer exists', async () => {
     fakeApi([photo('p1', { categoryId: 'deleted-long-ago' })]);
     const user = setupUser();
@@ -117,5 +133,19 @@ describe('PortfolioAdminPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Publish' }));
 
     expect(await screen.findByRole('button', { name: 'Unpublish' })).toBeInTheDocument();
+  });
+
+  // Dark mode inverts the primary fill to near-white; the text on it used to
+  // stay #fff, so the upload button and the active chip read as blank pills.
+  it('writes on the primary fill in the colour made for it, in the dark theme too', async () => {
+    useThemeStore.setState({ theme: 'dark' });
+    fakeApi([photo('p1')]);
+    renderWithProviders(<PortfolioAdminPage />, { lang: 'en' });
+
+    const onPrimary = getColors('dark').onPrimary;
+    expect(await screen.findByRole('button', { name: 'Upload photos' })).toHaveStyle({
+      color: onPrimary,
+    });
+    expect(await screen.findByRole('button', { name: /^All/ })).toHaveStyle({ color: onPrimary });
   });
 });

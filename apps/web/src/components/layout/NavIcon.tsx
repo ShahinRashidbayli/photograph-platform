@@ -196,14 +196,6 @@ const ICONS: Record<NavIconKey, React.ReactNode> = {
       <circle cx="7" cy="8.2" r="2.3" stroke="currentColor" strokeWidth="1.2" />
     </>
   ),
-  revenue: (
-    <path
-      d="M2 11.5V8m3.33 3.5V5.5M8.67 11.5v-5M12 11.5v-9"
-      stroke="currentColor"
-      strokeWidth="1.2"
-      strokeLinecap="round"
-    />
-  ),
   reports: (
     <>
       <path

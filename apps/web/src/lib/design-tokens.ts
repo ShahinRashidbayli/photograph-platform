@@ -223,6 +223,35 @@ export const getColors = (theme: Theme) => {
     neutralText: isDark ? '#D6D3D1' : '#57534E',
     neutralBorder: isDark ? 'rgba(168, 162, 158, 0.26)' : '#E2E0DD',
 
+    // ─── Chart series (this year against last) ─────────────────
+    // Reports compares two years, so its charts need their own inks; they live
+    // here rather than in the chart component so the app keeps one source of
+    // colour.
+    //
+    // `chartAccent` is the app's one colour that is not a status: an orange
+    // for this year's line and for the figure Reports is charting. Until
+    // 2026-12 this year was drawn in ink too, and the dashboard read as a
+    // grey sheet with nothing for the eye to land on. One accent, kept off
+    // text and off status: orange is neither the amber of a warning nor the
+    // red of a failure, and text beside it stays in the text inks. Checked
+    // with the dataviz validator: 6.0:1 on the dark surface, 3.8:1 on the
+    // light one (≥ 3:1 for marks). Its fill is flat, never a gradient.
+    // Leads and Bookings mark their open tab and selected row with it, and
+    // Leads its latest activity.
+    //
+    // `chartPrevious` is last year: a graphite that holds 3:1 on the surface
+    // in both modes and stays apart from the orange for colour-blind readers
+    // (ΔE 9.3 protan in dark, 12.2 deutan in light). It is drawn dashed, so
+    // the line style says "last year" as well as the colour, and a legend
+    // names both years.
+    //
+    // `chartCurrent` is the ink for single-series bars (packages, sources),
+    // where there is no year to tell apart and an orange would only shout.
+    chartAccent: isDark ? '#F26B3A' : '#E2561F',
+    chartAccentFill: isDark ? 'rgba(242, 107, 58, 0.16)' : 'rgba(226, 86, 31, 0.10)',
+    chartCurrent: isDark ? '#D6D3D1' : '#44403C',
+    chartPrevious: '#8C8681',
+
     // ─── Elevation ─────────────────────────────────────────────
     // A four-step ramp, not a set of one-off shadows. Every step is two
     // layers: a tight *contact* shadow that pins the element to the surface

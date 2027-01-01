@@ -7,6 +7,7 @@ import com.photographplatform.api.booking.service.BookingQueryService;
 import com.photographplatform.api.common.exception.ConflictException;
 import com.photographplatform.api.invoice.service.Settlement;
 import com.photographplatform.api.resource.repository.BookingResourceRepository;
+import com.photographplatform.api.pricing.service.PackageService;
 import com.photographplatform.api.resource.repository.StudioResourceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,7 +37,7 @@ class BookingQueryServiceTest {
         Settlement settlement = mock(Settlement.class);
         queryService = new BookingQueryService(
             bookingRepository, mock(StudioResourceRepository.class), userRepository,
-            settlement,
+            mock(PackageService.class), settlement,
             new BookingMapper(userRepository, bookingResourceRepository, settlement));
     }
 

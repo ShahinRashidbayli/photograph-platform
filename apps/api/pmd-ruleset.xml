@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  PMD rules for the code-quality report on pull requests.
+
+  Report only: `mvn pmd:pmd` writes target/pmd.xml, and CI counts the
+  violations per group and compares them with main. Nothing here fails a
+  build. SpotBugs and Checkstyle stay the gates; these measure the trend.
+
+  The groups the report shows, by rule name:
+    dead code      Unused*
+    static state   NonFinalStaticField
+    complexity     CognitiveComplexity
+-->
+<ruleset name="quality-report"
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+
+    <description>Dead code, mutable static state and complexity, for the PR quality report.</description>
+
+    <!-- Dead code. PMD sees one class at a time, so this is private and local
+         code only; an unused public method needs a whole-program view. -->
+    <rule ref="category/java/bestpractices.xml/UnusedPrivateField"/>
+    <rule ref="category/java/bestpractices.xml/UnusedPrivateMethod"/>
+    <!-- A try-with-resources variable is used by its close(): `try (MdcScope
+         scope = …)` is the whole point, and Java 21 has no `_` to name it. -->
+    <rule ref="category/java/bestpractices.xml/UnusedLocalVariable">
+        <properties>
+            <property name="violationSuppressXPath" value="./ancestor-or-self::Resource"/>
+        </properties>
+    </rule>
+    <rule ref="category/java/bestpractices.xml/UnusedFormalParameter"/>
+
+    <!-- Static state. Every static field that is not final, private ones
+         included: PMD's MutableStaticState skips private fields, and a private
+         static counter is shared across every request and tenant just the same. -->
+    <rule name="NonFinalStaticField"
+          language="java"
+          message="Static field ''{0}'' is not final: state shared by every request and tenant"
+          class="net.sourceforge.pmd.lang.rule.xpath.XPathRule">
+        <description>A static field that is not final.</description>
+        <priority>3</priority>
+        <properties>
+            <property name="xpath">
+                <value><![CDATA[
+//FieldDeclaration[pmd-java:modifiers() = 'static' and not(pmd-java:modifiers() = 'final')]
+    /VariableDeclarator/VariableId
+]]></value>
+            </property>
+        </properties>
+    </rule>
+
+    <!-- Complexity: methods at or above PMD's default reportLevel of 15. -->
+    <rule ref="category/java/design.xml/CognitiveComplexity"/>
+</ruleset>

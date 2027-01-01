@@ -158,6 +158,43 @@ describe('LeadsPage', () => {
     expect(screen.getByRole('link', { name: 'Reply by email' })).toBeInTheDocument();
   });
 
+  /**
+   * A reload or a closed tab unmounts nothing, so a reply held for the undo
+   * window used to be dropped. It is sent at once on `pagehide`, with
+   * `keepalive` so the browser delivers it after the page is gone.
+   */
+  it('sends a held reply when the page is reloaded or closed', async () => {
+    jest.useFakeTimers();
+    fakeInbox();
+    const keepalive: boolean[] = [];
+    const sent: string[] = [];
+    server.use(
+      http.patch('/api/leads/l1/status', async ({ request }) => {
+        keepalive.push(request.keepalive);
+        const { status } = (await request.json()) as { status: Lead['status'] };
+        sent.push(status);
+        return HttpResponse.json({ ...LEAD, status });
+      })
+    );
+    const user = setupUser({ advanceTimers: jest.advanceTimersByTime });
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    await user.click(await screen.findByRole('link', { name: 'Reply by email' }));
+    expect(sent).toEqual([]);
+
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+
+    await waitFor(() => expect(sent).toEqual(['REPLIED']));
+    expect(keepalive).toEqual([true]);
+    // The window passing afterwards sends nothing a second time.
+    await act(async () => {
+      jest.advanceTimersByTime(UNDO_WINDOW_MS * 2);
+    });
+    expect(sent).toEqual(['REPLIED']);
+  });
+
   it('says why a reply failed in the photographer’s language', async () => {
     jest.useFakeTimers();
     fakeInbox();
@@ -204,14 +241,208 @@ describe('LeadsPage', () => {
     fakeInbox([{ ...LEAD, source: 'INSTAGRAM_BIO' }]);
     renderWithProviders(<LeadsPage />, { lang: 'en' });
 
-    expect(await screen.findByText('Bio link')).toBeInTheDocument();
+    // The badge by the name, and the source in the client card.
+    expect(await screen.findAllByText('Bio link')).toHaveLength(2);
   });
 
   it('says so in German too', async () => {
     fakeInbox([{ ...LEAD, source: 'INSTAGRAM_BIO' }]);
     renderWithProviders(<LeadsPage />, { lang: 'de' });
 
-    expect(await screen.findByText('Bio-Link')).toBeInTheDocument();
+    // The badge by the name, and the source in the client card.
+    expect(await screen.findAllByText('Bio-Link')).toHaveLength(2);
+  });
+
+  it('finds a lead by the occasion the screen shows, in German', async () => {
+    // Neither message says "Hochzeit": only the occasion label can match.
+    fakeInbox([
+      { ...LEAD, message: 'Im Juni' },
+      { ...LEAD, id: 'l2', name: 'Jonas Berg', eventType: 'FAMILY', message: '' },
+    ]);
+    const user = setupUser();
+    renderWithProviders(<LeadsPage />, { lang: 'de' });
+
+    await screen.findAllByText('Jonas Berg');
+    await user.type(screen.getByRole('searchbox', { name: 'Leads suchen' }), 'hochzeit');
+
+    expect(screen.queryByText('Jonas Berg')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Klara Weber').length).toBeGreaterThan(0);
+  });
+
+  /** `PATCH /api/leads/{id}` existed, but nothing on screen called it. */
+  it('corrects a mistyped email', async () => {
+    fakeInbox([{ ...LEAD, email: 'klara@exmaple.de' }]);
+    const sent: Record<string, unknown>[] = [];
+    server.use(
+      http.patch('/api/leads/l1', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        sent.push(body);
+        return HttpResponse.json({ ...LEAD, ...body });
+      })
+    );
+    const user = setupUser();
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    await user.click(await screen.findByRole('button', { name: 'Edit lead' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit lead' });
+    const email = within(dialog).getByLabelText('Email *');
+    expect(email).toHaveValue('klara@exmaple.de');
+    await user.clear(email);
+    await user.type(email, 'klara@example.de');
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(sent).toEqual([
+      {
+        name: 'Klara Weber',
+        email: 'klara@example.de',
+        phone: null,
+        eventDate: '2027-06-12',
+        eventType: 'WEDDING',
+        budgetRange: 'OVER_1000',
+        message: 'Hochzeit im Juni',
+      },
+    ]);
+    expect(screen.getByRole('link', { name: 'Reply by email' }).getAttribute('href')).toMatch(
+      /^mailto:klara@example\.de\?/
+    );
+  });
+
+  // `EnquirySource` has no INSTAGRAM_DM yet; the DM import adds it.
+  const DM_LEAD: Lead = {
+    ...LEAD,
+    source: 'INSTAGRAM_DM' as unknown as Lead['source'],
+    igUsername: 'klara.weber',
+  };
+
+  it("names an Instagram DM's Customer by their handle and badges it as a DM", async () => {
+    fakeInbox([DM_LEAD]);
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    const handle = await screen.findByRole('link', { name: 'Open @klara.weber on Instagram' });
+    expect(handle).toHaveTextContent('@klara.weber');
+    expect(handle).toHaveAttribute('href', 'https://www.instagram.com/klara.weber/');
+    expect(screen.getAllByText('Instagram DM')).toHaveLength(2);
+  });
+
+  it('names the handle and the DM in German too', async () => {
+    fakeInbox([DM_LEAD]);
+    renderWithProviders(<LeadsPage />, { lang: 'de' });
+
+    expect(
+      await screen.findByRole('link', { name: '@klara.weber auf Instagram öffnen' })
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('Instagram-DM')).toHaveLength(2);
+  });
+
+  it('shows no handle and no DM on a bio-link Enquiry', async () => {
+    fakeInbox([{ ...LEAD, source: 'INSTAGRAM_BIO', igUsername: 'klara.weber' }]);
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    // The badge by the name, and the source in the client card.
+    expect(await screen.findAllByText('Bio link')).toHaveLength(2);
+    expect(screen.queryByText(/@klara\.weber/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Instagram DM/)).not.toBeInTheDocument();
+  });
+
+  const WAITING: Lead = { ...LEAD, id: 'l2', name: 'Lukas Braun', status: 'REPLIED' };
+  const BOOKED: Lead = { ...LEAD, id: 'l3', name: 'Selin Aydin', status: 'BOOKED' };
+  const DECLINED: Lead = { ...LEAD, id: 'l4', name: 'Oliver Grant', status: 'REJECTED' };
+  const rowNames = () =>
+    screen
+      .getAllByRole('button')
+      .filter((b) => b.className === 'ld-row')
+      .map(
+        (b) => /Klara Weber|Lukas Braun|Selin Aydin|Oliver Grant/.exec(b.textContent ?? '')?.[0]
+      );
+
+  it('sorts requests under tabs, a declined one only under All', async () => {
+    fakeInbox([LEAD, WAITING, BOOKED, DECLINED]);
+    const user = setupUser();
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    expect(await screen.findByRole('button', { name: 'To reply 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(rowNames()).toEqual(['Klara Weber']);
+
+    await user.click(screen.getByRole('button', { name: 'Waiting 1' }));
+    expect(rowNames()).toEqual(['Lukas Braun']);
+    expect(screen.getByRole('heading', { name: 'Lukas Braun' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Converted' }));
+    expect(rowNames()).toEqual(['Selin Aydin']);
+
+    await user.click(screen.getByRole('button', { name: 'All' }));
+    expect(rowNames()).toHaveLength(4);
+  });
+
+  it('opens on Waiting when nobody needs an answer', async () => {
+    fakeInbox([WAITING, BOOKED]);
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    expect(await screen.findByRole('button', { name: 'Waiting 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: 'To reply 0' })).toBeInTheDocument();
+  });
+
+  it('keeps a request open after it is answered, though it left the tab', async () => {
+    fakeInbox([LEAD, { ...LEAD, id: 'l5', name: 'Jonas Berg', createdAt: '2026-10-21T10:00:00Z' }]);
+    recordStatus();
+    const user = setupUser();
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    await user.click(await screen.findByRole('link', { name: 'Reply by email' }));
+
+    expect(screen.getByRole('button', { name: 'To reply 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getByRole('heading', { name: 'Klara Weber' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+  });
+
+  it('offers a match that is under another tab', async () => {
+    fakeInbox([LEAD, DECLINED]);
+    const user = setupUser();
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    await user.click(await screen.findByRole('button', { name: 'To reply 1' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Search leads' }), 'oliver');
+    await user.click(screen.getByRole('button', { name: 'Show 1 match in All' }));
+
+    expect(rowNames()).toEqual(['Oliver Grant']);
+  });
+
+  it('lists what has happened, newest first, without unknown actions', async () => {
+    fakeInbox([{ ...WAITING, source: 'INSTAGRAM_BIO' }]);
+    const entry = (id: string, action: string, createdAt: string) => ({
+      id,
+      action,
+      entityType: 'LEAD',
+      entityId: 'l2',
+      createdAt,
+    });
+    server.use(
+      http.get('/api/leads/:id/activity', () =>
+        HttpResponse.json([
+          entry('a3', 'LEAD_SOMETHING_NEW', '2026-10-22T10:00:00Z'),
+          entry('a2', 'LEAD_REPLIED', '2026-10-21T10:00:00Z'),
+          entry('a1', 'LEAD_CREATED', '2026-10-20T10:00:00Z'),
+        ])
+      )
+    );
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    const card = await screen.findByRole('region', { name: 'Activity' });
+    await within(card).findByText('You replied');
+    const items = within(card).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent('You replied');
+    expect(items[1]).toHaveTextContent('Enquiry received via Bio link');
   });
 
   it('keeps the leads when only the inquiries fail', async () => {
@@ -270,7 +501,8 @@ describe('the request decision', () => {
     fakeRequests();
     renderWithProviders(<LeadsPage />, { lang: 'en' });
 
-    expect(await screen.findByText('Portal')).toBeInTheDocument();
+    // The badge by the name, and the source in the client card.
+    expect(await screen.findAllByText('Portal')).toHaveLength(2);
   });
 
   it('accepts with the Personal note typed into the dialog', async () => {

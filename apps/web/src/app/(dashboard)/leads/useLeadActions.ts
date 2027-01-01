@@ -26,6 +26,10 @@ export interface LeadActions {
   applyConverted: (_booking: Booking) => void;
   convertSuccess: ConvertSuccess | null;
   dismissConvertSuccess: () => void;
+  // The same form, correcting a lead that came in wrong.
+  editingLead: Lead | null;
+  startEdit: (_lead: Lead) => void;
+  closeEdit: () => void;
   // Add-lead modal (off-platform enquiries).
   addOpen: boolean;
   openAdd: () => void;
@@ -58,6 +62,7 @@ export function useLeadActions(): LeadActions {
   const [convertingLead, setConvertingLead] = useState<Lead | null>(null);
   const [convertSuccess, setConvertSuccess] = useState<ConvertSuccess | null>(null);
   const [addOpen, setAddOpen] = useState(false);
+  const [editingLead, setEditingLead] = useState<Lead | null>(null);
   const [deciding, setDeciding] = useState<Decision | null>(null);
   const [actionError, setActionError] = useState<AsyncError | null>(null);
 
@@ -124,6 +129,9 @@ export function useLeadActions(): LeadActions {
     applyConverted,
     convertSuccess,
     dismissConvertSuccess: () => setConvertSuccess(null),
+    editingLead,
+    startEdit: setEditingLead,
+    closeEdit: () => setEditingLead(null),
     addOpen,
     openAdd: () => setAddOpen(true),
     closeAdd: () => setAddOpen(false),

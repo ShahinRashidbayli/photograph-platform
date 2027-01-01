@@ -1,15 +1,19 @@
 import {
+  activityOf,
   availabilityOn,
   buildInbox,
   firstName,
+  instagramHandleOf,
+  instagramProfileHref,
   mailtoHref,
   priorityFactors,
   sourceOf,
   waitingDays,
   withWhatsappText,
+  type InboxItem,
 } from './leads.inbox';
 import type { Inquiry } from './inquiryTypes';
-import type { Booking, Lead } from '@/types/api';
+import type { Booking, Lead, LeadActivity } from '@/types/api';
 
 /**
  * The inbox's own judgement: what needs an answer, in what order, whether the
@@ -91,6 +95,19 @@ describe('buildInbox', () => {
       ''
     );
     expect(inbox.reply.map((i) => i.id)).toEqual(['monday', 'friday', 'today']);
+  });
+
+  it('finds a request by the words it is shown with, not only its stored code', () => {
+    const shownAs = (item: InboxItem) =>
+      item.kind === 'lead' && item.lead.eventType === 'WEDDING' ? 'Hochzeit · €1.000+' : '';
+    const inbox = buildInbox(
+      [lead({ id: 'wedding', eventType: 'WEDDING' }), lead({ id: 'family', eventType: 'FAMILY' })],
+      [],
+      'hochzeit',
+      [],
+      shownAs
+    );
+    expect(inbox.reply.map((i) => i.id)).toEqual(['wedding']);
   });
 
   it('moves a request the moment it is answered, before the server hears of it', () => {
@@ -196,6 +213,40 @@ describe('sourceOf', () => {
   });
 });
 
+describe('instagramHandleOf', () => {
+  // `EnquirySource` has no INSTAGRAM_DM yet; the DM import adds it.
+  const DM = 'INSTAGRAM_DM' as unknown as Lead['source'];
+  const item = (l: Partial<Lead>): InboxItem => ({
+    kind: 'lead',
+    id: 'l1',
+    createdAt: '',
+    group: 'reply',
+    lead: lead(l),
+  });
+
+  it('is the handle of an Enquiry from a DM, without the @', () => {
+    expect(instagramHandleOf(item({ source: DM, igUsername: 'klara.weber' }))).toBe('klara.weber');
+    expect(instagramHandleOf(item({ source: DM, igUsername: ' @klara_w ' }))).toBe('klara_w');
+  });
+
+  it('is null for any other source, or without a handle', () => {
+    expect(instagramHandleOf(item({ source: 'INSTAGRAM_BIO', igUsername: 'klara' }))).toBeNull();
+    expect(instagramHandleOf(item({ source: DM, igUsername: null }))).toBeNull();
+    expect(instagramHandleOf(item({ source: DM, igUsername: '@' }))).toBeNull();
+  });
+});
+
+describe('instagramProfileHref', () => {
+  it('links a valid handle to its profile', () => {
+    expect(instagramProfileHref('klara.weber_1')).toBe('https://www.instagram.com/klara.weber_1/');
+  });
+
+  it('links nothing that is not a handle', () => {
+    expect(instagramProfileHref('klara/../x')).toBeNull();
+    expect(instagramProfileHref('a'.repeat(31))).toBeNull();
+  });
+});
+
 describe('drafts', () => {
   it('greets a person by first name and a company by its name', () => {
     expect(firstName('Sarah Meier')).toBe('Sarah');
@@ -212,5 +263,31 @@ describe('drafts', () => {
     expect(withWhatsappText('https://wa.me/49171', 'Hi Sarah')).toBe(
       'https://wa.me/49171?text=Hi%20Sarah'
     );
+  });
+});
+
+describe('activityOf', () => {
+  const entry = (action: string, createdAt: string): LeadActivity => ({
+    id: createdAt,
+    action,
+    entityType: 'LEAD',
+    entityId: 'l1',
+    createdAt,
+  });
+  const item = buildInbox([lead({ createdAt: '2026-10-01T08:00:00Z' })], [], '').reply[0];
+
+  it('starts with the arrival even when no history loaded', () => {
+    expect(activityOf(item)).toEqual([{ kind: 'received', at: '2026-10-01T08:00:00Z' }]);
+  });
+
+  it('counts a run of note saves once, at the latest', () => {
+    const events = activityOf(item, [
+      entry('LEAD_NOTES_UPDATED', '2026-10-02T08:00:00Z'),
+      entry('LEAD_NOTES_UPDATED', '2026-10-03T08:00:00Z'),
+      entry('LEAD_REPLIED', '2026-10-01T09:00:00Z'),
+      entry('LEAD_CREATED', '2026-10-01T08:00:00Z'),
+    ]);
+    expect(events.map((e) => e.kind)).toEqual(['noted', 'replied', 'received']);
+    expect(events[0].at).toBe('2026-10-03T08:00:00Z');
   });
 });

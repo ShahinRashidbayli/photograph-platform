@@ -422,7 +422,12 @@ public class InvoiceService {
 
     private InvoiceResponse toResponse(List<InvoiceLineItem> lines, InvoiceSettlement settled) {
         Invoice invoice = settled.invoice();
-        String downloadUrl = storage.map(s -> s.generateDownloadUrl(invoice.getPdfR2Key())).orElse(null);
+        // Every invoice the API issues has a PDF, but a row without one (seeded
+        // or imported) must not fail presigning and take down a whole list
+        // with it: such an invoice just has no download link.
+        String downloadUrl = Optional.ofNullable(invoice.getPdfR2Key())
+            .flatMap(key -> storage.map(s -> s.generateDownloadUrl(key)))
+            .orElse(null);
         List<InvoiceLineItemResponse> lineResponses = lines.stream()
             .map(l -> new InvoiceLineItemResponse(
                 l.getDescription(), l.getQuantity(), l.getUnitPriceCents(),

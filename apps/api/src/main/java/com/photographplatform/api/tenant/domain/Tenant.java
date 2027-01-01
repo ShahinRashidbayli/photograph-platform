@@ -151,6 +151,14 @@ public class Tenant {
     @Column(name = "enquiry_acknowledgement_enabled", nullable = false)
     private boolean enquiryAcknowledgementEnabled = true;
 
+    /**
+     * Whether a Customer whose Instagram DM became an Enquiry gets the
+     * Automated reply in that conversation (ADR-006). On by default; a studio
+     * that answers every DM personally switches it off (V46).
+     */
+    @Column(name = "instagram_automated_reply_enabled", nullable = false)
+    private boolean instagramAutomatedReplyEnabled = true;
+
     protected Tenant() {
     }
 
@@ -542,8 +550,20 @@ public class Tenant {
         return business != null ? business : Normalize.trimToNull(legalName);
     }
 
-    /** §18 Abs. 2 MStV; falls back to the provider name for a sole trader. */
+    /**
+     * The stored §18 Abs. 2 MStV responsible person, null when the studio left it
+     * blank. What Settings edits; the public pages read
+     * {@link #effectiveLegalResponsible()}. This getter used to return the
+     * fallback itself, so the editor loaded the legal name into the empty field,
+     * the next save stored it, and a later change of legal name left the public
+     * Impressum naming the previous person.
+     */
     public String getLegalResponsible() {
+        return legalResponsible;
+    }
+
+    /** §18 Abs. 2 MStV as published: falls back to the provider name for a sole trader. */
+    public String effectiveLegalResponsible() {
         return legalResponsible == null || legalResponsible.isBlank()
             ? legalName : legalResponsible;
     }
@@ -552,8 +572,16 @@ public class Tenant {
         this.legalResponsible = legalResponsible;
     }
 
-    /** Art. 13(1)(b) GDPR contact; falls back to the Impressum address. */
+    /**
+     * The stored Art. 13(1)(b) GDPR contact, null when blank — see
+     * {@link #getLegalResponsible()} for why it does not apply the fallback.
+     */
     public String getPrivacyContactEmail() {
+        return privacyContactEmail;
+    }
+
+    /** Art. 13(1)(b) GDPR contact as published: falls back to the Impressum address. */
+    public String effectivePrivacyContactEmail() {
         return privacyContactEmail == null || privacyContactEmail.isBlank()
             ? legalEmail : privacyContactEmail;
     }
@@ -568,5 +596,13 @@ public class Tenant {
 
     public void setEnquiryAcknowledgementEnabled(boolean enquiryAcknowledgementEnabled) {
         this.enquiryAcknowledgementEnabled = enquiryAcknowledgementEnabled;
+    }
+
+    public boolean isInstagramAutomatedReplyEnabled() {
+        return instagramAutomatedReplyEnabled;
+    }
+
+    public void setInstagramAutomatedReplyEnabled(boolean instagramAutomatedReplyEnabled) {
+        this.instagramAutomatedReplyEnabled = instagramAutomatedReplyEnabled;
     }
 }

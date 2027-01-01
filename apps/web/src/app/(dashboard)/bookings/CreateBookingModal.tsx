@@ -68,7 +68,7 @@ export function CreateBookingModal({
   initialDate,
   booking,
 }: CreateModalProps) {
-  const { t } = useTranslation();
+  const { t, format } = useTranslation();
   const isEdit = !!booking;
   const [form, setForm] = useState(
     booking ? formForBooking(booking) : { ...EMPTY_FORM, eventDate: initialDate ?? '' }
@@ -504,7 +504,7 @@ export function CreateBookingModal({
                 <option value="">{t('createBooking.noPackage')}</option>
                 {packages.map((pkg) => (
                   <option key={pkg.id} value={pkg.id}>
-                    {pkg.name} — €{(pkg.priceCents / 100).toFixed(0)}
+                    {pkg.name} — {format.eurExact(pkg.priceCents)}
                   </option>
                 ))}
               </select>

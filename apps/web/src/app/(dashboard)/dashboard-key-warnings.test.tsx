@@ -66,13 +66,16 @@ const ROWS = [
 jest.mock('@/lib/api', () => ({
   __esModule: true,
   default: {
-    // Most screens read a list; /api/team reads an object. Returning rows for
-    // both would only prove the pages survive a shape they never receive.
+    // Most screens read a list; /api/team and /api/analytics read an object.
+    // Returning rows for those would only prove the pages survive a shape they
+    // never receive.
     get: jest.fn((url: string) =>
       Promise.resolve({
         data: String(url).startsWith('/api/team')
           ? { members: [], invitations: [], seatsUsed: 1, seatsTotal: 3, canManage: true }
-          : (globalThis as any).__ROWS,
+          : url === '/api/analytics'
+            ? (globalThis as any).__ANALYTICS
+            : (globalThis as any).__ROWS,
       })
     ),
     post: jest.fn(() => Promise.resolve({ data: {} })),
@@ -97,6 +100,59 @@ jest.mock('@/hooks/useBookings', () => ({
   }),
 }));
 (globalThis as any).__ROWS = ROWS;
+
+/** The report, with two rows in every list it draws, a null name included. */
+const month = (m: number) => ({
+  month: m,
+  bookedCents: 100_000,
+  invoicedCents: 90_000,
+  collectedCents: 80_000,
+  billableBookings: 2,
+  enquiries: 3,
+});
+const figures = {
+  bookedCents: 1_200_000,
+  invoicedCents: 1_080_000,
+  collectedCents: 960_000,
+  billableBookings: 24,
+  notHappening: 2,
+  enquiries: 36,
+  wonEnquiries: 18,
+};
+(globalThis as any).__ANALYTICS = {
+  year: 2026,
+  availableYears: [2026, 2025],
+  window: {
+    from: '2026-01-01',
+    to: '2026-08-14',
+    previousFrom: '2025-01-01',
+    previousTo: '2025-08-14',
+  },
+  current: figures,
+  previous: figures,
+  stillToShoot: { billableBookings: 3, bookedCents: 300_000 },
+  months: Array.from({ length: 12 }, (_, i) => month(i + 1)),
+  previousMonths: Array.from({ length: 12 }, (_, i) => month(i + 1)),
+  money: {
+    outstandingCents: 1,
+    overdueCents: 1,
+    overdueInvoices: 1,
+    liveInvoices: 2,
+    averageInvoiceCents: 1,
+  },
+  enquirySources: [
+    { source: 'FORM', enquiries: 20, wonEnquiries: 10 },
+    { source: 'PORTAL', enquiries: 16, wonEnquiries: 8 },
+  ],
+  packages: [
+    { name: 'Hochzeit', billableBookings: 20, bookedCents: 1_000_000 },
+    { name: null, billableBookings: 4, bookedCents: 200_000 },
+  ],
+  photographers: [
+    { name: 'Anna', billableBookings: 20, bookedCents: 1_000_000 },
+    { name: null, billableBookings: 4, bookedCents: 200_000 },
+  ],
+};
 
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
@@ -134,7 +190,6 @@ const PAGES: [string, string][] = [
   ['documents', '/documents'],
   ['settings', '/settings'],
   ['reports', '/reports'],
-  ['revenue', '/revenue'],
 ];
 
 /**

@@ -209,6 +209,18 @@ export function PhotographerLegalPage({
                 </p>
               </Section>
 
+              <Section title="Zahlungen über Stripe">
+                <p style={{ margin: 0, color: C.muted, fontSize: '0.92rem', lineHeight: 1.6 }}>
+                  Sofern wir die Online-Zahlung anbieten, können Rechnungen im Kundenportal per
+                  Karte oder SEPA-Lastschrift bezahlt werden. Die Zahlung wickelt dann die Stripe
+                  Payments Europe, Ltd. (Irland) ab. Erst wenn Sie eine Zahlung starten, wird
+                  Stripe.js geladen; Stripe setzt dabei die Cookies __stripe_mid und __stripe_sid
+                  zur Betrugsprävention. Sie sind für die von Ihnen gewünschte Zahlung erforderlich
+                  (§25 Abs. 2 Nr. 2 TTDSG); Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO. Ein
+                  Besuch des Kundenportals ohne Zahlung setzt keine Stripe-Cookies.
+                </p>
+              </Section>
+
               <Section title="Ihre Rechte">
                 <p style={{ margin: 0, color: C.muted, fontSize: '0.92rem', lineHeight: 1.6 }}>
                   Sie haben das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art.

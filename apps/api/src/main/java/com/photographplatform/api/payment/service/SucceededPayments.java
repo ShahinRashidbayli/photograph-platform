@@ -2,6 +2,7 @@ package com.photographplatform.api.payment.service;
 
 import com.photographplatform.api.common.util.BusinessZone;
 import com.photographplatform.api.payment.repository.PaymentRepository;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -47,12 +48,14 @@ public class SucceededPayments {
 
     /**
      * Money that arrived in each Europe/Berlin month (1-12) of one year, on
-     * whatever invoice it was paid against (ADR-004 §3, cash basis). A
-     * payment confirmed at 00:30 on the 1st is that month's, although it is
-     * still the month before in UTC. A month with nothing is absent.
+     * whatever invoice it was paid against (ADR-004 §3, cash basis), up to and
+     * including {@code lastDay}. A payment confirmed at 00:30 on the 1st is
+     * that month's, although it is still the month before in UTC. A month with
+     * nothing is absent.
      */
-    public Map<Integer, Long> totalCentsByMonth(UUID tenantId, int year) {
-        return paymentRepository.sumSucceededAmountCentsByMonth(tenantId, year, BusinessZone.ID.getId()).stream()
+    public Map<Integer, Long> totalCentsByMonth(UUID tenantId, int year, LocalDate lastDay) {
+        return paymentRepository
+            .sumSucceededAmountCentsByMonth(tenantId, year, BusinessZone.ID.getId(), lastDay).stream()
             .collect(Collectors.toMap(
                 PaymentRepository.MonthlySum::getMonth, PaymentRepository.MonthlySum::getTotal));
     }

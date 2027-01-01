@@ -15,13 +15,6 @@ _Avoid_: Tenant (outside multi-tenancy code), photographer (when the business is
 A person a studio photographs or may photograph, from their first Enquiry onward.
 _Avoid_: Client, lead (that names an Enquiry, not the person)
 
-**Enquiry source**:
-Where an enquiry came from, one of a closed set: the public request form
-(`FORM`), the same form reached through the studio's Instagram bio link
-(`INSTAGRAM_BIO`), or typed in by the studio itself (`MANUAL`). In code:
-`EnquirySource`, stored in `leads.source`.
-_Avoid_: Channel, referrer, the raw `ref` (it is mapped, never stored)
-
 **Customer message**:
 A message a studio sends to one of its Customers, in the studio's name and voice.
 In German UI copy: *Kundennachricht*.
@@ -37,17 +30,24 @@ _Avoid_: Customer message, alert
 different times. Name the figure.
 
 **Booked**:
-The quoted value of the Billable bookings in a period, before any invoice exists.
+The quoted value of the Billable bookings whose shoot falls in a period, before
+any invoice exists. In German UI copy: *Gebucht*.
 _Avoid_: Revenue, pipeline
 
 **Invoiced**:
-The total of the invoices issued in a period, net of Storno.
+The total of the invoices issued in a period, net of Storno. In German UI copy:
+*In Rechnung gestellt*.
 _Avoid_: Revenue, sales, billed
 
 **Collected**:
 The total of the payments that succeeded in a period, counted in the month the
-money arrived.
+money arrived. In German UI copy: *Eingegangen*.
 _Avoid_: Revenue, received, paid (as a total)
+
+**Average booking value**:
+Booked divided by the number of Billable bookings in the same period. In German
+UI copy: *Durchschnittlicher Buchungswert*.
+_Avoid_: Average order value, average revenue
 
 **Uncollected**:
 What a Billable booking's quote has still to bring in: its quoted value less what has been paid for it, never below zero. An Enquiry or a booking that is Not happening has nothing Uncollected.
@@ -55,11 +55,12 @@ _Avoid_: Open balance, remaining, Outstanding (that is an invoice's)
 
 **Billable**:
 A booking that will happen or has happened: confirmed, postponed or completed. An
-Enquiry is never Billable.
+Enquiry is never Billable. In German UI copy: *Feste Buchung*.
 _Avoid_: Active (when money is meant)
 
 **Not happening**:
-A booking that was cancelled or declined.
+A booking that was cancelled or declined. In German UI copy: *Findet nicht
+statt*; a cancelled booking is *Abgesagt*, a declined one *Abgelehnt*.
 _Avoid_: Inactive, closed
 
 ## Invoices and their settlement
@@ -71,6 +72,7 @@ _Avoid_: Credit note, refund, cancellation
 
 **Storniert**:
 An invoice that a Storno has withdrawn. It stays on record and is never paid.
+Only ever an invoice: a cancelled booking is *Abgesagt*.
 _Avoid_: Cancelled invoice, deleted invoice
 
 **Live invoice**:
@@ -80,6 +82,7 @@ _Avoid_: Active invoice, valid invoice
 
 **Outstanding**:
 What is still owed on a Live invoice: its total minus its succeeded payments.
+In German UI copy: *Noch offen*.
 _Avoid_: Balance, remaining
 
 **Collectable**:
@@ -91,7 +94,7 @@ The day by which a Live invoice is to be paid.
 _Avoid_: Deadline, payment date
 
 **Overdue**:
-A Collectable invoice whose Due date has passed.
+A Collectable invoice whose Due date has passed. In German UI copy: *Überfällig*.
 _Avoid_: Late, unpaid
 
 **Carried-over payment**:
@@ -158,12 +161,27 @@ _Avoid_: Comment, custom message, note (unqualified)
 **Enquiry**:
 Any request to photograph a Customer before the Studio takes the work on, however
 it arrives. In code today it is a `Lead` (anonymous, from the bio-link form or
-entered by hand) or an `InquiryRequest` (signed in, from the portal).
+entered by hand) or an `InquiryRequest` (signed in, from the portal). In German
+UI copy: *Anfrage*.
 _Avoid_: Lead (as the concept), inquiry, request
 
 **Enquiry source**:
-Where an Enquiry came from: bio link, Instagram DM, portal, or entered by hand.
-_Avoid_: Channel, origin, lead source
+Where an Enquiry came from: the studio's public request form, the same form
+reached through its Instagram bio link, an Instagram DM, the Customer portal, or
+entered by hand by the studio. In code: `EnquirySource` (`FORM`, `INSTAGRAM_BIO`,
+`INSTAGRAM_DM`, `MANUAL`), stored in `leads.source`; a portal request lives in
+`inquiry_requests` and is reported as `PORTAL`.
+_Avoid_: Channel, origin, referrer, lead source, the raw `ref` (it is mapped, never stored)
+
+**Won enquiry**:
+An Enquiry that became a Billable booking. One whose booking was cancelled or
+declined is not won. In German UI copy: *Gewonnene Anfrage*.
+_Avoid_: Converted, became a booking, conversion
+
+**Win rate**:
+The share of the Enquiries that arrived in a period that were won. In German UI
+copy: *Abschlussquote*.
+_Avoid_: Conversion rate, close rate
 
 **Instagram connection**:
 A Studio's link to its own professional Instagram account, which lets Fotolio read

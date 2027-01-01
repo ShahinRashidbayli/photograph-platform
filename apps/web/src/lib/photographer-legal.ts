@@ -33,6 +33,16 @@ export interface PhotographerLegal {
 const API_BASE = process.env.API_BASE_URL ?? 'http://localhost:8080';
 
 /**
+ * Cache tag on a photographer's legal details, shared by their Impressum and
+ * Datenschutz pages. Saving the details in Settings revalidates it
+ * (`revalidatePhotographerLegal`); without that the pages kept the previous
+ * Impressum for the whole `revalidate` window after a save (#114).
+ */
+export function photographerLegalTag(subdomain: string): string {
+  return `photographer-legal:${subdomain}`;
+}
+
+/**
  * SSR fetch of the public legal details.
  *
  * <p>`null` means one thing only: **there is no such photographer**. Every other
@@ -48,7 +58,7 @@ const API_BASE = process.env.API_BASE_URL ?? 'http://localhost:8080';
  */
 export async function fetchPhotographerLegal(subdomain: string): Promise<PhotographerLegal | null> {
   const res = await fetch(`${API_BASE}/api/public/legal/${encodeURIComponent(subdomain)}`, {
-    next: { revalidate: 300 },
+    next: { revalidate: 300, tags: [photographerLegalTag(subdomain)] },
   });
   // The only answer that means "this photographer does not exist".
   if (res.status === 404) return null;

@@ -61,9 +61,23 @@ export const settings = {
   'settings.subscription.checkoutError': 'Could not open the checkout. Please try again.',
   'settings.subscription.portalError': 'Could not open the billing portal. Please try again.',
 
-  'settings.danger.title': 'Danger zone',
-  'settings.danger.subtitle': 'Irreversible actions. Please proceed with caution.',
-  'settings.danger.deleteAccount': 'Delete account',
+  'settings.signOutEverywhere.title': 'Sign out on all devices',
+  'settings.signOutEverywhere.body':
+    'Signing out ends the session on this device only. If you signed in on a computer that is not yours, or lost a phone, sign out everywhere: every browser and device signed in to this account is signed out, this one included.',
+  'settings.signOutEverywhere.action': 'Sign out on all devices',
+  'settings.signOutEverywhere.confirmTitle': 'Sign out on all devices?',
+  'settings.signOutEverywhere.confirmMessage':
+    'Every device signed in to this account is signed out, this one included. You will need to sign in again.',
+  'settings.signOutEverywhere.confirm': 'Sign out everywhere',
+  'settings.signOutEverywhere.error':
+    'Could not sign out on all devices. Nothing changed: you are still signed in everywhere. Please try again.',
+
+  'settings.closeAccount.title.photographer': 'Close studio',
+  'settings.closeAccount.title.client': 'Close account',
+  'settings.closeAccount.photographer':
+    "Closing a studio is not available in the app yet. The studio's owner can ask us to close it by writing from their own account's email address. Invoices must be kept for the 10 years the law requires (GoBD); before anything is removed, we agree with the owner what happens to the studio's customers and galleries:",
+  'settings.closeAccount.client':
+    'Your account belongs to the studio you work with. To have it and your data removed, ask the studio directly.',
 
   // ── Packages ──────────────────────────────────────────────────────────
   'settings.packages.title': 'Packages',
@@ -314,6 +328,7 @@ export const settings = {
 
   'settings.subscription.yourPlan': 'Your plan',
   'settings.subscription.perMonth': '/ month',
+  'settings.subscription.vatNote': 'Prices exclude VAT.',
 } as const;
 
 export type EnSettings = typeof settings;

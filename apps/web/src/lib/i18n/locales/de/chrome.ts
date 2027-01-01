@@ -31,7 +31,6 @@ export const chrome: Record<keyof EnChrome, string> = {
   'nav.gear': 'Ausrüstung',
   'nav.documents': 'Dokumente',
   'nav.reports': 'Berichte',
-  'nav.revenue': 'Rechnungen & Eingänge',
   'nav.payments': 'Zahlungen',
   'nav.aria.main': 'Hauptnavigation',
   'nav.aria.badgeUnread': '{count} ungelesen',
@@ -50,10 +49,6 @@ export const chrome: Record<keyof EnChrome, string> = {
   'chrome.aria.account': 'Benutzerkonto',
   'chrome.accountMenu': 'Kontomenü',
   'chrome.settings': 'Einstellungen',
-  'chrome.appearance.label': 'Darstellung',
-  'chrome.appearance.light': 'Hell',
-  'chrome.appearance.dark': 'Dunkel',
-  'chrome.appearance.system': 'System',
   'chrome.signOut': 'Abmelden',
   'chrome.notifications.title': 'Braucht Aufmerksamkeit',
   'chrome.notifications.loading': 'Wird geprüft…',
@@ -78,7 +73,9 @@ export const chrome: Record<keyof EnChrome, string> = {
 
   'verify.bannerTitle': 'Bestätigen Sie Ihre E-Mail-Adresse.',
   'verify.bannerBody':
-    'Wir haben einen Bestätigungslink an {email} gesendet. Einige Funktionen bleiben gesperrt, bis Sie bestätigen.',
+    'Wir haben einen Bestätigungslink an {email} gesendet. Bis Sie bestätigen, können Sie Leads und Buchungen nicht bearbeiten und keine Portfolio-Fotos veröffentlichen.',
+  'verify.bannerShort':
+    'E-Mail bestätigen, um Leads, Buchungen und Veröffentlichungen freizuschalten.',
   'verify.bannerSent':
     'Wir haben einen neuen Bestätigungslink an {email} gesendet. Er läuft in 24 Stunden ab.',
   'verify.bannerError':

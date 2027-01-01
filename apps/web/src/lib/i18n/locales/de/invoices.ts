@@ -52,11 +52,17 @@ export const invoices: Record<keyof EnInvoices, string> = {
   'invoices.manage.actionsFor': 'Aktionen für Rechnung {number}',
   'invoices.manage.recordTransfer': 'Überweisung erfassen',
   'invoices.manage.storno': 'Stornieren',
-  'invoices.manage.recordTitle': 'Überweisung erfassen?',
+  'invoices.manage.recordTitle': 'Überweisung erfassen',
   'invoices.manage.recordBody':
-    'Markiert {amount} auf Rechnung {number} als erhalten. Tun Sie das erst, wenn das Geld wirklich auf Ihrem Konto ist — Ihr Kunde sieht die Rechnung sofort als bezahlt.',
+    'Tragen Sie den Betrag ein, der für Rechnung {number} eingegangen ist. Erfassen Sie ihn erst, wenn das Geld wirklich auf Ihrem Konto ist — Ihr Kunde sieht ihn sofort.',
   'invoices.manage.recordConfirm': 'Als erhalten markieren',
   'invoices.manage.recordError': 'Die Zahlung konnte nicht erfasst werden.',
+  'invoices.manage.recordAmount': 'Erhaltener Betrag (€)',
+  'invoices.manage.recordAmountInvalid': 'Geben Sie einen Betrag über null ein.',
+  'invoices.manage.recordOutstanding': '{amount} sind auf dieser Rechnung offen.',
+  'invoices.manage.recordPartial': 'Eine Teilzahlung: {amount} bleiben offen.',
+  'invoices.manage.recordOver':
+    '{amount} mehr als offen. Die Rechnung ist bezahlt; der Rest begleicht zuerst, was die anderen Rechnungen dieser Buchung noch verlangen, und was übrig bleibt, ist Guthaben.',
   'invoices.manage.stornoTitle': 'Rechnung {number} stornieren?',
   'invoices.manage.stornoBody':
     'Damit wird eine eigene Korrekturrechnung ausgestellt, die diese Rechnung aufhebt. Keines der beiden Dokumente lässt sich danach löschen — so verlangt es die GoBD —, beide bleiben in Ihren Unterlagen und im DATEV-Export.',

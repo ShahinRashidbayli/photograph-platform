@@ -11,10 +11,6 @@ export const stubs = {
     'Conversion, seasonality, and package mix analysis for your bookings pipeline.',
   'stubs.reports.body':
     "Lead-to-booking conversion rate, seasonal demand curves, and your top packages by revenue. We'll surface these once you've worked through a few bookings — the data has to exist before the chart does.",
-  'stubs.revenue.title': 'Revenue',
-  'stubs.revenue.subtitle': 'Track earnings, outstanding deposits, and year-over-year growth.',
-  'stubs.revenue.body':
-    'Monthly revenue, deposits collected vs outstanding, and year-over-year comparison. Stripe payouts and invoice reconciliation are on the roadmap.',
   'stubs.documents.title': 'Documents',
   'stubs.documents.subtitle': 'Contracts, model releases and consent forms for your sessions.',
   'stubs.documents.notAvailable': 'Not available yet',

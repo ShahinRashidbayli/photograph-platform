@@ -27,8 +27,12 @@ public class ContractPdfRenderer {
     /** Must match the font-family {@link ContractPdfTemplate} asks for. */
     static final String FONT_FAMILY = "ContractSans";
 
+    /** Must match the font-family {@link ContractPdfTemplate} sets the hash in. */
+    static final String MONO_FAMILY = "ContractMono";
+
     private static final String REGULAR = "fonts/DejaVuSans.ttf";
     private static final String BOLD = "fonts/DejaVuSans-Bold.ttf";
+    private static final String MONO = "fonts/DejaVuSansMono.ttf";
 
     public byte[] render(String html) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -58,6 +62,11 @@ public class ContractPdfRenderer {
         builder.useFont(() -> openFont(REGULAR), FONT_FAMILY, 400,
             PdfRendererBuilder.FontStyle.NORMAL, true);
         builder.useFont(() -> openFont(BOLD), FONT_FAMILY, 700,
+            PdfRendererBuilder.FontStyle.NORMAL, true);
+        // The printed hash is read and retyped by whoever checks it: a fixed
+        // width keeps its 64 characters in a predictable line length and
+        // makes 0/O and 1/l distinguishable.
+        builder.useFont(() -> openFont(MONO), MONO_FAMILY, 400,
             PdfRendererBuilder.FontStyle.NORMAL, true);
     }
 

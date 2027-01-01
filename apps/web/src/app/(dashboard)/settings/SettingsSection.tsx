@@ -19,24 +19,20 @@ export function SettingsSection({
   title,
   description,
   colors: c,
-  tone = 'default',
   children,
 }: {
   id: string;
   title: string;
   description?: string;
   colors: ReturnType<typeof getColors>;
-  /** `danger` reserves the red border for the one section that destroys data. */
-  tone?: 'default' | 'danger';
   children: React.ReactNode;
 }) {
-  const danger = tone === 'danger';
   return (
     <section
       aria-labelledby={id}
       style={{
         background: c.surface,
-        border: `1px solid ${danger ? c.dangerBorder : c.border}`,
+        border: `1px solid ${c.border}`,
         borderRadius: '14px',
         padding: '24px',
         marginBottom: '20px',
@@ -48,7 +44,7 @@ export function SettingsSection({
         style={{
           fontSize: '1rem',
           fontWeight: 600,
-          color: danger ? c.danger : c.text,
+          color: c.text,
           marginBottom: description ? '4px' : '20px',
         }}
       >

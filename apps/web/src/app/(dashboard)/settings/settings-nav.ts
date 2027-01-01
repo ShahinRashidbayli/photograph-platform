@@ -35,7 +35,7 @@ import type { Plan } from '@/lib/plan-gate';
  * <h2>Plan-gated tabs</h2>
  * Team is Studio-only — Starter and Pro have one seat, so the panel is an
  * upgrade prompt and nothing else. It carries a tier badge for the same reason
- * the sidebar's Revenue and Reports rows do: hiding it means a photographer on
+ * the sidebar's Reports row does: hiding it means a photographer on
  * Starter cannot find out the capability exists, and showing it unmarked means
  * they find out by opening it. The badge is the only version that answers the
  * question before the click.

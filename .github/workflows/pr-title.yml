@@ -2,8 +2,15 @@ name: PR Title Check
 
 on:
   pull_request:
-    branches: [develop]
+    # Every pull request goes to the current release branch, and only release
+    # and hotfix PRs go to main. Once only `develop` was listed, the check
+    # never ran on one, and CLAUDE.md's "enforced by pr-title.yml" was true of
+    # nothing. The release/* ruleset requires it.
+    branches: [main, "release/**"]
     types: [opened, edited, synchronize, reopened]
+
+# It reads the title from the event payload and nothing else.
+permissions: {}
 
 jobs:
   pr-title:

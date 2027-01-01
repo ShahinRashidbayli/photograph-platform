@@ -33,4 +33,13 @@ public interface TokenRevocationCheck {
      * @param issuedAt the JWT's {@code iat} claim
      */
     boolean isTokenStillValid(UUID userId, Instant issuedAt);
+
+    /**
+     * Whether the session a token belongs to is still signed in — false once
+     * that one device signed out. Same hot path and the same fail-closed duty
+     * as {@link #isTokenStillValid}.
+     *
+     * @param sessionId the JWT's {@code sid} claim
+     */
+    boolean isSessionStillOpen(UUID sessionId);
 }

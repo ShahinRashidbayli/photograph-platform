@@ -51,14 +51,28 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 if (isRevoked(claims)) {
                     return;
                 }
+                // No sid: a token minted before sessions existed, accepted until
+                // it expires — the user-wide check above still covers it. A sid
+                // that is not a UUID did not come from here and is refused.
+                Object rawSessionId = claims.get(JwtService.SESSION_ID_CLAIM);
+                UUID sessionId = null;
+                if (rawSessionId != null) {
+                    sessionId = parseUuid(rawSessionId.toString());
+                    if (sessionId == null || !revocationCheck.isSessionStillOpen(sessionId)) {
+                        return;
+                    }
+                }
                 TenantContext.setTenant(tenantId);
-                SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(
                         claims.getSubject(),
                         null,
                         List.of(new SimpleGrantedAuthority("ROLE_" + role))
-                    )
-                );
+                    );
+                // Read back by SecurityUtils.currentSessionId(), so signing out
+                // can end this device's session and no other.
+                authentication.setDetails(sessionId);
+                SecurityContextHolder.getContext().setAuthentication(authentication);
             });
         try {
             chain.doFilter(request, response);
@@ -99,6 +113,14 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             return true;
         }
         return !revocationCheck.isTokenStillValid(userId, issuedAt.toInstant());
+    }
+
+    private static UUID parseUuid(String raw) {
+        try {
+            return UUID.fromString(raw);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
     }
 
     private Optional<String> extractToken(HttpServletRequest request) {

@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,7 +55,7 @@ public class SessionService {
     }
 
     /**
-     * Opens a session for {@code user} in {@code tenant}.
+     * Opens a new session for {@code user} in {@code tenant}.
      *
      * <p>Joins the caller's transaction, so the refresh token commits or rolls
      * back with whatever proved the person's identity — a reset link is not
@@ -62,13 +63,28 @@ public class SessionService {
      */
     @Transactional
     public AuthResult open(User user, Tenant tenant) {
+        return mint(user, tenant, UUID.randomUUID());
+    }
+
+    /**
+     * The next token pair of a session that is already open. It keeps the
+     * session's id, so signing out on that device still finds it after any
+     * number of refreshes.
+     */
+    @Transactional
+    public AuthResult renew(User user, Tenant tenant, UUID sessionId) {
+        return mint(user, tenant, sessionId);
+    }
+
+    private AuthResult mint(User user, Tenant tenant, UUID sessionId) {
         String accessToken = jwtService.generateToken(
-            user.getId(), tenant.getId(), user.getRole(), firstValidIssueInstant(user));
+            user.getId(), tenant.getId(), user.getRole(), sessionId, firstValidIssueInstant(user));
         String rawRefresh = TokenUtils.generateSecureToken();
 
         refreshTokenRepository.save(new RefreshToken(
             user.getId(),
             tenant.getId(),
+            sessionId,
             TokenUtils.sha256(rawRefresh),
             OffsetDateTime.now(clock).plus(Duration.ofMillis(refreshTokenExpiryMs))
         ));

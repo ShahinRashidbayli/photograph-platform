@@ -22,6 +22,13 @@ import org.springframework.stereotype.Service;
  */
 public final class JwtService {
 
+    /**
+     * The sign-in this token belongs to — see {@code auth.service.SessionRevocation}.
+     * Absent only on tokens minted before sessions existed, which the filter
+     * still accepts until they expire (at most one access-token lifetime).
+     */
+    public static final String SESSION_ID_CLAIM = "sid";
+
     private final SecretKey key;
     private final long accessTokenExpiryMs;
 
@@ -39,11 +46,16 @@ public final class JwtService {
     }
 
     public String generateToken(UUID userId, UUID tenantId, String role) {
-        return generateToken(userId, tenantId, role, Instant.EPOCH);
+        return generateToken(userId, tenantId, role, null);
+    }
+
+    /** A token for one session, so signing that session out revokes this token too. */
+    public String generateToken(UUID userId, UUID tenantId, String role, UUID sessionId) {
+        return generateToken(userId, tenantId, role, sessionId, Instant.EPOCH);
     }
 
     /**
-     * A token whose {@code iat} is no earlier than {@code notBefore}.
+     * A session's token whose {@code iat} is no earlier than {@code notBefore}.
      *
      * <p>{@code iat} has whole-second resolution and the revocation check lets
      * a token through only if it was issued <em>after</em> the user's last
@@ -54,12 +66,13 @@ public final class JwtService {
      * does not check {@code iat} against the clock, so a stamp up to a second
      * ahead changes nothing else.
      */
-    public String generateToken(UUID userId, UUID tenantId, String role, Instant notBefore) {
+    public String generateToken(UUID userId, UUID tenantId, String role, UUID sessionId, Instant notBefore) {
         long now = Math.max(System.currentTimeMillis(), notBefore.toEpochMilli());
         return Jwts.builder()
             .subject(userId.toString())
             .claim("tenant_id", tenantId.toString())
             .claim("role", role)
+            .claim(SESSION_ID_CLAIM, sessionId == null ? null : sessionId.toString())
             .issuedAt(new Date(now))
             .expiration(new Date(now + accessTokenExpiryMs))
             .signWith(key)

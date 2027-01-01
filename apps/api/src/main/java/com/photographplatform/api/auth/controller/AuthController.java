@@ -20,6 +20,7 @@ import com.photographplatform.api.auth.service.EmailVerificationService;
 import com.photographplatform.api.auth.service.PasswordResetService;
 import com.photographplatform.api.common.exception.UnauthorizedException;
 import com.photographplatform.api.common.security.ClientIp;
+import com.photographplatform.api.common.security.SecurityUtils;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -117,20 +118,29 @@ public class AuthController {
         return result.response();
     }
 
+    /** Signs out this device; the user's other devices stay signed in. */
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void logout(
+    public void logout(HttpServletRequest request, HttpServletResponse response) {
+        // Idempotent — safe to call with no session, or one already ended.
+        authService.logout(SecurityUtils.currentSessionId(), refreshCookie(request));
+        cookies.clearAuthCookies(response);
+    }
+
+    /**
+     * Signs the user out on every device, this one included — Studio users
+     * and Customers alike. Needs a session, unlike {@code /logout}: ending
+     * every session is not something an anonymous request gets to do to
+     * anyone. Not CSRF-exempt for the same reason.
+     */
+    @PostMapping("/logout-all")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logoutEverywhere(
         @AuthenticationPrincipal String userId,
+        HttpServletRequest httpRequest,
         HttpServletResponse response
     ) {
-        // Idempotent — safe to call even when no user is authenticated.
-        if (userId != null && !userId.isBlank()) {
-            try {
-                authService.logout(UUID.fromString(userId));
-            } catch (IllegalArgumentException ignored) {
-                // Malformed principal — nothing to invalidate, still clear cookies.
-            }
-        }
+        authService.logoutEverywhere(requireUserId(userId), ClientIp.from(httpRequest));
         cookies.clearAuthCookies(response);
     }
 
@@ -248,13 +258,21 @@ public class AuthController {
         if (body != null && body.refreshToken() != null && !body.refreshToken().isBlank()) {
             return body.refreshToken();
         }
-        if (request.getCookies() != null) {
-            return Arrays.stream(request.getCookies())
-                .filter(c -> AuthCookieWriter.REFRESH_TOKEN_COOKIE.equals(c.getName()))
-                .map(Cookie::getValue)
-                .findFirst()
-                .orElseThrow(() -> new UnauthorizedException("No refresh token provided"));
+        String cookie = refreshCookie(request);
+        if (cookie == null) {
+            throw new UnauthorizedException("No refresh token provided");
         }
-        throw new UnauthorizedException("No refresh token provided");
+        return cookie;
+    }
+
+    private static String refreshCookie(HttpServletRequest request) {
+        if (request.getCookies() == null) {
+            return null;
+        }
+        return Arrays.stream(request.getCookies())
+            .filter(c -> AuthCookieWriter.REFRESH_TOKEN_COOKIE.equals(c.getName()))
+            .map(Cookie::getValue)
+            .findFirst()
+            .orElse(null);
     }
 }

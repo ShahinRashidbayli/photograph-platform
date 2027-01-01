@@ -206,8 +206,10 @@ public class PasswordResetService {
 
         // The whole point of a reset is usually that someone else may be inside
         // the account. Changing the password while leaving their refresh token
-        // alive would change nothing for them.
-        refreshTokenRepository.invalidateAllForUser(user.getId());
+        // alive would change nothing for them. Ended, not merely used: a device
+        // that later presents its old token must not trip reuse detection, which
+        // would also kill the session opened below.
+        refreshTokenRepository.endAllForUser(user.getId(), OffsetDateTime.now(clock));
 
         // Nor would it, while leaving their ACCESS token alive — and that was
         // the real hole: the refresh token died here but the attacker's access

@@ -73,13 +73,18 @@ class SessionOpeningIT extends IntegrationTestBase {
         assertThat(reset.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(reset.getBody().email()).isEqualTo("rita@test.com");
         String access = extractCookie(reset, "access_token");
-        assertThat(extractCookie(reset, "refresh_token")).isNotBlank();
+        String refresh = extractCookie(reset, "refresh_token");
 
         assertThat(me(access).getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(me(earlierAccess).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(rest.postForEntity("/api/auth/refresh",
             new RefreshRequest(earlierRefresh), String.class).getStatusCode())
             .isEqualTo(HttpStatus.UNAUTHORIZED);
+        // The stale device above must not have tripped reuse detection, which
+        // would have ended the session the reset opened as well.
+        assertThat(rest.postForEntity("/api/auth/refresh",
+            new RefreshRequest(refresh), String.class).getStatusCode())
+            .isEqualTo(HttpStatus.OK);
     }
 
     @Test

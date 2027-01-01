@@ -16,11 +16,13 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -71,6 +73,27 @@ class SessionServiceTest {
         assertThat(result.response().id()).isEqualTo(userId);
         assertThat(result.response().tenant().subdomain()).isEqualTo("anna-foto");
         verify(refreshTokenRepository).save(any(RefreshToken.class));
+    }
+
+    @Test
+    @DisplayName("a renewed session keeps its id on both tokens; a new one gets its own")
+    void renewingKeepsTheSessionId() {
+        UUID sessionId = UUID.randomUUID();
+
+        AuthResult renewed = sessions.renew(user(null), tenant(), sessionId);
+        AuthResult opened = sessions.open(user(null), tenant());
+
+        ArgumentCaptor<RefreshToken> stored = ArgumentCaptor.forClass(RefreshToken.class);
+        verify(refreshTokenRepository, times(2)).save(stored.capture());
+        assertThat(sid(renewed)).isEqualTo(sessionId.toString());
+        assertThat(stored.getAllValues().get(0).getSessionId()).isEqualTo(sessionId);
+        assertThat(sid(opened)).isNotEqualTo(sessionId.toString())
+            .isEqualTo(stored.getAllValues().get(1).getSessionId().toString());
+    }
+
+    private String sid(AuthResult result) {
+        return jwtService.validateToken(result.accessToken()).orElseThrow()
+            .get(JwtService.SESSION_ID_CLAIM, String.class);
     }
 
     /**

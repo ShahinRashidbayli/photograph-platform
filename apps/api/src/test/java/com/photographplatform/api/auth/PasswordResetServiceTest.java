@@ -206,7 +206,11 @@ class PasswordResetServiceTest {
 
         service.reset("raw-token", NEW_PASSWORD, "1.2.3.4");
 
-        verify(refreshTokenRepository).invalidateAllForUser(USER_ID);
+        verify(refreshTokenRepository).endAllForUser(eq(USER_ID), any(OffsetDateTime.class));
+        // Every device, not only one: signing out became per-session, a reset
+        // stays user-wide and ejects access tokens too.
+        verify(sessionRevocation).revokeAllFor(USER_ID);
+        verify(sessionRevocation, never()).endSession(any());
     }
 
     /**
@@ -227,7 +231,7 @@ class PasswordResetServiceTest {
 
         assertThat(result).isSameAs(session);
         InOrder order = inOrder(refreshTokenRepository, sessionRevocation, sessionService);
-        order.verify(refreshTokenRepository).invalidateAllForUser(USER_ID);
+        order.verify(refreshTokenRepository).endAllForUser(eq(USER_ID), any(OffsetDateTime.class));
         order.verify(sessionRevocation).revokeAllFor(USER_ID);
         order.verify(sessionService).open(user, tenant);
     }
@@ -310,6 +314,6 @@ class PasswordResetServiceTest {
             .isInstanceOf(UnauthorizedException.class);
 
         verify(customer, never()).setPasswordHash(anyString());
-        verify(refreshTokenRepository, never()).invalidateAllForUser(any());
+        verify(refreshTokenRepository, never()).endAllForUser(any(), any());
     }
 }

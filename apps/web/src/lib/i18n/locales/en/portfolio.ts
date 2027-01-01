@@ -40,6 +40,7 @@ export const portfolio = {
     'Upload your first photographs — they will appear here as drafts until you publish them.',
   'portfolio.empty.inCategory': 'No photos in this category yet.',
 
+  'portfolio.category.all': 'All',
   'portfolio.category.label': 'Photo category',
   'portfolio.category.assign': 'Assign a category',
   'portfolio.category.none': 'Uncategorised',

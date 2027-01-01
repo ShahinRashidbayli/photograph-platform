@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { ComingSoon } from '@/components/ComingSoon';
-import { Button, useColors } from '@/components/ui';
+import { Button, Note, useColors } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
 import { PLAN_TIERS } from '@/lib/plans';
 import type { Plan } from '@/lib/plan-gate';
@@ -41,102 +41,107 @@ export function PlanComparison({
   const c = useColors();
 
   return (
-    <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(212px, 1fr))',
-        gap: 12,
-        marginBottom: 18,
-      }}
-    >
-      {PLAN_TIERS.map((tier) => {
-        const plan = tier.id.toUpperCase() as Plan;
-        const current = plan === currentPlan;
-        const action = actionFor?.(plan);
-        return (
-          <div
-            key={tier.id}
-            style={{
-              border: `1px solid ${current ? c.primaryBorder : c.border}`,
-              // The current plan is marked by its border and a label, not by a
-              // filled background: this is a comparison, and shading one column
-              // makes it read as the recommended choice rather than the one you
-              // are already on.
-              background: current ? c.primaryBg : c.surfaceAlt,
-              borderRadius: 12,
-              padding: '14px 15px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 8,
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontWeight: 600, fontSize: '0.95rem', color: c.text }}>
-                {tier.tier}
-              </span>
-              {current && (
-                <span
-                  style={{
-                    fontSize: '0.68rem',
-                    fontWeight: 600,
-                    letterSpacing: '0.06em',
-                    color: c.primaryText,
-                  }}
-                >
-                  {t('settings.subscription.yourPlan')}
-                </span>
-              )}
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
-              <span style={{ fontSize: '1.5rem', fontWeight: 600, color: c.text }}>
-                €{yearly ? tier.yearly : tier.monthly}
-              </span>
-              <span style={{ fontSize: '0.8rem', color: c.textMuted }}>
-                {t('settings.subscription.perMonth')}
-              </span>
-            </div>
-
-            <ul
+    <div style={{ marginBottom: 18 }}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(212px, 1fr))',
+          gap: 12,
+        }}
+      >
+        {PLAN_TIERS.map((tier) => {
+          const plan = tier.id.toUpperCase() as Plan;
+          const current = plan === currentPlan;
+          const action = actionFor?.(plan);
+          return (
+            <div
+              key={tier.id}
               style={{
-                listStyle: 'none',
-                padding: 0,
-                margin: '2px 0 0',
+                border: `1px solid ${current ? c.primaryBorder : c.border}`,
+                // The current plan is marked by its border and a label, not by a
+                // filled background: this is a comparison, and shading one column
+                // makes it read as the recommended choice rather than the one you
+                // are already on.
+                background: current ? c.primaryBg : c.surfaceAlt,
+                borderRadius: 12,
+                padding: '14px 15px',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 5,
-                flex: 1,
+                gap: 8,
               }}
             >
-              {tier.features.map((feature) => (
-                <li
-                  key={feature.labelKey}
-                  style={{
-                    fontSize: '0.8rem',
-                    color: c.textMuted,
-                    lineHeight: 1.45,
-                    display: 'flex',
-                    gap: 6,
-                  }}
-                >
-                  <span aria-hidden="true" style={{ color: c.primarySolid }}>
-                    ✓
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontWeight: 600, fontSize: '0.95rem', color: c.text }}>
+                  {tier.tier}
+                </span>
+                {current && (
+                  <span
+                    style={{
+                      fontSize: '0.68rem',
+                      fontWeight: 600,
+                      letterSpacing: '0.06em',
+                      color: c.primaryText,
+                    }}
+                  >
+                    {t('settings.subscription.yourPlan')}
                   </span>
-                  <span>
-                    {t(feature.labelKey)}
-                    {/* The same honesty badge the pricing page carries. A
+                )}
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
+                <span style={{ fontSize: '1.5rem', fontWeight: 600, color: c.text }}>
+                  €{yearly ? tier.yearly : tier.monthly}
+                </span>
+                <span style={{ fontSize: '0.8rem', color: c.textMuted }}>
+                  {t('settings.subscription.perMonth')}
+                </span>
+              </div>
+
+              <ul
+                style={{
+                  listStyle: 'none',
+                  padding: 0,
+                  margin: '2px 0 0',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 5,
+                  flex: 1,
+                }}
+              >
+                {tier.features.map((feature) => (
+                  <li
+                    key={feature.labelKey}
+                    style={{
+                      fontSize: '0.8rem',
+                      color: c.textMuted,
+                      lineHeight: 1.45,
+                      display: 'flex',
+                      gap: 6,
+                    }}
+                  >
+                    <span aria-hidden="true" style={{ color: c.primarySolid }}>
+                      ✓
+                    </span>
+                    <span>
+                      {t(feature.labelKey)}
+                      {/* The same honesty badge the pricing page carries. A
                         photographer comparing tiers in-app must not be sold
                         something the pricing page marks as unbuilt. */}
-                    {feature.soon && <ComingSoon size="sm" style={{ marginLeft: 6 }} />}
-                  </span>
-                </li>
-              ))}
-            </ul>
+                      {feature.soon && <ComingSoon size="sm" style={{ marginLeft: 6 }} />}
+                    </span>
+                  </li>
+                ))}
+              </ul>
 
-            {action ? <div style={{ marginTop: 4 }}>{action}</div> : null}
-          </div>
-        );
-      })}
+              {action ? <div style={{ marginTop: 4 }}>{action}</div> : null}
+            </div>
+          );
+        })}
+      </div>
+      {/* Same statement as the landing page's, next to the figures it
+          qualifies (PAngV). The prices are net; Stripe Tax adds the VAT at
+          checkout, so a price read as gross here would be wrong by 19%. */}
+      <Note style={{ marginTop: 10 }}>{t('settings.subscription.vatNote')}</Note>
     </div>
   );
 }

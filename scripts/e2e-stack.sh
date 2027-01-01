@@ -15,11 +15,18 @@
 # baked in at build time, so the only way to point the browser at this API is
 # to build with API_BASE_URL set. That is also what the container does, which
 # makes this the same shape as production rather than a test-only arrangement.
+# `next start` gets API_BASE_URL too: the server-rendered public pages (/p, /g,
+# /r, the Impressum) read it at request time, not from the build, and without
+# it they asked the dev server's API on 8080 and 404ed for every studio this
+# stack had registered.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 API_PORT=8081
 WEB_PORT=3001
+# One value for both `next build` and `next start`: the two drifting apart is
+# how the public pages once asked the wrong API.
+WEB_API_BASE_URL="http://localhost:$API_PORT"
 RUN_DIR="$ROOT/.e2e-run"
 JAVA_HOME_21="$(/usr/libexec/java_home -v "$(cat "$ROOT/.java-version")" 2>/dev/null || echo "${JAVA_HOME:-}")"
 
@@ -53,9 +60,8 @@ api_env() {
   # Verification is a flow of its own, not a precondition for the four under
   # test; enforcing it here would make every test start by reading a mailbox.
   export APP_EMAIL_VERIFICATION_ENFORCED=false
-  # Photo uploads go to the MinIO `up` starts. Without these the API falls back
-  # to placeholder R2 credentials and every upload fails — which no test noticed
-  # while none of them uploaded anything. Values match infra/.env.example.
+  # Photo uploads go to the MinIO `up` starts. Without these the API refuses to
+  # start (R2Config). Values match infra/.env.example.
   export R2_ENDPOINT=http://localhost:9000
   export R2_ACCESS_KEY=fotolio_dev
   export R2_SECRET_KEY=fotolio_dev_secret
@@ -100,9 +106,10 @@ up() {
 
   echo "==> web (production build)"
   ( cd "$ROOT/apps/web" \
-      && API_BASE_URL="http://localhost:$API_PORT" NEXT_DIST_DIR=.next-e2e npx next build >/dev/null )
+      && API_BASE_URL="$WEB_API_BASE_URL" NEXT_DIST_DIR=.next-e2e npx next build >/dev/null )
   ( cd "$ROOT/apps/web" \
-      && NEXT_DIST_DIR=.next-e2e nohup npx next start -p "$WEB_PORT" > "$RUN_DIR/web.log" 2>&1 & \
+      && API_BASE_URL="$WEB_API_BASE_URL" NEXT_DIST_DIR=.next-e2e \
+         nohup npx next start -p "$WEB_PORT" > "$RUN_DIR/web.log" 2>&1 & \
       echo $! > "$RUN_DIR/web.pid" )
   wait_for "http://localhost:$WEB_PORT/login" "web"
 

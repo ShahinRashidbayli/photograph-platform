@@ -32,7 +32,7 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     /**
      * The name on the latest booking one studio holds for this address, or null.
      *
-     * <p>Through {@code customer_login_booking_name} (V48), for the same reason
+     * <p>Through {@code customer_login_booking_name} (V49), for the same reason
      * as {@link #findTenantsWithClientEmail}: sign-in runs before a tenant is
      * bound. Its sole caller names the account sign-in creates from a booking.
      */

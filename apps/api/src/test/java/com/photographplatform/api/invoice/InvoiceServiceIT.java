@@ -58,6 +58,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -410,6 +411,46 @@ class InvoiceServiceIT extends IntegrationTestBase {
         assertThat(all).allSatisfy(inv -> assertThat(inv.lineItems()).hasSize(2));
         assertThat(all).allSatisfy(inv ->
             assertThat(inv.lineItems().get(0).description()).isEqualTo("Fotoshooting"));
+    }
+
+    @Test
+    void anInvoiceWithoutAPdfIsListedWithoutADownloadLink() {
+        // Regression: a row with no pdf_r2_key (the demo seed wrote them) was
+        // presigned anyway, the real storage client threw on the null key, and
+        // the customer's invoice list and the client detail answered 500.
+        TestFixture fx = createTenantAndBooking(TaxMode.KLEINUNTERNEHMER);
+        when(r2StorageService.generateDownloadUrl(anyString())).thenReturn("https://cdn.example/invoice.pdf");
+        when(r2StorageService.generateDownloadUrl(isNull()))
+            .thenThrow(new IllegalArgumentException("Parameter 'Key' must not be null"));
+
+        InvoiceResponse withPdf = asUser(fx, () -> invoiceService.issueForBooking(
+            fx.bookingId(),
+            new CreateInvoiceRequest(
+                List.of(new CreateInvoiceLineItemRequest("Paket", BigDecimal.ONE, 50_000, TaxCategory.STANDARD)),
+                null, null, null, null, null, null, null),
+            "203.0.113.5"));
+        UUID withoutPdf = UUID.randomUUID();
+        asTenant(fx.tenantId(), () -> new TransactionTemplate(txManager).execute(status ->
+            entityManager.createNativeQuery("""
+                    INSERT INTO invoices (id, tenant_id, booking_id, invoice_number, issue_year,
+                        sequence_number, status, tax_mode, issuer_business_name, issuer_address_line1,
+                        issuer_postal_code, issuer_city, issuer_country, buyer_name, buyer_email,
+                        currency, subtotal_cents, tax_cents, total_cents, issued_at, created_at)
+                    VALUES (?, ?, ?, '2020-0001', 2020, 1, 'ISSUED', 'KLEINUNTERNEHMER',
+                        'Anna Fotografie', 'Musterstraße 1', '10115', 'Berlin', 'DE',
+                        'Maria Kellner', 'maria@example.test', 'EUR', 20000, 0, 20000, now(), now())
+                    """)
+                .setParameter(1, withoutPdf)
+                .setParameter(2, fx.tenantId())
+                .setParameter(3, fx.bookingId())
+                .executeUpdate()));
+
+        Map<UUID, InvoiceResponse> listed = asUser(fx, () -> invoiceService.listForBooking(fx.bookingId()))
+            .stream().collect(Collectors.toMap(InvoiceResponse::id, inv -> inv));
+
+        assertThat(listed).containsOnlyKeys(withPdf.id(), withoutPdf);
+        assertThat(listed.get(withPdf.id()).pdfDownloadUrl()).isEqualTo("https://cdn.example/invoice.pdf");
+        assertThat(listed.get(withoutPdf).pdfDownloadUrl()).isNull();
     }
 
     @Test

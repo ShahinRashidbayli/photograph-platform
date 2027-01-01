@@ -134,4 +134,51 @@ class JwtAuthFilterTest {
 
         assertThat(TenantContext.getTenant()).isNull();
     }
+
+    // ── one session, not the whole user ─────────────────────────────────
+
+    private static String tokenForSession(String sessionId) {
+        return Jwts.builder()
+            .subject(USER_ID.toString())
+            .claim("tenant_id", TENANT_ID.toString())
+            .claim("role", "PHOTOGRAPHER")
+            .claim(JwtService.SESSION_ID_CLAIM, sessionId)
+            .issuedAt(new Date())
+            .expiration(new Date(System.currentTimeMillis() + 3_600_000))
+            .signWith(KEY)
+            .compact();
+    }
+
+    /** Signing out on one device refuses that device's token, user-wide check or not. */
+    @Test
+    void aTokenWhoseSessionWasSignedOutIsRefused() throws Exception {
+        UUID sessionId = UUID.randomUUID();
+        when(revocationCheck.isSessionStillOpen(sessionId)).thenReturn(false);
+
+        assertThat(authenticatesWith(tokenForSession(sessionId.toString()))).isFalse();
+    }
+
+    /** The session rides along so that signing out can end this one and no other. */
+    @Test
+    void anOpenSessionAuthenticatesAndIsReadableAsTheCurrentSession() throws Exception {
+        UUID sessionId = UUID.randomUUID();
+        when(revocationCheck.isSessionStillOpen(sessionId)).thenReturn(true);
+
+        assertThat(authenticatesWith(tokenForSession(sessionId.toString()))).isTrue();
+        assertThat(SecurityUtils.currentSessionId()).isEqualTo(sessionId);
+    }
+
+    /** Minted before sessions existed: accepted until it expires, with no session to name. */
+    @Test
+    void aTokenWithoutASessionIsStillAccepted() throws Exception {
+        assertThat(authenticatesWith(token(USER_ID.toString(), Instant.now()))).isTrue();
+        assertThat(SecurityUtils.currentSessionId()).isNull();
+        org.mockito.Mockito.verify(revocationCheck, org.mockito.Mockito.never())
+            .isSessionStillOpen(any());
+    }
+
+    @Test
+    void aSessionIdThatIsNotAUuidIsRefused() throws Exception {
+        assertThat(authenticatesWith(tokenForSession("not-a-uuid"))).isFalse();
+    }
 }

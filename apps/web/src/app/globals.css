@@ -155,6 +155,10 @@ textarea::placeholder {
   .ui-row-hover:hover {
     background: var(--ui-row-hover) !important;
   }
+  /* An underlined tab that is not the open one: the label goes to ink. */
+  .ui-tab[aria-pressed='false']:hover {
+    color: var(--ui-ink) !important;
+  }
   .ui-toggle-pill:not(:disabled):hover {
     border-color: var(--ui-toggle-hover-border) !important;
   }
@@ -180,16 +184,16 @@ textarea::placeholder {
 
 /* The form column scrolls inside itself so the brand panel beside it stays put
    on a short desktop window. */
-/* The auth brand panel's one accent word: the landing's display face, in a
-   gold that suits the panel's dark photographs (see AuthSplitLayout's
-   `withAccent`). */
+/* The auth brand panel's one accent word: the landing's display face, in the
+   landing's orange for a dark ground (`--lp-accent`, #340), so the step from
+   the landing to sign-in keeps one accent (see AuthSplitLayout's `withAccent`). */
 .auth-visual-accent {
   font-family: var(--font-lp-display), Georgia, serif;
   font-style: italic;
   font-weight: 500;
   font-size: 1.14em;
   letter-spacing: -0.01em;
-  color: #e2c08d;
+  color: #e58457;
 }
 .auth-form-column {
   min-height: 100vh;
@@ -200,6 +204,12 @@ textarea::placeholder {
 }
 .auth-form-brand {
   display: none;
+}
+/* The sign-ins with the Studio / Client portal switch: top-aligned at a fixed
+   offset rather than centred, so the switch stays put between the two forms
+   (see AuthSplitLayout). `!important` because the base padding is inline. */
+.auth-form-pinned {
+  padding-top: max(24px, 16vh) !important;
 }
 @media (max-width: 920px) {
   .auth-split {
@@ -221,6 +231,9 @@ textarea::placeholder {
   }
   .auth-form-brand {
     display: flex !important;
+  }
+  .auth-form-pinned {
+    padding-top: 24px !important;
   }
 }
 
@@ -258,6 +271,59 @@ textarea::placeholder {
   .stat-strip-item + .stat-strip-item {
     border-left: none !important;
     border-top: 1px solid var(--stat-strip-border) !important;
+  }
+}
+
+/* ── Email verification banner (components/layout/VerifyEmail.tsx) ─────
+ * Shown on every dashboard page until the address is confirmed, so on a phone
+ * it shrinks to one sentence with the resend button flowing inline as a link:
+ * the full message with a button below it took a quarter of the first screen.
+ * The `!important`s beat the Alert's and Button's inline styles. */
+.verify-banner-short {
+  display: none;
+}
+@media (max-width: 640px) {
+  .verify-banner [role='status'] {
+    margin: 8px 12px 0 !important;
+    padding: 6px 12px !important;
+    font-size: 0.8rem !important;
+  }
+  .verify-banner-row {
+    display: block !important;
+  }
+  .verify-banner-full {
+    display: none;
+  }
+  .verify-banner-short {
+    display: inline;
+  }
+  .verify-banner button {
+    display: inline !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: inherit !important;
+    font-size: inherit !important;
+    text-decoration: underline;
+  }
+}
+
+/* ── Legal pages (components/legal/LegalPageShell.tsx) ─────────────────
+ * Inline styles there; only the phone breakpoint lives here. At 390px the
+ * label column left the value ~150px, and the nav's "Zur Startseite" pushed
+ * the toggles past the edge — the arrow alone still links home. */
+@media (max-width: 640px) {
+  .legal-defs {
+    grid-template-columns: minmax(0, 1fr) !important;
+    row-gap: 2px !important;
+  }
+  .legal-defs dd + dt {
+    margin-top: 10px;
+  }
+  .legal-home-label {
+    display: none;
   }
 }
 

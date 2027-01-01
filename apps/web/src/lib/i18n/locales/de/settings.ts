@@ -63,6 +63,17 @@ export const settings: Record<keyof EnSettings, string> = {
   'settings.subscription.portalError':
     'Abo-Portal konnte nicht geöffnet werden. Bitte erneut versuchen.',
 
+  'settings.signOutEverywhere.title': 'Auf allen Geräten abmelden',
+  'settings.signOutEverywhere.body':
+    'Abmelden beendet die Sitzung nur auf diesem Gerät. Wenn du dich an einem fremden Computer angemeldet oder ein Handy verloren hast, melde dich überall ab: Jeder Browser und jedes Gerät, das bei diesem Konto angemeldet ist, wird abgemeldet – auch dieses.',
+  'settings.signOutEverywhere.action': 'Auf allen Geräten abmelden',
+  'settings.signOutEverywhere.confirmTitle': 'Auf allen Geräten abmelden?',
+  'settings.signOutEverywhere.confirmMessage':
+    'Jedes Gerät, das bei diesem Konto angemeldet ist, wird abgemeldet – auch dieses. Danach musst du dich neu anmelden.',
+  'settings.signOutEverywhere.confirm': 'Überall abmelden',
+  'settings.signOutEverywhere.error':
+    'Abmelden auf allen Geräten ist fehlgeschlagen. Es hat sich nichts geändert: Du bist weiterhin überall angemeldet. Bitte versuche es erneut.',
+
   'settings.closeAccount.title.photographer': 'Studio schließen',
   'settings.closeAccount.title.client': 'Konto schließen',
   'settings.closeAccount.photographer':
@@ -315,4 +326,5 @@ export const settings: Record<keyof EnSettings, string> = {
 
   'settings.subscription.yourPlan': 'Ihr Tarif',
   'settings.subscription.perMonth': '/ Monat',
+  'settings.subscription.vatNote': 'Alle Preise zzgl. gesetzlicher MwSt.',
 };

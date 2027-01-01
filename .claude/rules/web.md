@@ -43,14 +43,18 @@ paths:
   keeps its own `p-theme`.
 - **Visual system** (ink-on-paper, `lib/design-tokens.ts`): the UI is colourless on
   purpose — ink primary, warm graphite neutrals, colour only for status. One exception:
-  `chartAccent` (orange), for this year's series and the selected figure on Reports —
-  marks and selection only, never text, never a status. Text on a
+  `chartAccent` (orange), for this year's series and the selected figure on Reports,
+  the open tab and the selected row on Leads and Bookings, and the latest activity on
+  Leads — marks and selection only, never text, never a status. Text on a
   `primary`/`primarySolid` fill is `c.onPrimary`, never `#fff` (dark mode inverts the
   fill). Page `<h1>` spreads `pageTitle` (Geist 600, tight tracking) — never a
   hand-rolled title. The Instrument Serif face is for the public portfolio
   (`app/p/`) only, never in the app or auth screens. One exception: the auth brand panel
   (left side of `AuthSplitLayout`) uses the landing faces and its `*accent*` word, as the
-  step between landing and app — the form column stays Geist. No uppercase/tracked eyebrow labels, no gradients, no glow
+  step between landing and app — the form column stays Geist. The auth screens' primary
+  action and links take the landing's orange as well (`accent` in `(auth)/auth.styles.ts`,
+  the same pair as `--lp-accent`), for the same reason, and so does the border of the open
+  half of the Studio / Client portal switch; the rest of the form column stays ink-on-paper. No uppercase/tracked eyebrow labels, no gradients, no glow
   shadows, weights ≤ 600. Hover/press come from `globals.css` classes (`ui-press`,
   `ui-btn-*`, `ui-row-hover` + `--ui-row-hover`), not `onMouseEnter`. A row that
   highlights on hover must be a link. Static style objects use `var(--ui-ink)` /

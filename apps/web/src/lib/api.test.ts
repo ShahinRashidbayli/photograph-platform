@@ -80,6 +80,20 @@ describe('api response interceptor', () => {
     expect(response.data).toEqual({ id: 'u1' });
   });
 
+  /** Shares a prefix with `/api/auth/logout` but needs a valid token to work. */
+  it('refreshes on a 401 from /api/auth/logout-all', async () => {
+    mock
+      .onPost('/api/auth/logout-all')
+      .replyOnce(401)
+      .onPost('/api/auth/logout-all')
+      .replyOnce(204);
+    mock.onPost('/api/auth/refresh').replyOnce(200);
+
+    const response = await api.post('/api/auth/logout-all');
+
+    expect(response.status).toBe(204);
+  });
+
   /**
    * 403 means authenticated but not allowed. Refreshing produces the same
    * identity, so retrying would loop without ever succeeding — the interceptor

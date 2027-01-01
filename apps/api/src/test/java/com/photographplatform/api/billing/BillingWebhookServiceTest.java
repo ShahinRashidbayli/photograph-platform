@@ -5,11 +5,16 @@ import com.photographplatform.api.billing.config.BillingProperties;
 import com.photographplatform.api.common.cache.GateCache;
 import com.photographplatform.api.billing.service.BillingWebhookService;
 import com.photographplatform.api.common.exception.ConflictException;
+import com.photographplatform.api.common.exception.UpstreamServiceException;
 import com.photographplatform.api.payment.repository.ProcessedStripeEventRepository;
 import com.photographplatform.api.tenant.domain.Plan;
 import com.photographplatform.api.tenant.domain.SubscriptionStatus;
 import com.photographplatform.api.tenant.domain.Tenant;
 import com.photographplatform.api.tenant.repository.TenantRepository;
+import com.stripe.StripeClient;
+import com.stripe.exception.ApiConnectionException;
+import com.stripe.model.Subscription;
+import com.stripe.service.SubscriptionService;
 import java.time.OffsetDateTime;
 import java.util.EnumMap;
 import java.util.Map;
@@ -36,6 +41,10 @@ import static org.mockito.Mockito.when;
  * the item-level {@code current_period_end} are all actually exercised. Those
  * three are where this kind of code goes wrong quietly: each one fails by doing
  * nothing rather than by throwing.
+ *
+ * <p>Stripe's {@code subscriptions().retrieve} is stubbed: by default it
+ * returns the same state the event carries, and {@link #stripeHolds} sets a
+ * different "current" state for the tests about stale events.
  */
 class BillingWebhookServiceTest {
 
@@ -50,19 +59,26 @@ class BillingWebhookServiceTest {
     private BillingWebhookService service;
     private Tenant tenant;
     private UUID tenantId;
+    private SubscriptionService subscriptions;
+    private Subscription currentAtStripe;
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
         tenantRepository = mock(TenantRepository.class);
         processedEvents = mock(ProcessedStripeEventRepository.class);
         auditService = mock(AuditService.class);
+        StripeClient stripeClient = mock(StripeClient.class);
+        subscriptions = mock(SubscriptionService.class);
+        when(stripeClient.subscriptions()).thenReturn(subscriptions);
+        when(subscriptions.retrieve(anyString())).thenAnswer(call -> currentAtStripe);
 
         BillingProperties properties = new BillingProperties();
         properties.setWebhookSecret(SECRET);
         properties.setPrices(prices());
 
         service = new BillingWebhookService(
-            tenantRepository, processedEvents, properties, auditService, mock(GateCache.class));
+            tenantRepository, processedEvents, properties, auditService, mock(GateCache.class),
+            Optional.of(stripeClient), ImmediateTransactions.manager());
 
         tenant = new Tenant("anna-foto", "anna@example.de");
         tenantId = UUID.randomUUID();
@@ -89,11 +105,25 @@ class BillingWebhookServiceTest {
         return p;
     }
 
+
     private void deliver(String payload) {
         service.handle(payload, StripeEventFixture.signature(payload, SECRET));
     }
 
+    /** What {@code subscriptions().retrieve} returns from now on. */
+    private void stripeHolds(String priceId, String status, String tenantIdValue) {
+        currentAtStripe = StripeEventFixture.subscription(
+            "sub_123", "cus_123", tenantIdValue, priceId, status, PERIOD_END);
+    }
+
+    /** An event whose payload matches what Stripe holds, as a fresh event's does. */
     private String event(String type, String priceId, String status, String tenantIdValue) {
+        stripeHolds(priceId, status, tenantIdValue);
+        return staleEvent(type, priceId, status, tenantIdValue);
+    }
+
+    /** An event whose payload Stripe has since moved past. */
+    private String staleEvent(String type, String priceId, String status, String tenantIdValue) {
         return StripeEventFixture.subscriptionEvent(
             "evt_" + UUID.randomUUID(), type, "sub_123", "cus_123",
             tenantIdValue, priceId, status, PERIOD_END);
@@ -183,7 +213,8 @@ class BillingWebhookServiceTest {
         BillingProperties noSecret = new BillingProperties();
         noSecret.setPrices(prices());
         BillingWebhookService unconfigured = new BillingWebhookService(
-            tenantRepository, processedEvents, noSecret, auditService, mock(GateCache.class));
+            tenantRepository, processedEvents, noSecret, auditService, mock(GateCache.class),
+            Optional.empty(), ImmediateTransactions.manager());
 
         assertThatThrownBy(() -> unconfigured.handle("{}", "t=1,v1=abc"))
             .isInstanceOf(IllegalStateException.class);
@@ -208,13 +239,15 @@ class BillingWebhookServiceTest {
     }
 
     @Test
-    void unrelatedEventTypesAreClaimedAndIgnored() {
+    void unrelatedEventTypesAreClaimedAndIgnored() throws Exception {
         String payload = StripeEventFixture.subscriptionEvent(
             "evt_x", "invoice.payment_succeeded", "sub_123", "cus_123",
             tenantId.toString(), PRICE_PRO_MONTHLY, "active", PERIOD_END);
 
         deliver(payload);
 
+        verify(processedEvents).tryClaim("evt_x");
+        verify(subscriptions, never()).retrieve(anyString());
         verify(tenantRepository, never()).save(any());
     }
 
@@ -242,6 +275,67 @@ class BillingWebhookServiceTest {
             UUID.randomUUID().toString()));
 
         verify(tenantRepository, never()).save(any());
+    }
+
+    // ── delivery order ──────────────────────────────────────────────────
+
+    /**
+     * Stripe does not promise delivery order. A late event carrying last
+     * week's {@code incomplete} must not overwrite today's {@code active}:
+     * once the trial is over, INCOMPLETE locks the account.
+     */
+    @Test
+    void aStaleEventAppliesTheStateStripeHoldsNotTheOneItCarries() {
+        stripeHolds(PRICE_PRO_MONTHLY, "active", tenantId.toString());
+
+        deliver(staleEvent("customer.subscription.updated", "price_starter_monthly",
+            "incomplete", tenantId.toString()));
+
+        assertThat(tenant.plan()).isEqualTo(Plan.PRO);
+        assertThat(tenant.getSubscriptionStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
+    }
+
+    @Test
+    void theSubscriptionIsReadBackByTheIdOnTheEvent() throws Exception {
+        deliver(event("customer.subscription.created", PRICE_PRO_MONTHLY, "active",
+            tenantId.toString()));
+
+        verify(subscriptions).retrieve("sub_123");
+    }
+
+    /**
+     * Applying the event's own payload instead would reopen the stale-event
+     * hole. Nothing is claimed, so Stripe's retry gets another go.
+     */
+    @Test
+    void whenStripeCannotBeReachedTheEventIsLeftUnclaimedForStripesRetry() throws Exception {
+        when(subscriptions.retrieve(anyString()))
+            .thenThrow(new ApiConnectionException("connection reset"));
+
+        assertThatThrownBy(() -> deliver(staleEvent("customer.subscription.updated",
+            PRICE_PRO_MONTHLY, "active", tenantId.toString())))
+            .isInstanceOf(UpstreamServiceException.class);
+
+        verify(processedEvents, never()).tryClaim(anyString());
+        verify(tenantRepository, never()).save(any());
+    }
+
+    @Test
+    void withoutAStripeClientASubscriptionEventIsRefusedRatherThanAppliedBlind() {
+        BillingProperties properties = new BillingProperties();
+        properties.setWebhookSecret(SECRET);
+        properties.setPrices(prices());
+        BillingWebhookService noClient = new BillingWebhookService(
+            tenantRepository, processedEvents, properties, auditService, mock(GateCache.class),
+            Optional.empty(), ImmediateTransactions.manager());
+        String payload = staleEvent("customer.subscription.updated", PRICE_PRO_MONTHLY, "active",
+            tenantId.toString());
+
+        assertThatThrownBy(() ->
+            noClient.handle(payload, StripeEventFixture.signature(payload, SECRET)))
+            .isInstanceOf(IllegalStateException.class);
+
+        verify(processedEvents, never()).tryClaim(anyString());
     }
 
     // ── configuration drift ─────────────────────────────────────────────

@@ -28,9 +28,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionStatus;
-import org.springframework.transaction.support.SimpleTransactionStatus;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -200,7 +197,7 @@ class BillingServiceTest {
             mock(EntitlementService.class),
             billingProperties(),
             auditService,
-            immediateTransactionManager(),
+            ImmediateTransactions.manager(),
             FIXED_CLOCK);
     }
 
@@ -219,29 +216,4 @@ class BillingServiceTest {
         return props;
     }
 
-    /**
-     * Runs each callback inline. The production code drives transactions by
-     * hand precisely so the Stripe call sits outside one; a real transaction
-     * manager would add a database this test does not need and would hide the
-     * ordering being asserted.
-     */
-    private PlatformTransactionManager immediateTransactionManager() {
-        return new PlatformTransactionManager() {
-            @Override
-            public TransactionStatus getTransaction(
-                org.springframework.transaction.TransactionDefinition definition) {
-                return new SimpleTransactionStatus();
-            }
-
-            @Override
-            public void commit(TransactionStatus status) {
-                // nothing to commit — the mocks record the writes
-            }
-
-            @Override
-            public void rollback(TransactionStatus status) {
-                // nothing to roll back
-            }
-        };
-    }
 }

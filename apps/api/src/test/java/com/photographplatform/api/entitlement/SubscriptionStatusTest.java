@@ -59,7 +59,8 @@ class SubscriptionStatusTest {
      * TRIALING deliberately does not grant access on its own — the trial's
      * deadline does. Folding "trialing" into grantsAccess() would make an
      * expired trial writable forever, since Stripe leaves the status alone
-     * until its own trial ends.
+     * until its own trial ends. A trial Stripe holds gets a bounded grace,
+     * decided by {@code Tenant#hasSubscribedTrial}, not by the status.
      */
     @Test
     void trialingIsDecidedByTheDeadlineNotTheStatus() {

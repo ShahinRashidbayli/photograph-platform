@@ -129,7 +129,9 @@ public class EntitlementService {
             // purpose: a few days of unbilled service is a far cheaper mistake
             // than shutting a working studio out of its own bookings.
             lockReason = null;
-        } else if (!tenant.hasActiveSubscription() && !tenant.isTrialActive(now)) {
+        } else if (!tenant.hasActiveSubscription()
+            && !tenant.hasSubscribedTrial(now)
+            && !tenant.isTrialActive(now)) {
             lockReason = "Your trial has ended. Choose a plan to continue creating "
                 + "bookings, galleries and invoices. Everything you already have stays available.";
         }

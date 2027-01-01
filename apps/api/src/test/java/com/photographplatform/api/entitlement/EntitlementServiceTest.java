@@ -211,6 +211,52 @@ class EntitlementServiceTest {
     }
 
     /**
+     * A Studio that subscribed mid-trial: Stripe's trial ends at the local
+     * deadline, and Stripe charges then. Until the {@code active} webhook
+     * lands the row still reads TRIALING, and that Studio has already given
+     * its payment details, so it keeps writing.
+     */
+    @Test
+    void aTrialStripeHoldsKeepsWritingInTheHourAfterTheLocalDeadline() {
+        Tenant tenant = tenantOn(Plan.STUDIO);
+        OffsetDateTime deadline = NOW.minusHours(1);
+        tenant.setTrialEndsAt(deadline);
+        tenant.applySubscription("sub_123", SubscriptionStatus.TRIALING, deadline);
+
+        assertThat(service.accessFor(tenant).writable()).isTrue();
+    }
+
+    /**
+     * The bound: a webhook that never arrives must not keep a Studio unlocked
+     * for free. Past the trial's end plus the grace, the last known state
+     * (TRIALING after the local deadline) is the lock.
+     */
+    @Test
+    void aTrialStripeHoldsLocksOnceTheGracePastItsEndRunsOut() {
+        Tenant tenant = tenantOn(Plan.STUDIO);
+        OffsetDateTime deadline = NOW.minus(Tenant.SUBSCRIBED_TRIAL_GRACE);
+        tenant.setTrialEndsAt(deadline);
+        tenant.applySubscription("sub_123", SubscriptionStatus.TRIALING, deadline);
+        assertThat(service.accessFor(tenant).writable()).isFalse();
+
+        tenant.applySubscription("sub_123", SubscriptionStatus.TRIALING, deadline.plusSeconds(1));
+        assertThat(service.accessFor(tenant).writable()).isTrue();
+    }
+
+    /**
+     * The local default status is TRIALING too. Without a subscription at
+     * Stripe it is bounded by the local deadline alone, grace or not.
+     */
+    @Test
+    void aLocalTrialWithoutAStripeSubscriptionGetsNoGrace() {
+        Tenant tenant = tenantOn(Plan.STUDIO);
+        tenant.setTrialEndsAt(NOW.minusHours(1));
+
+        assertThat(tenant.getSubscriptionStatus()).isEqualTo(SubscriptionStatus.TRIALING);
+        assertThat(service.accessFor(tenant).writable()).isFalse();
+    }
+
+    /**
      * A declined card is usually an expired card. Stripe is still retrying, so
      * locking the photographer out now would cost far more goodwill than the
      * few days of service costs us — see SubscriptionStatus#PAST_DUE.

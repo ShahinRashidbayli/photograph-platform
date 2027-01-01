@@ -7,6 +7,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
@@ -427,6 +428,35 @@ public class Tenant {
     /** True while the advertised 14-day trial is still running. */
     public boolean isTrialActive(OffsetDateTime now) {
         return trialEndsAt != null && trialEndsAt.isAfter(now);
+    }
+
+    /**
+     * How long a trial Stripe holds keeps granting writes past its end. Long
+     * enough to cover Stripe charging at the trial's end, delivering the
+     * {@code active} webhook and retrying it after a failed delivery; short
+     * enough that a missed webhook cannot keep a Studio unlocked for free.
+     */
+    public static final Duration SUBSCRIBED_TRIAL_GRACE = Duration.ofHours(24);
+
+    /**
+     * True while a trial that Stripe holds, with payment details on file,
+     * still entitles this tenant to write.
+     *
+     * <p>Not folded into {@link SubscriptionStatus#grantsAccess()}: the local
+     * default status is TRIALING too, for a Studio that never subscribed,
+     * and that one is bounded by {@code trialEndsAt} alone. A subscription id
+     * plus a period end is what marks the trial as Stripe's. During a Stripe
+     * trial the first period is the trial, so {@code currentPeriodEnd} is the
+     * trial's end. Without the grace, a Studio that subscribed mid-trial was
+     * locked from the local deadline until the {@code active} webhook landed.
+     * Past the grace the last known state applies, which for a still-TRIALING
+     * row after the local deadline is the read-only lock.
+     */
+    public boolean hasSubscribedTrial(OffsetDateTime now) {
+        return getSubscriptionStatus() == SubscriptionStatus.TRIALING
+            && stripeSubscriptionId != null
+            && currentPeriodEnd != null
+            && now.isBefore(currentPeriodEnd.plus(SUBSCRIBED_TRIAL_GRACE));
     }
 
     /**

@@ -155,6 +155,10 @@ textarea::placeholder {
   .ui-row-hover:hover {
     background: var(--ui-row-hover) !important;
   }
+  /* An underlined tab that is not the open one: the label goes to ink. */
+  .ui-tab[aria-pressed='false']:hover {
+    color: var(--ui-ink) !important;
+  }
   .ui-toggle-pill:not(:disabled):hover {
     border-color: var(--ui-toggle-hover-border) !important;
   }

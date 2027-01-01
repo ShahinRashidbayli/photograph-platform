@@ -54,7 +54,7 @@ const LOGIN_PREFIXES = [PHOTOGRAPHER_LOGIN, CLIENT_LOGIN];
  * Only decided by the URL, because when there is no session there is no role to
  * read. `/customer/**` is unambiguous, and so is any path whose query names a
  * studio (`?subdomain=`, see `customerSubdomainIn`); everything else goes to
- * the photographer sign-in, which carries a "Client sign in" cross-link for the
+ * the photographer sign-in, whose Studio / Client portal switch covers the
  * cases the URL cannot settle.
  *
  * @param search the query string including `?`, or empty
@@ -113,8 +113,8 @@ export function loginUrlFor(pathname: string, search = ''): string {
 /**
  * The other sign-in screen, still carrying wherever the user was headed.
  *
- * The two forms cross-link to each other ("Client sign in" / "Photographer sign
- * in"), and following that link used to drop the `?next=` the middleware had
+ * The two forms link to each other (the Studio / Client portal switch above
+ * each), and following that link used to drop the `?next=` the middleware had
  * attached — so a client who arrived at the wrong door and corrected themselves
  * lost the booking link that sent them there in the first place.
  *

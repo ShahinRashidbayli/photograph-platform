@@ -236,6 +236,8 @@ export const getColors = (theme: Theme) => {
     // red of a failure, and text beside it stays in the text inks. Checked
     // with the dataviz validator: 6.0:1 on the dark surface, 3.8:1 on the
     // light one (≥ 3:1 for marks). Its fill is flat, never a gradient.
+    // Leads and Bookings mark their open tab and selected row with it, and
+    // Leads its latest activity.
     //
     // `chartPrevious` is last year: a graphite that holds 3:1 on the surface
     // in both modes and stays apart from the orange for colour-blind readers

@@ -10,7 +10,7 @@ import java.time.LocalDate;
 /**
  * The request an authenticated customer submits after arriving from the
  * photographer's bio link (roadmap §4.5.4). Distinct from
- * {@code CreateLeadRequest}: no name/email/phone fields, because the customer
+ * {@code CreateLeadRequest}: no email/phone fields, because the customer
  * is already signed in — their identity is taken from the JWT, never from the
  * body. Trusting a caller-supplied id here would be the same IDOR the
  * {@code /api/customerBookings} endpoint was fixed for.
@@ -61,7 +61,17 @@ public record CreateInquiryRequest(
      * {@code CustomerLanguage#fromCodeOrDefault}.
      */
     @Pattern(regexp = "de|en", message = "Language must be de or en")
-    String language
+    String language,
+
+    /**
+     * The Customer's name, asked for only while their account has none: sign-in
+     * asks for an address and a code, nothing else, so the first Enquiry is
+     * where the studio learns who it is from. Stored on the account; ignored
+     * once the account has a name. The one contact field this body carries, and
+     * it only ever names the signed-in Customer themselves.
+     */
+    @Size(max = 200, message = "Name must be at most 200 characters")
+    String fullName
 ) {
     public boolean isHoneypotTriggered() {
         return website != null && !website.isBlank();

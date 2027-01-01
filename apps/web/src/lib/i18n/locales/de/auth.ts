@@ -17,9 +17,6 @@ export const auth: Record<keyof EnAuth, string> = {
   'customerLogin.emailLabel': 'E-Mail-Adresse',
   'customerLogin.studioLabel': 'Ihr Fotograf',
   'customerLogin.studioChange': 'Ändern',
-  'customerLogin.fullNameLabel': 'Vollständiger Name',
-  'customerLogin.optional': '(optional)',
-  'customerLogin.fullNameHelper': 'Wird nur bei der ersten Anmeldung verwendet.',
   'customerLogin.submit': 'Code senden →',
   'customerLogin.submitLoading': 'Code wird gesendet…',
   'customerLogin.footer':

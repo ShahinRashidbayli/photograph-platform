@@ -29,6 +29,16 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     @Query(value = "SELECT CAST(t AS uuid) FROM customer_login_tenants(:email) AS t", nativeQuery = true)
     List<UUID> findTenantsWithClientEmail(@Param("email") String email);
 
+    /**
+     * The name on the latest booking one studio holds for this address, or null.
+     *
+     * <p>Through {@code customer_login_booking_name} (V49), for the same reason
+     * as {@link #findTenantsWithClientEmail}: sign-in runs before a tenant is
+     * bound. Its sole caller names the account sign-in creates from a booking.
+     */
+    @Query(value = "SELECT customer_login_booking_name(CAST(:tenantId AS uuid), :email)", nativeQuery = true)
+    String findClientNameForSignIn(@Param("tenantId") UUID tenantId, @Param("email") String email);
+
     /*
      * The list methods return Slice, not Page. A Page runs a second COUNT query
      * to populate totals, and every caller here immediately discarded them: the

@@ -3,6 +3,7 @@ package com.photographplatform.api.inquiry;
 import com.photographplatform.api.audit.service.AuditService;
 import com.photographplatform.api.auth.domain.User;
 import com.photographplatform.api.auth.repository.UserRepository;
+import com.photographplatform.api.auth.service.CustomerName;
 import com.photographplatform.api.auth.service.StudioOwnerLanguage;
 import com.photographplatform.api.booking.service.BookingConversionService;
 import com.photographplatform.api.common.config.TenantContext;
@@ -71,7 +72,8 @@ class InquiryTriageServiceTest {
 
         service = new InquiryRequestService(inquiryRepository, userRepository, tenantRepository,
             auditService, eventPublisher, rateLimiter, bookingConversionService,
-            java.time.Clock.systemUTC(), new StudioOwnerLanguage(userRepository));
+            java.time.Clock.systemUTC(), new StudioOwnerLanguage(userRepository),
+            new CustomerName(userRepository));
 
         customer = mock(User.class);
         when(customer.getFullName()).thenReturn("Maria Kellner");

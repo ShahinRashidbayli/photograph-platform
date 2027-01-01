@@ -236,7 +236,7 @@ export function useRequestLoginCode() {
   return useMutation({
     // Without a subdomain the server finds the studios that know the address
     // and emails a code for each (sign-in by email).
-    mutationFn: (input: { email: string; subdomain: string | null; fullName: string | null }) =>
+    mutationFn: (input: { email: string; subdomain: string | null }) =>
       api.post('/api/auth/customer/login-code/request', {
         ...input,
         language: useLangStore.getState().lang,

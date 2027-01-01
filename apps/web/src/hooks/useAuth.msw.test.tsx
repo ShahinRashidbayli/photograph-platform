@@ -52,14 +52,11 @@ describe('useAuth sends the page language', () => {
     useLangStore.setState({ lang: 'de' });
     const { result } = renderHook(() => useRequestLoginCode(), { wrapper });
 
-    await act(() =>
-      result.current.mutateAsync({ email: 'maria@example.test', subdomain: null, fullName: null })
-    );
+    await act(() => result.current.mutateAsync({ email: 'maria@example.test', subdomain: null }));
 
     expect(body).toEqual({
       email: 'maria@example.test',
       subdomain: null,
-      fullName: null,
       language: 'de',
     });
   });

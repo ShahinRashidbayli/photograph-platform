@@ -175,7 +175,7 @@ public class CustomerAuthService {
      * avoid an account-existence oracle. Failures are logged.
      */
     @Transactional
-    public void requestLoginCode(String subdomain, String email, String fullName, CustomerLanguage language,
+    public void requestLoginCode(String subdomain, String email, CustomerLanguage language,
                                  String ipAddress) {
         if (subdomain == null || subdomain.isBlank() || email == null || email.isBlank()) {
             return;
@@ -200,7 +200,7 @@ public class CustomerAuthService {
         }
 
         User user = userRepository.findByTenantIdAndEmail(tenant.getId(), normalizedEmail)
-            .orElseGet(() -> createCustomer(tenant, normalizedEmail, fullName));
+            .orElseGet(() -> createCustomer(tenant, normalizedEmail));
 
         // Customers are passwordless: a row that somehow has a password (e.g.
         // a photographer trying the customer flow on their own subdomain)
@@ -342,8 +342,7 @@ public class CustomerAuthService {
      * that mailbox is the only one who learns it.
      */
     @Transactional
-    public void requestLoginCodeByEmail(String email, String fullName, CustomerLanguage language,
-                                        String ipAddress) {
+    public void requestLoginCodeByEmail(String email, CustomerLanguage language, String ipAddress) {
         if (email == null || email.isBlank()) {
             return;
         }
@@ -356,7 +355,7 @@ public class CustomerAuthService {
             enforceRateLimit("login:req:ip:" + ipAddress, REQUEST_MAX_PER_IP_PER_HOUR);
         }
 
-        List<User> customers = customersKnowing(normalizedEmail, fullName);
+        List<User> customers = customersKnowing(normalizedEmail);
         if (customers.isEmpty()) {
             sendNoStudioEmail(normalizedEmail, language);
             return;
@@ -456,7 +455,7 @@ public class CustomerAuthService {
      * never seen it sign in. A staff account on the same address is never one
      * of them — staff sign in with a password.
      */
-    private List<User> customersKnowing(String email, String fullName) {
+    private List<User> customersKnowing(String email) {
         Map<UUID, User> byTenant = new LinkedHashMap<>();
         for (User user : userRepository.findCustomersByEmail(email)) {
             byTenant.putIfAbsent(user.getTenantId(), user);
@@ -470,7 +469,7 @@ public class CustomerAuthService {
                 // Present but not a customer: the address belongs to staff there.
                 continue;
             }
-            byTenant.put(tenantId, createCustomer(tenant, email, fullName));
+            byTenant.put(tenantId, createCustomer(tenant, email));
         }
         return byTenant.values().stream()
             .filter(u -> tenantRepository.findById(u.getTenantId())
@@ -511,12 +510,18 @@ public class CustomerAuthService {
 
     // ── helpers ───────────────────────────────────────────────────────────────
 
-    private User createCustomer(Tenant tenant, String email, String fullName) {
+    /**
+     * The sign-in form asks for no name. A studio that booked the address
+     * already typed one, so the account takes it from the latest booking;
+     * otherwise it starts nameless and the first Enquiry asks for it
+     * ({@code InquiryRequestService#create}).
+     */
+    private User createCustomer(Tenant tenant, String email) {
         User user = new User(
             tenant.getId(),
             email,
-            null, // no password — magic link only
-            fullName != null && !fullName.isBlank() ? fullName.trim() : null
+            null, // no password — code sign-in only
+            bookingQueryService.clientNameForSignIn(tenant.getId(), email).orElse(null)
         );
         user.setRole("CUSTOMER");
         return userRepository.save(user);

@@ -3,6 +3,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders, setupUser } from '@/test-utils/render';
 import { http, HttpResponse, server } from '@/test-utils/msw';
 import type { PortfolioCategory, PortfolioPhoto } from '@/hooks/usePortfolio';
+import { getColors } from '@/lib/design-tokens';
+import { useThemeStore } from '@/store/themeStore';
 import PortfolioAdminPage from './page';
 
 /**
@@ -131,5 +133,19 @@ describe('PortfolioAdminPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Publish' }));
 
     expect(await screen.findByRole('button', { name: 'Unpublish' })).toBeInTheDocument();
+  });
+
+  // Dark mode inverts the primary fill to near-white; the text on it used to
+  // stay #fff, so the upload button and the active chip read as blank pills.
+  it('writes on the primary fill in the colour made for it, in the dark theme too', async () => {
+    useThemeStore.setState({ theme: 'dark' });
+    fakeApi([photo('p1')]);
+    renderWithProviders(<PortfolioAdminPage />, { lang: 'en' });
+
+    const onPrimary = getColors('dark').onPrimary;
+    expect(await screen.findByRole('button', { name: 'Upload photos' })).toHaveStyle({
+      color: onPrimary,
+    });
+    expect(await screen.findByRole('button', { name: /^All/ })).toHaveStyle({ color: onPrimary });
   });
 });

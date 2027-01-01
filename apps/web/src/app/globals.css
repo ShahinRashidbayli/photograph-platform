@@ -184,16 +184,16 @@ textarea::placeholder {
 
 /* The form column scrolls inside itself so the brand panel beside it stays put
    on a short desktop window. */
-/* The auth brand panel's one accent word: the landing's display face, in a
-   gold that suits the panel's dark photographs (see AuthSplitLayout's
-   `withAccent`). */
+/* The auth brand panel's one accent word: the landing's display face, in the
+   landing's orange for a dark ground (`--lp-accent`, #340), so the step from
+   the landing to sign-in keeps one accent (see AuthSplitLayout's `withAccent`). */
 .auth-visual-accent {
   font-family: var(--font-lp-display), Georgia, serif;
   font-style: italic;
   font-weight: 500;
   font-size: 1.14em;
   letter-spacing: -0.01em;
-  color: #e2c08d;
+  color: #e58457;
 }
 .auth-form-column {
   min-height: 100vh;
@@ -204,6 +204,12 @@ textarea::placeholder {
 }
 .auth-form-brand {
   display: none;
+}
+/* The sign-ins with the Studio / Client portal switch: top-aligned at a fixed
+   offset rather than centred, so the switch stays put between the two forms
+   (see AuthSplitLayout). `!important` because the base padding is inline. */
+.auth-form-pinned {
+  padding-top: max(24px, 16vh) !important;
 }
 @media (max-width: 920px) {
   .auth-split {
@@ -225,6 +231,9 @@ textarea::placeholder {
   }
   .auth-form-brand {
     display: flex !important;
+  }
+  .auth-form-pinned {
+    padding-top: 24px !important;
   }
 }
 

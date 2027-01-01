@@ -116,6 +116,7 @@ class EndpointRoleMatrixIT extends IntegrationTestBase {
         publicEndpoint("POST /api/auth/customer/login-code/verify");
         publicEndpoint("POST /api/auth/login");
         publicEndpoint("POST /api/auth/logout");
+        publicButRequiresSession("POST /api/auth/logout-all");
         publicButRequiresSession("GET /api/auth/me");
         publicButRequiresSession("PATCH /api/auth/me");
         publicEndpoint("POST /api/auth/me/avatar/presign");

@@ -155,6 +155,10 @@ textarea::placeholder {
   .ui-row-hover:hover {
     background: var(--ui-row-hover) !important;
   }
+  /* An underlined tab that is not the open one: the label goes to ink. */
+  .ui-tab[aria-pressed='false']:hover {
+    color: var(--ui-ink) !important;
+  }
   .ui-toggle-pill:not(:disabled):hover {
     border-color: var(--ui-toggle-hover-border) !important;
   }
@@ -180,16 +184,16 @@ textarea::placeholder {
 
 /* The form column scrolls inside itself so the brand panel beside it stays put
    on a short desktop window. */
-/* The auth brand panel's one accent word: the landing's display face, in a
-   gold that suits the panel's dark photographs (see AuthSplitLayout's
-   `withAccent`). */
+/* The auth brand panel's one accent word: the landing's display face, in the
+   landing's orange for a dark ground (`--lp-accent`, #340), so the step from
+   the landing to sign-in keeps one accent (see AuthSplitLayout's `withAccent`). */
 .auth-visual-accent {
   font-family: var(--font-lp-display), Georgia, serif;
   font-style: italic;
   font-weight: 500;
   font-size: 1.14em;
   letter-spacing: -0.01em;
-  color: #e2c08d;
+  color: #e58457;
 }
 .auth-form-column {
   min-height: 100vh;
@@ -200,6 +204,12 @@ textarea::placeholder {
 }
 .auth-form-brand {
   display: none;
+}
+/* The sign-ins with the Studio / Client portal switch: top-aligned at a fixed
+   offset rather than centred, so the switch stays put between the two forms
+   (see AuthSplitLayout). `!important` because the base padding is inline. */
+.auth-form-pinned {
+  padding-top: max(24px, 16vh) !important;
 }
 @media (max-width: 920px) {
   .auth-split {
@@ -221,6 +231,9 @@ textarea::placeholder {
   }
   .auth-form-brand {
     display: flex !important;
+  }
+  .auth-form-pinned {
+    padding-top: 24px !important;
   }
 }
 
@@ -269,11 +282,14 @@ textarea::placeholder {
  *
  * Light is a warm light grey with white surfaces on it; dark is a warm
  * charcoal, not near-black, so the surfaces and the photographs have a ground
- * to sit on. The text is ink and two greys. One accent, a muted olive, carries
+ * to sit on. The text is ink and two greys. One accent, a burnt orange, carries
  * the asks (the trial buttons), the italic half of each heading and the step
  * numbers; colour beyond that comes from the photographs and the status chips.
  * The page used to have no accent at all, and before that an electric blue on
- * every second element, which beside warm photographs read as fintech.
+ * every second element, which beside warm photographs read as fintech. Then it
+ * was a muted olive, which nothing in the product shares; the orange is the
+ * hue of the app's one accent (`chartAccent` in `lib/design-tokens.ts`),
+ * darker in light mode because here it is also text.
  *
  * A faint dot grid lies behind the whole page, fixed, with the content
  * scrolling over it: a texture, not a pattern. Whatever sits on it is solid
@@ -297,8 +313,8 @@ textarea::placeholder {
   --lp-muted: #67655f;
   --lp-line: #dad7d0;
   --lp-line-soft: #e2e0da;
-  --lp-olive: #5f6b3a;
-  --lp-on-olive: #ecebe7;
+  --lp-accent: #a8431a;
+  --lp-on-accent: #ffffff;
   /* The dot grid: 8% ink, barely there. */
   --lp-dot: rgba(23, 23, 21, 0.08);
   /* Status colours only, the way the app uses colour. */
@@ -335,8 +351,8 @@ html[data-theme='dark'] .lp-root {
   --lp-muted: #a19f98;
   --lp-line: #312f2a;
   --lp-line-soft: #282622;
-  --lp-olive: #b3bd8a;
-  --lp-on-olive: #161513;
+  --lp-accent: #e58457;
+  --lp-on-accent: #161513;
   --lp-dot: rgba(241, 240, 236, 0.06);
   --lp-green-bg: rgba(179, 189, 138, 0.16);
   --lp-green: #c9d2a3;
@@ -381,7 +397,7 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   scroll-margin-top: 80px;
 }
 .lp-root :focus-visible {
-  outline: 2px solid var(--lp-olive);
+  outline: 2px solid var(--lp-accent);
   outline-offset: 3px;
 }
 .lp-skip {
@@ -435,7 +451,7 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   font-weight: 400;
 }
 .lp-accent {
-  color: var(--lp-olive);
+  color: var(--lp-accent);
 }
 .lp-h2 {
   font-size: clamp(2.4rem, 4vw, 3.6rem);
@@ -451,7 +467,7 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
 .lp-h3 em {
   font-style: italic;
   font-weight: 400;
-  color: var(--lp-olive);
+  color: var(--lp-accent);
 }
 .lp-lede {
   margin-top: 28px;
@@ -475,7 +491,7 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   color: var(--lp-muted);
 }
 
-/* Buttons: square-ish, one fill per ground */
+/* Buttons: softly rounded, one fill per ground */
 .lp-btn {
   display: inline-flex;
   align-items: center;
@@ -483,7 +499,7 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   gap: 10px;
   min-height: 48px;
   padding: 0 22px;
-  border-radius: 4px;
+  border-radius: 8px;
   border: 1px solid transparent;
   font: inherit;
   font-size: 0.95rem;
@@ -505,9 +521,9 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   scale: 0.98;
 }
 /* The ask, wherever it is. */
-.lp-root .lp-btn-olive {
-  background: var(--lp-olive);
-  color: var(--lp-on-olive);
+.lp-root .lp-btn-accent {
+  background: var(--lp-accent);
+  color: var(--lp-on-accent);
 }
 /* A plan that is not the recommended one. Solid, so the dots stay behind it. */
 .lp-root .lp-btn-line {
@@ -537,7 +553,7 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   transition: color 200ms var(--lp-ease);
 }
 @media (hover: hover) {
-  .lp-root .lp-btn-olive:hover {
+  .lp-root .lp-btn-accent:hover {
     background: var(--lp-text);
     color: var(--lp-bg);
   }
@@ -551,7 +567,7 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
     translate: 3px 0;
   }
   .lp-textlink:hover {
-    color: var(--lp-olive);
+    color: var(--lp-accent);
   }
 }
 
@@ -611,7 +627,7 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   color: var(--lp-muted);
 }
 
-/* Nav: links centred, the ask in olive. Clear at the top of the page, so the
+/* Nav: links centred, the ask in the accent. Clear at the top of the page, so the
    dots run up to the edge; solid once the page scrolls under it. */
 .lp-nav {
   position: sticky;
@@ -643,14 +659,15 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   gap: 28px;
   font-size: 0.875rem;
 }
-.lp-nav-links a,
-.lp-signin {
+.lp-nav-links a {
   transition: color 200ms var(--lp-ease);
 }
 @media (hover: hover) {
-  .lp-nav-links a:hover,
+  .lp-nav-links a:hover {
+    color: var(--lp-accent);
+  }
   .lp-signin:hover {
-    color: var(--lp-olive);
+    border-color: var(--lp-text);
   }
 }
 .lp-nav-right {
@@ -659,9 +676,21 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   align-items: center;
   gap: 6px;
 }
+/* Outlined, so it reads as a button beside the two bare switches; solid, so
+   the dots stay behind it. The filled button is the trial's alone. */
 .lp-signin {
-  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  margin-left: 6px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--lp-line);
+  border-radius: 8px;
+  background: var(--lp-bg);
   font-size: 0.875rem;
+  white-space: nowrap;
+  transition: border-color 200ms var(--lp-ease);
 }
 /* Folded (zero width, hidden) while the hero's own button is on screen; it
    opens as that one scrolls away, and the items beside it slide over. */
@@ -704,7 +733,7 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   align-items: center;
   justify-content: center;
   border: 1px solid var(--lp-line);
-  border-radius: 4px;
+  border-radius: 8px;
   background: var(--lp-bg);
   color: var(--lp-text);
   font: inherit;
@@ -761,8 +790,13 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   gap: 28px;
   flex-wrap: wrap;
 }
+.lp-hero-note {
+  margin-top: 16px;
+  font-size: 0.875rem;
+  color: var(--lp-muted);
+}
 .lp-site {
-  border-radius: 8px;
+  border-radius: 12px;
   overflow: hidden;
   box-shadow:
     0 1px 2px rgba(23, 23, 21, 0.05),
@@ -808,7 +842,7 @@ html[data-theme='dark'] .lp-site {
 }
 .lp-site-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 .lp-wide {
@@ -825,7 +859,7 @@ html[data-theme='dark'] .lp-site {
   position: relative;
   padding: 9px 11px;
   border: 1px solid var(--lp-line);
-  border-radius: 3px;
+  border-radius: 6px;
   background: var(--lp-bg);
   white-space: nowrap;
   overflow: hidden;
@@ -848,16 +882,38 @@ html[data-theme='dark'] .lp-site {
   translate: 0 -70%;
   rotate: 45deg;
 }
+/* Outlined, not filled: a solid one competed with the page's own ask. */
 .lp-site-send {
   display: inline-flex;
   align-items: center;
   height: 38px;
   margin-top: 18px;
   padding: 0 18px;
-  border-radius: 3px;
-  background: var(--lp-text);
-  color: var(--lp-bg);
+  border: 1px solid var(--lp-line);
+  border-radius: 6px;
+  background: var(--lp-band);
   font-weight: 500;
+}
+/* What became of the enquiry above: the window's own foot, one quiet line. */
+.lp-site-steps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--lp-line);
+  background: var(--lp-band);
+  font-size: 0.78rem;
+}
+.lp-site-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.lp-site-steps svg {
+  flex: none;
+  color: var(--lp-green);
 }
 /* Once, on load, in CSS: the content is in the server HTML either way. */
 @media (prefers-reduced-motion: no-preference) {
@@ -936,7 +992,7 @@ html[data-theme='dark'] .lp-site {
 }
 .lp-index li[data-active] .lp-mono,
 .lp-index li[data-done] .lp-mono {
-  color: var(--lp-olive);
+  color: var(--lp-accent);
 }
 @media (hover: hover) {
   .lp-index a:hover {
@@ -950,7 +1006,7 @@ html[data-theme='dark'] .lp-site {
   right: 0;
   bottom: -1px;
   height: 2px;
-  background: var(--lp-olive);
+  background: var(--lp-accent);
   transform: scaleX(var(--p, 0));
   transform-origin: left;
 }
@@ -987,7 +1043,7 @@ html[data-theme='dark'] .lp-site {
   font-weight: 400;
   font-size: clamp(4rem, 7vw, 6.5rem);
   line-height: 0.8;
-  color: var(--lp-olive);
+  color: var(--lp-accent);
 }
 .lp-step-name {
   display: block;
@@ -1014,7 +1070,7 @@ html[data-theme='dark'] .lp-site {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--lp-olive);
+  background: var(--lp-accent);
 }
 
 /* The screen in each chapter */
@@ -1089,7 +1145,7 @@ html[data-theme='dark'] .lp-site {
   content: '';
   position: absolute;
   inset: 0;
-  background: var(--lp-olive);
+  background: var(--lp-accent);
   transform: scaleX(var(--s));
   transform-origin: left;
 }
@@ -1165,7 +1221,7 @@ html[data-theme='dark'] .lp-site {
 .lp-month-day[data-new] {
   background: var(--lp-text);
   color: var(--lp-bg);
-  outline: 2px solid var(--lp-olive);
+  outline: 2px solid var(--lp-accent);
   outline-offset: 2px;
 }
 .lp-month-day[data-new] i {
@@ -1189,7 +1245,7 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
 }
 .lp-pop-k {
   font-size: 0.7rem;
-  color: var(--lp-olive);
+  color: var(--lp-accent);
 }
 .lp-pop b {
   font-weight: 600;
@@ -1283,8 +1339,8 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
   flex: none;
   padding: 1px;
   border-radius: 2px;
-  background: var(--lp-olive);
-  color: var(--lp-on-olive);
+  background: var(--lp-accent);
+  color: var(--lp-on-accent);
 }
 .lp-phone-btn {
   padding: 9px;
@@ -1583,10 +1639,10 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
 .lp-plan + .lp-plan {
   border-left: 1px solid var(--lp-line);
 }
-/* The recommended plan: a white column and an olive line, nothing louder. */
+/* The recommended plan: a white column and an accent line, nothing louder. */
 .lp-plan[data-highlighted] {
   background: var(--lp-surface);
-  box-shadow: inset 0 2px 0 var(--lp-olive);
+  box-shadow: inset 0 2px 0 var(--lp-accent);
 }
 .lp-plan-head {
   display: flex;
@@ -1605,7 +1661,7 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
   align-items: center;
   gap: 7px;
   font-size: 0.75rem;
-  color: var(--lp-olive);
+  color: var(--lp-accent);
 }
 .lp-rec::before {
   content: '';
@@ -1673,7 +1729,7 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
 }
 .lp-plan-feats li svg {
   margin-top: 0.2em;
-  color: var(--lp-olive);
+  color: var(--lp-accent);
 }
 .lp-plan-feats li[data-soon] {
   color: var(--lp-muted);
@@ -1748,7 +1804,7 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
 }
 @media (hover: hover) {
   .lp-faq-list summary:hover {
-    color: var(--lp-olive);
+    color: var(--lp-accent);
   }
 }
 
@@ -1840,11 +1896,20 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
 }
 
 /* Breakpoints */
+@media (max-width: 1280px) {
+  /* Two and two: the German steps wrapped three and one. */
+  .lp-site-steps {
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+}
 @media (max-width: 1180px) {
-  .lp-signin {
-    display: none;
+  /* The links centre in what is left: equal side columns clipped the ask. */
+  .lp-nav-inner {
+    grid-template-columns: auto 1fr auto;
   }
   .lp-nav-links {
+    justify-content: center;
     gap: 20px;
   }
   .lp-de {
@@ -1855,7 +1920,9 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
   .lp-nav-inner {
     grid-template-columns: 1fr auto;
   }
-  .lp-nav-links {
+  /* Both are in the phone menu. */
+  .lp-nav-links,
+  .lp-signin {
     display: none;
   }
   .lp-menu-btn {
@@ -2011,7 +2078,7 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
     width: 5px;
     height: 5px;
     border-radius: 50%;
-    background: var(--lp-olive);
+    background: var(--lp-accent);
   }
   .lp-pop {
     position: static;

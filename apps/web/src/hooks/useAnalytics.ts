@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 import api from '@/lib/api';
 import { asyncError } from '@/lib/async-error';
+import { useEntitlements } from '@/hooks/useEntitlements';
 import type { LeadSource } from '@/types/api';
 
 /**
@@ -97,6 +98,8 @@ export interface YearSummary {
   invoicedCents: number;
   /** The payments that arrived this year — the report's year total. */
   collectedCents: number;
+  /** The Billable bookings with a shoot this month (Europe/Berlin), past days included. */
+  billableBookingsThisMonth: number;
 }
 
 /**
@@ -118,8 +121,8 @@ export function yearSummaryKey() {
 }
 
 /**
- * Booked, Invoiced and Collected for the current year: the dashboard tiles and
- * the bookings overview. On every plan; unlike `useAnalytics`, the endpoint
+ * Booked, Invoiced and Collected for the current year, and this month's
+ * Billable bookings: the dashboard tiles and the bookings overview. On every plan; unlike `useAnalytics`, the endpoint
  * has no plan gate.
  *
  * <p>Booking, invoice and payment mutations invalidate it. `staleTime: 0` is
@@ -141,14 +144,23 @@ export function useYearSummary() {
  * numbers, and none of those mutations invalidates them. Cached figures show
  * at once and are re-read behind them, as fresh as the old fetch-on-visit.
  *
- * @returns `locked` when the plan does not include reports. That is a 402 from
- *   the API, not a failure: the screen answers it with an upgrade prompt rather
- *   than an error, because the customer has done nothing wrong.
+ * <p>Not asked while the plan is known to lack reports: the 402 it would get
+ * opened the upgrade dialog on a mere visit, over the lock card already on
+ * screen. Asked when the plan could not be read, so a failed entitlements
+ * call does not hide reports from a plan that has them; the API still gates.
+ *
+ * @returns `locked` when the plan does not include reports — from the
+ *   entitlements, or a 402 from the API. Not a failure: the screen answers it
+ *   with an upgrade prompt rather than an error, because the customer has done
+ *   nothing wrong.
  */
 export function useAnalytics() {
   const [requestedYear, selectYear] = useState<number | null>(null);
+  const { entitlements, isLoading: planLoading, has } = useEntitlements();
+  const planLacksReports = entitlements !== undefined && !has('ANALYTICS');
   const query = useQuery({
     queryKey: analyticsKey(requestedYear),
+    enabled: !planLoading && !planLacksReports,
     staleTime: 0,
     // A 402 will be a 402 again.
     retry: (count, err) => !(axios.isAxiosError(err) && err.response?.status === 402) && count < 1,
@@ -161,12 +173,13 @@ export function useAnalytics() {
         })
       ).data,
   });
-  const locked = axios.isAxiosError(query.error) && query.error.response?.status === 402;
+  const locked =
+    planLacksReports || (axios.isAxiosError(query.error) && query.error.response?.status === 402);
   return {
     data: query.data ?? null,
     year: query.data?.year ?? null,
-    // The first read, or a newly chosen year — not the background re-read.
-    loading: query.isLoading || query.isPlaceholderData,
+    // The plan, the first read, or a newly chosen year — not the background re-read.
+    loading: planLoading || query.isLoading || query.isPlaceholderData,
     locked,
     error: query.isError && !locked ? asyncError(query.error, 'analytics.loadError') : null,
     selectYear,

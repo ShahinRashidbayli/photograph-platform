@@ -187,6 +187,14 @@ describe('SubscriptionSection', () => {
     ).toBeInTheDocument();
   });
 
+  it('names the plans on their buttons, not by their codes', async () => {
+    server.use(http.get('/api/billing', () => HttpResponse.json(billing('ACTIVE'))));
+    renderWithProviders(<SubscriptionSection />, { lang: 'de' });
+
+    expect(await screen.findByRole('button', { name: 'Studio wählen' })).toBeInTheDocument();
+    expect(screen.queryByText(/STUDIO|STARTER|\bPRO\b/)).not.toBeInTheDocument();
+  });
+
   /** The landing page opens on yearly; its plan card carries that choice here. */
   async function checkoutInterval() {
     let interval: unknown = null;
@@ -200,7 +208,7 @@ describe('SubscriptionSection', () => {
     const user = setupUser();
     renderWithProviders(<SubscriptionSection />, { lang: 'en' });
     const toggle = await screen.findByRole('checkbox', { name: 'Pay yearly' });
-    await user.click(screen.getByRole('button', { name: 'Choose STUDIO' }));
+    await user.click(screen.getByRole('button', { name: 'Choose Studio' }));
     await screen.findByText('Could not open the checkout. Please try again.');
     return { checked: (toggle as HTMLInputElement).checked, interval };
   }
@@ -216,7 +224,7 @@ describe('SubscriptionSection', () => {
 
   /**
    * The trial runs on the plan picked at sign-up, so that plan reads as
-   * "current". It used to be disabled as "PRO (current)": a Studio trialling
+   * "current". It used to be disabled as "Pro (current)": a Studio trialling
    * Pro could buy Starter or Studio, never Pro — during the trial or after.
    */
   describe('with no live subscription, the trialled plan is buyable', () => {
@@ -232,9 +240,9 @@ describe('SubscriptionSection', () => {
       const user = setupUser();
       renderWithProviders(<SubscriptionSection />, { lang: 'en' });
 
-      const subscribe = await screen.findByRole('button', { name: 'Subscribe to PRO' });
+      const subscribe = await screen.findByRole('button', { name: 'Subscribe to Pro' });
       expect(subscribe).toBeEnabled();
-      expect(screen.queryByRole('button', { name: 'PRO (current)' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Pro (current)' })).not.toBeInTheDocument();
       await user.click(subscribe);
       await screen.findByText('Could not open the checkout. Please try again.');
       return asked;
@@ -270,7 +278,7 @@ describe('SubscriptionSection', () => {
       server.use(http.get('/api/billing', () => HttpResponse.json(subscribed)));
       renderWithProviders(<SubscriptionSection />, { lang: 'en' });
 
-      expect(await screen.findByRole('button', { name: 'PRO (current)' })).toBeDisabled();
+      expect(await screen.findByRole('button', { name: 'Pro (current)' })).toBeDisabled();
     });
 
     /** Checkout would open a second subscription; the portal changes the one there is. */
@@ -291,7 +299,7 @@ describe('SubscriptionSection', () => {
       const user = setupUser();
       renderWithProviders(<SubscriptionSection />, { lang: 'en' });
 
-      await user.click(await screen.findByRole('button', { name: 'Switch to STUDIO' }));
+      await user.click(await screen.findByRole('button', { name: 'Switch to Studio' }));
 
       expect(
         await screen.findByText('Could not open the billing portal. Please try again.')
@@ -314,7 +322,7 @@ describe('SubscriptionSection', () => {
     const user = setupUser();
     renderWithProviders(<SubscriptionSection />, { lang: 'de' });
 
-    await user.click(await screen.findByRole('button', { name: 'STUDIO wählen' }));
+    await user.click(await screen.findByRole('button', { name: 'Studio wählen' }));
 
     expect(await screen.findByText(/Dieses Studio hat bereits ein Abo/)).toBeInTheDocument();
   });

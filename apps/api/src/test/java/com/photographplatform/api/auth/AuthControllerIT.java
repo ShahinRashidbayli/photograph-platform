@@ -145,6 +145,94 @@ class AuthControllerIT extends IntegrationTestBase {
         assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
     }
 
+    /** Two devices, one signs out: the other keeps working, on both tokens. */
+    @Test
+    void signingOutOnOneDeviceLeavesTheOtherSignedIn() {
+        register("Dora", "dora@test.com", "dora-foto");
+        ResponseEntity<AuthResponse> laptop = login("dora@test.com");
+        ResponseEntity<AuthResponse> phone = login("dora@test.com");
+
+        HttpHeaders laptopSignsOut = bearerHeaders(extractCookie(laptop, "access_token"));
+        laptopSignsOut.add(HttpHeaders.COOKIE, "refresh_token=" + extractCookie(laptop, "refresh_token"));
+        ResponseEntity<Void> logout = rest.exchange("/api/auth/logout", HttpMethod.POST,
+            new HttpEntity<>(laptopSignsOut), Void.class);
+        assertThat(logout.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+
+        // The laptop is out: its access token is refused at once, not after 24 hours.
+        assertThat(me(extractCookie(laptop, "access_token"))).isEqualTo(HttpStatus.UNAUTHORIZED);
+        // Presenting the laptop's signed-out refresh token is refused — and,
+        // unlike a reused one, does not take the phone down with it.
+        assertThat(refresh(extractCookie(laptop, "refresh_token"))).isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        assertThat(me(extractCookie(phone, "access_token"))).isEqualTo(HttpStatus.OK);
+        assertThat(refresh(extractCookie(phone, "refresh_token"))).isEqualTo(HttpStatus.OK);
+    }
+
+    /** A refreshed token belongs to the same session as the sign-in it came from. */
+    @Test
+    void signingOutEndsTheSessionAcrossRefreshes() {
+        register("Emil", "emil@test.com", "emil-foto");
+        ResponseEntity<AuthResponse> signIn = login("emil@test.com");
+        ResponseEntity<AuthResponse> refreshed = rest.postForEntity("/api/auth/refresh",
+            new RefreshRequest(extractCookie(signIn, "refresh_token")), AuthResponse.class);
+        String refreshedAccess = extractCookie(refreshed, "access_token");
+
+        // Only the refresh cookie: the access token has expired on this device.
+        HttpHeaders cookieOnly = new HttpHeaders();
+        cookieOnly.add(HttpHeaders.COOKIE, "refresh_token=" + extractCookie(refreshed, "refresh_token"));
+        rest.exchange("/api/auth/logout", HttpMethod.POST, new HttpEntity<>(cookieOnly), Void.class);
+
+        assertThat(me(refreshedAccess)).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(me(extractCookie(signIn, "access_token"))).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void signingOutOnAllDevicesEndsEverySessionIncludingThisOne() {
+        register("Fritz", "fritz@test.com", "fritz-foto");
+        ResponseEntity<AuthResponse> laptop = login("fritz@test.com");
+        ResponseEntity<AuthResponse> phone = login("fritz@test.com");
+
+        ResponseEntity<Void> everywhere = rest.exchange("/api/auth/logout-all", HttpMethod.POST,
+            new HttpEntity<>(writeHeaders(extractCookie(laptop, "access_token"))), Void.class);
+        assertThat(everywhere.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(everywhere.getHeaders().get(HttpHeaders.SET_COOKIE))
+            .anyMatch(c -> c.startsWith("access_token=;"));
+
+        for (ResponseEntity<AuthResponse> device : java.util.List.of(laptop, phone)) {
+            assertThat(me(extractCookie(device, "access_token"))).isEqualTo(HttpStatus.UNAUTHORIZED);
+            assertThat(refresh(extractCookie(device, "refresh_token"))).isEqualTo(HttpStatus.UNAUTHORIZED);
+        }
+    }
+
+    /**
+     * A device still holding a token from before "sign out everywhere" must not
+     * take down the session the user opened afterwards (reuse detection would).
+     */
+    @Test
+    void aStaleDeviceAfterSigningOutEverywhereLeavesTheNewSessionAlone() {
+        register("Greta", "greta@test.com", "greta-foto");
+        ResponseEntity<AuthResponse> laptop = login("greta@test.com");
+        ResponseEntity<AuthResponse> phone = login("greta@test.com");
+        rest.exchange("/api/auth/logout-all", HttpMethod.POST,
+            new HttpEntity<>(writeHeaders(extractCookie(laptop, "access_token"))), Void.class);
+
+        ResponseEntity<AuthResponse> laptopAgain = login("greta@test.com");
+        assertThat(refresh(extractCookie(phone, "refresh_token"))).isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        assertThat(refresh(extractCookie(laptopAgain, "refresh_token"))).isEqualTo(HttpStatus.OK);
+    }
+
+    /** Ending every session is not something an anonymous request gets to do. */
+    @Test
+    void signingOutOnAllDevicesNeedsASession() {
+        HttpHeaders csrfOnly = new HttpHeaders();
+        csrfOnly.add(HttpHeaders.COOKIE, "XSRF-TOKEN=test-csrf-token");
+        csrfOnly.add("X-XSRF-TOKEN", "test-csrf-token");
+        ResponseEntity<String> resp = rest.exchange("/api/auth/logout-all", HttpMethod.POST,
+            new HttpEntity<>(csrfOnly), String.class);
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
     @Test
     void duplicateSubdomainReturns409() {
         rest.postForEntity("/api/auth/register",
@@ -356,6 +444,27 @@ class AuthControllerIT extends IntegrationTestBase {
         String lockKey = "login:lock:email:" + email;
         when(redisTemplate.hasKey(lockKey)).thenReturn(true);
         when(redisTemplate.getExpire(lockKey, TimeUnit.SECONDS)).thenReturn(remainingSeconds);
+    }
+
+    private void register(String name, String email, String subdomain) {
+        rest.postForEntity("/api/auth/register",
+            new RegisterRequest(name, email, TEST_PASSWORD, subdomain, "PHOTOGRAPHER", "STARTER", null),
+            AuthResponse.class);
+    }
+
+    private ResponseEntity<AuthResponse> login(String email) {
+        return rest.postForEntity("/api/auth/login",
+            new LoginRequest(email, TEST_PASSWORD), AuthResponse.class);
+    }
+
+    private HttpStatus me(String accessToken) {
+        return HttpStatus.valueOf(rest.exchange("/api/auth/me", HttpMethod.GET,
+            new HttpEntity<>(bearerHeaders(accessToken)), String.class).getStatusCode().value());
+    }
+
+    private HttpStatus refresh(String refreshToken) {
+        return HttpStatus.valueOf(rest.postForEntity("/api/auth/refresh",
+            new RefreshRequest(refreshToken), String.class).getStatusCode().value());
     }
 
     /** A write needs the CSRF double-submit pair as well as the token. */

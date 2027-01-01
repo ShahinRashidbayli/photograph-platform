@@ -64,6 +64,17 @@ export const settings = {
     'This studio already has a subscription. Choose another plan below to switch, or open Manage billing.',
   'settings.subscription.portalError': 'Could not open the billing portal. Please try again.',
 
+  'settings.signOutEverywhere.title': 'Sign out on all devices',
+  'settings.signOutEverywhere.body':
+    'Signing out ends the session on this device only. If you signed in on a computer that is not yours, or lost a phone, sign out everywhere: every browser and device signed in to this account is signed out, this one included.',
+  'settings.signOutEverywhere.action': 'Sign out on all devices',
+  'settings.signOutEverywhere.confirmTitle': 'Sign out on all devices?',
+  'settings.signOutEverywhere.confirmMessage':
+    'Every device signed in to this account is signed out, this one included. You will need to sign in again.',
+  'settings.signOutEverywhere.confirm': 'Sign out everywhere',
+  'settings.signOutEverywhere.error':
+    'Could not sign out on all devices. Nothing changed: you are still signed in everywhere. Please try again.',
+
   'settings.closeAccount.title.photographer': 'Close studio',
   'settings.closeAccount.title.client': 'Close account',
   'settings.closeAccount.photographer':

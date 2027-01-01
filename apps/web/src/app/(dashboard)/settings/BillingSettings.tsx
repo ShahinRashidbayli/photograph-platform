@@ -16,6 +16,7 @@ import {
 } from '@/hooks/useBilling';
 import { apiErrorCode, asyncError, asyncErrorText, type AsyncError } from '@/lib/async-error';
 import { useTranslation } from '@/lib/i18n';
+import { planName } from '@/lib/plans';
 import { PlanActionButton, PlanComparison } from './PlanComparison';
 import { Alert, Button, Card, Field, Input, Select, useColors } from '@/components/ui';
 import type { BillingProfile, TaxMode } from '@/types/api';
@@ -444,10 +445,10 @@ export function StripeConnectSection() {
           >
             {status.commissionBps > 0
               ? t('settings.stripe.commission', {
-                  plan: status.plan,
+                  plan: planName(status.plan),
                   percent: percent(status.commissionBps),
                 })
-              : t('settings.stripe.noCommission', { plan: status.plan })}
+              : t('settings.stripe.noCommission', { plan: planName(status.plan) })}
           </p>
         )}
 
@@ -756,12 +757,10 @@ export function SubscriptionSection() {
                       color: c.primaryText,
                       border: `1px solid ${c.primaryBorder}`,
                       fontSize: '0.8rem',
-                      fontWeight: 700,
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.06em',
+                      fontWeight: 600,
                     }}
                   >
-                    {status.plan}
+                    {planName(status.plan)}
                   </span>
                   <span style={{ fontSize: '0.88rem', fontWeight: 600, color: state.tone }}>
                     {state.label}
@@ -821,8 +820,10 @@ export function SubscriptionSection() {
                       currentPlan={status.plan}
                       busy={busy}
                       onSelect={changePlan}
-                      label={t('settings.subscription.switchTo', { plan })}
-                      currentLabel={t('settings.subscription.currentPlan', { plan })}
+                      label={t('settings.subscription.switchTo', { plan: planName(plan) })}
+                      currentLabel={t('settings.subscription.currentPlan', {
+                        plan: planName(plan),
+                      })}
                     />
                   );
                 }
@@ -835,8 +836,10 @@ export function SubscriptionSection() {
                       currentPlan={status.plan}
                       busy={busy}
                       onSelect={subscribe}
-                      label={t('settings.subscription.choose', { plan })}
-                      currentLabel={t('settings.subscription.subscribeTo', { plan })}
+                      label={t('settings.subscription.choose', { plan: planName(plan) })}
+                      currentLabel={t('settings.subscription.subscribeTo', {
+                        plan: planName(plan),
+                      })}
                       currentSelectable
                     />
                   );
@@ -848,8 +851,10 @@ export function SubscriptionSection() {
                       currentPlan={status.plan}
                       busy={busy}
                       onSelect={devSetPlan}
-                      label={t('settings.subscription.switchTo', { plan })}
-                      currentLabel={t('settings.subscription.currentPlan', { plan })}
+                      label={t('settings.subscription.switchTo', { plan: planName(plan) })}
+                      currentLabel={t('settings.subscription.currentPlan', {
+                        plan: planName(plan),
+                      })}
                     />
                   );
                 }

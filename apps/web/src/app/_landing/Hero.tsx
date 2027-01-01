@@ -9,6 +9,17 @@ import { HERO_CTA_ID } from './Nav';
 import { STOCK } from './stock';
 
 /**
+ * What becomes of the enquiry, in the words the app itself uses for each step.
+ * "Accepted", not "synced": the studio turns an enquiry into a booking.
+ */
+const STEPS: TranslationKey[] = [
+  'landing.story.enquiryAccepted',
+  'bookings.progress.contractSigned',
+  'bookings.progress.depositPaid',
+  'bookings.progress.galleryDelivered',
+];
+
+/**
  * The studio's own booking page, framed as a browser window so it reads as
  * the product and not as a second form on this page.
  *
@@ -23,6 +34,10 @@ import { STOCK } from './stock';
  *
  * It follows the theme like the page around it. It used to stay light in
  * both, which in dark mode put a white slab at the centre of the first screen.
+ *
+ * The line at its foot carries the enquiry on to the gallery: the form alone
+ * pictured half of what the words beside it promise. It is part of the window,
+ * never a card laid over the photograph (tried, and it fought the picture).
  */
 function BookingPage() {
   const { t, format } = useTranslation();
@@ -68,6 +83,14 @@ function BookingPage() {
           <span className="lp-site-send">{t('request.send')}</span>
         </div>
       </div>
+      <ul className="lp-site-steps">
+        {STEPS.map((key) => (
+          <li key={key}>
+            <Icon name="check" size={14} strokeWidth={2} />
+            {t(key)}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -91,7 +114,7 @@ export function Hero() {
         </h1>
         <p className="lp-lede">{t('landing.hero.lede')}</p>
         <div className="lp-actions">
-          <Link id={HERO_CTA_ID} href="/register" className="lp-btn lp-btn-olive">
+          <Link id={HERO_CTA_ID} href="/register" className="lp-btn lp-btn-accent">
             {t('landing.hero.ctaPrimary')}
             <Icon name="arrow-right" size={16} strokeWidth={1.75} />
           </Link>
@@ -99,6 +122,7 @@ export function Hero() {
             {t('landing.hero.ctaSecondary')}
           </a>
         </div>
+        <p className="lp-hero-note">{t('landing.hero.note')}</p>
       </div>
       <figure className="lp-hero-art" aria-label={t('landing.hero.artAria')}>
         <BookingPage />

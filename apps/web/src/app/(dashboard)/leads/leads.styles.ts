@@ -41,9 +41,9 @@ export const getLeadsStyles = (theme: LeadsTheme): Record<string, React.CSSPrope
 
     container: {
       display: 'grid',
-      gridTemplateColumns: '380px minmax(0, 1fr)',
+      gridTemplateColumns: 'minmax(320px, 2fr) minmax(0, 3fr)',
       gap: '16px',
-      flex: 1,
+      alignItems: 'start',
       width: '100%',
     },
 
@@ -142,6 +142,7 @@ export const getLeadsStyles = (theme: LeadsTheme): Record<string, React.CSSPrope
       fontFamily: 'inherit',
       cursor: 'pointer',
     },
+    // Loading and empty only: a request brings its own cards (inbox.styles).
     detailPanel: {
       display: 'flex',
       flexDirection: 'column',

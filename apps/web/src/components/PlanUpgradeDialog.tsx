@@ -4,10 +4,10 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Modal, ModalHeader, useColors } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
-import { planThatGrants, UPGRADE_HREF, type Plan } from '@/lib/plan-gate';
+import { planThatGrants, UPGRADE_HREF } from '@/lib/plan-gate';
+import { planName } from '@/lib/plans';
 
 interface UpgradeDetail {
-  message?: string;
   capability?: string;
   requiredPlan?: string;
 }
@@ -27,9 +27,11 @@ interface UpgradeDetail {
  * can fix — that deserves an interruption and a button, not a notice that
  * disappears after six seconds.
  *
- * <p>Text comes from the server when it sent any: `PlanUpgradeRequiredException`
- * carries a message written for the specific limit ("Your plan includes 3
- * seats"), which is more useful than this component's generic line.
+ * <p>The text is this component's own, never the 402's `message`: that is
+ * written in English by `PlanUpgradeRequiredException`, and showed "This
+ * feature is not included in your plan." in the German UI. Only the plan it
+ * names comes from the server, by its name rather than its code. A 402 with
+ * no capability is a quantity limit (seats), not a missing feature, and says so.
  */
 export function PlanUpgradeDialog() {
   const { t } = useTranslation();
@@ -47,8 +49,9 @@ export function PlanUpgradeDialog() {
 
   if (!detail) return null;
 
-  const required = (detail.requiredPlan ??
-    (detail.capability ? planThatGrants(detail.capability) : null)) as Plan | null;
+  const code =
+    detail.requiredPlan ?? (detail.capability ? planThatGrants(detail.capability) : null);
+  const required = code ? planName(code) : null;
 
   return (
     <Modal label={t('upgrade.dialogTitle')} maxWidth={460} onClose={() => setDetail(null)}>
@@ -66,7 +69,6 @@ export function PlanUpgradeDialog() {
               border: `1px solid ${c.primaryBorder}`,
               fontSize: '0.72rem',
               fontWeight: 600,
-              letterSpacing: '0.06em',
             }}
           >
             {required}
@@ -75,7 +77,7 @@ export function PlanUpgradeDialog() {
       )}
 
       <p style={{ fontSize: '0.92rem', color: c.text, lineHeight: 1.6, margin: '0 0 8px' }}>
-        {detail.message || t('upgrade.dialogBody')}
+        {t(detail.capability ? 'upgrade.dialogBody' : 'upgrade.dialogBodyLimit')}
       </p>
       {required && (
         <p

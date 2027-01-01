@@ -11,7 +11,6 @@ export const auth: Record<keyof EnAuth, string> = {
   'customerLogin.visualTitle': 'Ihre Fotos,\nIhre *Momente*',
   'customerLogin.visualSubtitle':
     'Melden Sie sich an, um Ihren Termin zu verfolgen, Ihre Galerie anzusehen und Ihrem Fotografen zu schreiben.',
-  'customerLogin.photographerSignIn': 'Anmeldung für Fotografen',
   'customerLogin.title': 'Als Kunde anmelden',
   'customerLogin.subtitle':
     'Geben Sie Ihre E-Mail-Adresse ein — wir schicken Ihnen einen 6-stelligen Code. Kein Passwort nötig.',
@@ -53,7 +52,6 @@ export const auth: Record<keyof EnAuth, string> = {
     'Sie haben bereits mehrere Codes angefordert. Sie können in {wait} einen weiteren anfordern.',
 
   // ── Photographer login ────────────────────────────────────────────────────
-  'login.crossLink': 'Als Kunde anmelden',
   'login.visualTitle': 'Ihr *Studio*, genau wie Sie es verlassen haben.',
   'login.visualSubtitle': 'Buchungen, Kunden und Galerien — alles an einem Ort.',
   'login.title': 'Willkommen zurück',

@@ -267,11 +267,11 @@ jobs:
       # what the allowlist in the script provides — everything else stops the
       # build.
       #
-      # As it turns out the list is empty. The two sharp advisories that were
-      # expected to sit in it were cleared without Next 16: next 15.5.24
-      # declares sharp as `^0.34.3 || ^0.35.3`, so the fixed 0.35.4 installs
-      # inside a range npm already accepts. js-yaml went the same way, a
-      # lockfile bump under eslint and jest.
+      # The two sharp advisories that were expected to sit in the list were
+      # cleared without Next 16: next 15.5.24 declares sharp as
+      # `^0.34.3 || ^0.35.3`, so the fixed 0.35.4 installs inside a range npm
+      # already accepts. js-yaml went the same way, a lockfile bump under
+      # eslint and jest. What the list holds, and why, is in the script.
       - name: npm audit (high and above)
         run: ./scripts/audit-gate.sh
 

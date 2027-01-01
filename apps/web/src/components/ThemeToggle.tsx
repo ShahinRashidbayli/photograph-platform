@@ -13,8 +13,8 @@ import type { CSSProperties } from 'react';
  * surface that offers one (auth, dashboard, landing, legal pages) renders
  * `<ThemeToggle />` instead of its own markup, so changing the glyph or
  * interaction here changes it everywhere. A click sets the explicit opposite of
- * what is on screen, also while the theme follows the system; only the
- * dashboard's Appearance menu goes back to following it.
+ * what is on screen, also while the theme follows the system. A visitor
+ * follows the system until their first click.
  *
  * The only thing that legitimately differs by context is the shell shape, so
  * that is the one prop:

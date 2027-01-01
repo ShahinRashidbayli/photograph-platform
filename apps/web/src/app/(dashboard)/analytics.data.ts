@@ -3,7 +3,7 @@
 // themselves, and every rule about which period money counts in, are the
 // API's (ADR-004); nothing here decides what a figure means.
 
-import type { Analytics, BookedShare, Figures, MonthFigures } from '@/hooks/useAnalytics';
+import type { Analytics, BookedShare, Figures } from '@/hooks/useAnalytics';
 
 /** Month initials for the axis, in the active locale. */
 export function monthLabels(lang: string): string[] {
@@ -72,20 +72,11 @@ export function averageBookingValue(f: Figures): number | null {
 }
 
 /**
- * The month `window.to` falls in. A sparkline of the current year stops
- * there: the months after today hold shoots booked for later, not a trend.
+ * The month `window.to` falls in. The current year's line stops there: the
+ * months after today hold shoots booked for later, not a trend.
  */
 export function lastMonthOfWindow(a: Pick<Analytics, 'window'>): number {
   return Number(a.window.to.slice(5, 7));
-}
-
-/** One series of the months, up to and including `lastMonth`. */
-export function series(
-  months: MonthFigures[],
-  pick: (_m: MonthFigures) => number,
-  lastMonth = 12
-): number[] {
-  return months.filter((m) => m.month <= lastMonth).map(pick);
 }
 
 export interface PackageRow extends BookedShare {

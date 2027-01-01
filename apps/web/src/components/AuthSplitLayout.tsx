@@ -4,7 +4,9 @@ import { FotolioLogo } from '@/components/FotolioLogo';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { lpDisplay, lpSans } from '@/app/_landing/fonts';
-import { fonts, getColors } from '@/lib/design-tokens';
+import { getAuthStyles } from '@/app/(auth)/auth.styles';
+import { fonts, getColors, radius } from '@/lib/design-tokens';
+import { useTranslation } from '@/lib/i18n';
 import { useThemeStore } from '@/store/themeStore';
 import Link from 'next/link';
 import { useEffect, type ReactNode } from 'react';
@@ -13,6 +15,13 @@ interface AuthSplitLayoutProps {
   children: ReactNode;
   /** Optional cross-link shown in the top-right of the form column. */
   crossLink?: { href: string; label: string };
+  /**
+   * The two sign-ins — studio and client portal — as one switch above the
+   * form. It replaces the top-right cross-link on those two pages: there it sat
+   * between the language and theme pills and read as one more preference, so a
+   * client who had typed the platform address in never found their way in.
+   */
+  audienceSwitch?: { current: 'studio' | 'client'; studioHref: string; clientHref: string };
   /**
    * Headline + supporting line rendered over the branded visual panel.
    *
@@ -34,6 +43,12 @@ interface AuthSplitLayoutProps {
    * like the same page.
    */
   visualImage?: string;
+  /**
+   * Where the photo is anchored when the panel crops it (`background-position`).
+   * The default suits the default photo, whose photographer stands just right
+   * of its centre; a page passing its own `visualImage` passes the anchor for it.
+   */
+  visualPosition?: string;
   /** Max width of the centred form content. Register needs a touch more. */
   contentMaxWidth?: number;
 }
@@ -63,9 +78,11 @@ function withAccent(title: string): ReactNode[] {
 export function AuthSplitLayout({
   children,
   crossLink,
+  audienceSwitch,
   visualTitle,
   visualSubtitle,
   visualImage = VISUAL_IMAGE,
+  visualPosition = '52% center',
   contentMaxWidth = 400,
 }: Readonly<AuthSplitLayoutProps>) {
   const { theme } = useThemeStore();
@@ -95,9 +112,10 @@ export function AuthSplitLayout({
     >
       {/* ── Left: branded photography visual ─────────────────────────── */}
       {/* The brand panel speaks the landing page's language — its faces, its
-          charcoal room, its one gold word — because it is the step between
+          charcoal room, its one orange word — because it is the step between
           that page and the app. The form column on the right stays the app's
-          (Geist, ink on paper): it is what the dashboard looks like next. */}
+          (Geist, its surfaces and themes): it is what the dashboard looks like
+          next. Only its action and links carry the landing's orange. */}
       <aside
         className={`auth-visual ${lpSans.variable} ${lpDisplay.variable}`}
         style={{
@@ -112,21 +130,20 @@ export function AuthSplitLayout({
           // A neutral darkroom scrim over the photo (multi-background: the
           // gradients paint on top, the image underneath). It used to be a
           // violet wash, which tinted a photography product's one photograph
-          // purple. Weighted darker on the left — where the logo, headline and
-          // footer sit — and toward the bottom so the footer stays legible; the
-          // right side is left almost clear so the photograph reads as itself.
-          // If the image is ever missing, the scrim alone still reads as a
-          // finished panel. The landing hero's charcoal (#1C1A17), so the two
-          // pages are one room.
+          // purple. Weighted toward the bottom, where the headline and the
+          // footer sit, and a little toward the left; above that the photograph
+          // is only dimmed, so the panel reads as an evening frame rather than a
+          // bright one beside a dark form. If the image is ever missing, the
+          // scrim alone still reads as a finished panel. The landing hero's
+          // charcoal (#1C1A17), so the two pages are one room.
           background:
-            'linear-gradient(100deg, rgba(28,26,23,0.82) 0%, rgba(28,26,23,0.55) 40%, rgba(28,26,23,0.15) 75%, rgba(28,26,23,0.05) 100%),' +
-            'linear-gradient(0deg, rgba(28,26,23,0.78) 0%, transparent 40%),' +
+            'linear-gradient(0deg, rgba(28,26,23,0.94) 0%, rgba(28,26,23,0.72) 28%, rgba(28,26,23,0.2) 58%, transparent 75%),' +
+            'linear-gradient(100deg, rgba(28,26,23,0.45) 0%, transparent 60%),' +
+            'linear-gradient(rgba(28,26,23,0.32), rgba(28,26,23,0.32)),' +
             '#1C1A17 ' +
             `url('${visualImage}')`,
           backgroundSize: 'cover',
-          // Left of centre, so the subject of the photograph lands on the panel's
-          // clear right side and the headline on the left sits on the scrim.
-          backgroundPosition: '6% center',
+          backgroundPosition: visualPosition,
         }}
       >
         {/* Brand */}
@@ -136,57 +153,60 @@ export function AuthSplitLayout({
           </Link>
         </div>
 
-        {/* Headline */}
-        <div style={{ position: 'relative', zIndex: 1, maxWidth: 420 }}>
-          <h1
-            style={{
-              fontSize: '2.5rem',
-              fontWeight: 500,
-              lineHeight: 1.06,
-              letterSpacing: '-0.035em',
-              margin: '0 0 14px 0',
-              // A title may carry its own line break ("Your photos,\nyour moments").
-              whiteSpace: 'pre-line',
-            }}
-          >
-            {withAccent(visualTitle)}
-          </h1>
-          <p
-            style={{
-              fontSize: '1rem',
-              lineHeight: 1.6,
-              margin: 0,
-              color: '#BDB5A8',
-            }}
-          >
-            {visualSubtitle}
-          </p>
-        </div>
+        {/* Headline and footer sit together at the foot of the panel, on the
+            densest part of the scrim, leaving the photograph above them. */}
+        <div style={{ position: 'relative', zIndex: 1 }}>
+          <div style={{ maxWidth: 440, marginBottom: 44 }}>
+            <h1
+              style={{
+                fontSize: '2.5rem',
+                fontWeight: 500,
+                lineHeight: 1.06,
+                letterSpacing: '-0.035em',
+                margin: '0 0 14px 0',
+                // A title may carry its own line break ("Your photos,\nyour moments").
+                whiteSpace: 'pre-line',
+              }}
+            >
+              {withAccent(visualTitle)}
+            </h1>
+            <p
+              style={{
+                fontSize: '1rem',
+                lineHeight: 1.6,
+                margin: 0,
+                color: '#BDB5A8',
+              }}
+            >
+              {visualSubtitle}
+            </p>
+          </div>
 
-        {/* Footer — legal links keep Impressum/Datenschutz within two clicks of
+          {/* Footer — legal links keep Impressum/Datenschutz within two clicks of
             every page, as required for a German commercial site. */}
-        <div
-          style={{
-            position: 'relative',
-            zIndex: 1,
-            fontSize: '0.82rem',
-            color: '#A69E91',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: '6px 14px',
-          }}
-        >
-          <span>© {new Date().getFullYear()} Fotolio</span>
-          {[
-            { href: '/impressum', label: 'Impressum' },
-            { href: '/datenschutz', label: 'Datenschutz' },
-            { href: '/agb', label: 'AGB' },
-          ].map((l) => (
-            <Link key={l.href} href={l.href} style={{ color: '#BDB5A8', textDecoration: 'none' }}>
-              {l.label}
-            </Link>
-          ))}
+          <div
+            style={{
+              fontSize: '0.82rem',
+              color: '#A69E91',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: '6px 14px',
+              paddingTop: 20,
+              borderTop: '1px solid rgba(246, 241, 233, 0.14)',
+            }}
+          >
+            <span>© {new Date().getFullYear()} Fotolio</span>
+            {[
+              { href: '/impressum', label: 'Impressum' },
+              { href: '/datenschutz', label: 'Datenschutz' },
+              { href: '/agb', label: 'AGB' },
+            ].map((l) => (
+              <Link key={l.href} href={l.href} style={{ color: '#BDB5A8', textDecoration: 'none' }}>
+                {l.label}
+              </Link>
+            ))}
+          </div>
         </div>
       </aside>
 
@@ -242,19 +262,90 @@ export function AuthSplitLayout({
           </div>
         </div>
 
-        {/* Centred form content */}
+        {/* Centred form content. Under the audience switch it is pinned to a
+            fixed height instead of centred: the two sign-in forms differ in
+            length, so centring moved the switch under the cursor that had
+            just clicked it. */}
         <div
+          className={audienceSwitch ? 'auth-form-pinned' : undefined}
           style={{
             flex: 1,
             display: 'flex',
-            alignItems: 'center',
+            alignItems: audienceSwitch ? 'flex-start' : 'center',
             justifyContent: 'center',
             padding: '24px 28px 56px',
           }}
         >
-          <div style={{ width: '100%', maxWidth: contentMaxWidth }}>{children}</div>
+          <div style={{ width: '100%', maxWidth: contentMaxWidth }}>
+            {audienceSwitch && <AudienceSwitch {...audienceSwitch} />}
+            {children}
+          </div>
         </div>
       </main>
     </div>
+  );
+}
+
+/**
+ * Two links, not tabs: the client sign-in is its own page and its own flow (a
+ * studio and an emailed code, no password), so each half navigates rather than
+ * swapping a form in place. `aria-current` marks the page you are on.
+ */
+function AudienceSwitch({
+  current,
+  studioHref,
+  clientHref,
+}: Readonly<NonNullable<AuthSplitLayoutProps['audienceSwitch']>>) {
+  const { theme } = useThemeStore();
+  const c = getColors(theme);
+  const { accent } = getAuthStyles(theme);
+  const { t } = useTranslation();
+
+  const items = [
+    { key: 'studio', href: studioHref, label: t('auth.audienceStudio') },
+    { key: 'client', href: clientHref, label: t('auth.audienceClient') },
+  ] as const;
+
+  return (
+    <nav
+      aria-label={t('auth.audienceLabel')}
+      style={{
+        display: 'grid',
+        gridTemplateColumns: '1fr 1fr',
+        gap: 4,
+        padding: 4,
+        marginBottom: 32,
+        border: `1px solid ${c.border}`,
+        borderRadius: `calc(${radius.control} + 4px)`,
+        background: c.surfaceAlt,
+      }}
+    >
+      {items.map((item) => {
+        const active = item.key === current;
+        return (
+          <Link
+            key={item.key}
+            href={item.href}
+            aria-current={active ? 'page' : undefined}
+            style={{
+              padding: '9px 12px',
+              textAlign: 'center',
+              fontSize: '0.88rem',
+              fontWeight: 600,
+              borderRadius: radius.control,
+              textDecoration: 'none',
+              border: `1px solid ${active ? accent : 'transparent'}`,
+              // On dark, `surface` is a step off `surfaceAlt` that the eye
+              // barely separates; the active fill needs the stronger step.
+              background: active ? (c.isDark ? c.surfaceActive : c.surface) : 'transparent',
+              color: active ? c.text : c.textMuted,
+              boxShadow: active ? c.shadowRaised : 'none',
+            }}
+          >
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

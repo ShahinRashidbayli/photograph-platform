@@ -2,8 +2,10 @@ import { fonts, getColors, radius, fontSize, type Theme } from '@/lib/design-tok
 
 /**
  * Auth surface styles — derived from the app design tokens so the login /
- * register / magic-link screens share the dashboard's violet brand and its
- * light/dark theming instead of a stale hard-coded blue palette.
+ * register / magic-link screens share the dashboard's surfaces and its
+ * light/dark theming instead of a stale hard-coded blue palette. The one
+ * exception is the accent: the action and the links take the landing's orange
+ * (see `accent` below), because these screens are the step out of the landing.
  *
  * `getAuthStyles(theme)` is the only entry point, deliberately. There used to
  * be a second one — a `getAuthStyles('light')` snapshot "for pages that don't
@@ -16,7 +18,17 @@ export const getAuthStyles = (theme: Theme) => {
   const c = getColors(theme);
   const isDark = c.isDark;
 
+  // The landing's accent pair (`--lp-accent` / `--lp-on-accent`, #340), so the
+  // sign-in's one action and its links are the landing's orange and the step
+  // from "Start free trial" to the form keeps one colour. Light uses the
+  // darker shade because it is also link text there (5.9:1 on the page);
+  // dark carries dark text on the fill, as the landing's buttons do.
+  const accent = isDark ? '#E58457' : '#A8431A';
+  const accentHover = isDark ? '#EC9A74' : '#923A16';
+  const onAccent = isDark ? '#161513' : '#FFFFFF';
+
   return {
+    accent,
     header: {
       marginBottom: '28px',
     },
@@ -88,12 +100,12 @@ export const getAuthStyles = (theme: Theme) => {
       transition: 'all 0.2s',
     },
     buttonPrimary: {
-      background: c.primarySolid,
-      color: c.onPrimary,
+      background: accent,
+      color: onAccent,
       boxShadow: 'none',
     },
     buttonPrimaryHover: {
-      background: c.primarySolidHover,
+      background: accentHover,
       transform: 'translateY(-1px)',
       boxShadow: 'none',
     },
@@ -131,7 +143,7 @@ export const getAuthStyles = (theme: Theme) => {
 
     // Links & Footer text
     link: {
-      color: c.primaryText,
+      color: accent,
       textDecoration: 'none',
       fontWeight: 600,
       cursor: 'pointer',

@@ -77,7 +77,6 @@ api.interceptors.response.use(
         window.dispatchEvent(
           new CustomEvent('app:plan-upgrade-required', {
             detail: {
-              message: typeof data?.error === 'string' ? data.error : undefined,
               // The server's own answer, preferred over anything the client
               // computes: `lib/plan-gate` is a copy of the tier config and this
               // is the config itself.
@@ -105,7 +104,11 @@ api.interceptors.response.use(
       '/api/auth/refresh',
       '/api/auth/logout',
     ];
-    if (NO_REFRESH.some((path) => original.url?.startsWith(path))) {
+    // Compared without the query string, and exactly: a prefix match let
+    // `/api/auth/logout` swallow `/api/auth/logout-all`, which does need a
+    // fresh token to end every session.
+    const path = original.url?.split('?')[0];
+    if (path && NO_REFRESH.includes(path)) {
       throw error;
     }
 

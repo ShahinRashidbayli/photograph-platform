@@ -33,8 +33,9 @@ export const landing: Record<keyof EnLanding, string> = {
     'Fotolio führt jedes Shooting von der ersten Anfrage bis zur ausgelieferten Galerie — damit Sie hinter der Kamera bleiben.',
   'landing.hero.ctaPrimary': '14 Tage kostenlos testen',
   'landing.hero.ctaSecondary': 'Produkt ansehen',
+  'landing.hero.note': 'Keine Kreditkarte. Jederzeit kündbar.',
   'landing.hero.artAria':
-    'Die Buchungsseite von Studio Berg mit einer ausgefüllten Hochzeitsanfrage',
+    'Die Buchungsseite von Studio Berg mit einer ausgefüllten Hochzeitsanfrage und den Schritten bis zur gelieferten Galerie',
   'landing.book.tagline': 'Hochzeits- & Familienfotografie',
   'landing.book.messageValue': 'Standesamt am Vormittag, danach Gartenfeier mit etwa 60 Gästen.',
 
@@ -98,7 +99,7 @@ export const landing: Record<keyof EnLanding, string> = {
   'landing.gallery.alt.steps': 'Ihre Schuhe auf dem Holzsteg',
   'landing.gallery.meta': '{count} Fotos · Online bis {date}',
   'landing.gallery.downloadAll': 'Alle herunterladen',
-  'landing.gallery.linkTitle': 'Ein Link, kein Konto',
+  'landing.gallery.linkTitle': 'Im Browser, ohne Anmeldung',
   'landing.gallery.retentionTitle': 'Online, so lange Ihr Tarif es sagt',
 
   // ── Ablauf ───────────────────────────────────────────────────────────────
@@ -117,10 +118,10 @@ export const landing: Record<keyof EnLanding, string> = {
   // ── Die fünf Schritte als Kapitel ────────────────────────────────────────
   'landing.story.enquiryHead': 'Die guten Anfragen ',
   'landing.story.enquiryHeadEm': 'zuerst.',
-  'landing.story.bookingHead': 'Der Termin trägt sich ',
-  'landing.story.bookingHeadEm': 'selbst ein.',
+  'landing.story.bookingHead': 'Angenommen, ',
+  'landing.story.bookingHeadEm': 'im Kalender.',
   'landing.story.bookingText':
-    'Ihre freien Zeiten stehen auf Ihrer Buchungsseite. Was gebucht ist, steht in Ihrem Kalender — mit Kunde, Anlass und allem, was danach kommt.',
+    'Ihre Kunden senden über Ihre Buchungsseite eine Anfrage mit Wunschtermin. Sie nehmen sie an, und die Buchung steht in Ihrem Kalender — mit Kunde, Anlass und allem, was danach kommt.',
   'landing.story.contractHead': 'Unterschrieben, ',
   'landing.story.contractHeadEm': 'ohne Drucker.',
   'landing.story.paymentHead': 'Bezahlt, ',
@@ -130,9 +131,15 @@ export const landing: Record<keyof EnLanding, string> = {
   'landing.story.calendarAria': 'Kalender, {month}',
   'landing.story.month': 'Monat',
   'landing.story.week': 'Woche',
-  'landing.story.justBooked': 'Neu gebucht',
+  'landing.story.enquiryAccepted': 'Anfrage angenommen',
   'landing.client.title': 'Für Ihre Kunden: ',
   'landing.client.titleEm': 'ein Link, kein Konto.',
+  // Its own copy, not the FAQ's answers: those open with "Nein." to a
+  // question this section does not ask, and the FAQ sits further down.
+  'landing.client.linkText':
+    'Ihre Kunden öffnen die Galerie über einen privaten Link und laden Bilder einzeln oder als ZIP herunter.',
+  'landing.client.retentionText':
+    'Vor dem Ablauf erinnert eine E-Mail Ihre Kunden ans Herunterladen. Danach ist die Galerie offline.',
   'landing.de.title': 'Für den deutschen Markt gebaut.',
   'landing.de.dsgvoTitle': 'DSGVO-konform',
   'landing.de.dsgvoText': 'Aufbewahrungsfristen und Löschung eingebaut.',
@@ -159,7 +166,7 @@ export const landing: Record<keyof EnLanding, string> = {
     '* 2 % der über Fotolio eingenommenen Zahlungen, zzgl. Stripe-Gebühr. Bei Pro und Studio entfällt sie.',
   'landing.price.f.portfolioWebsite': 'Eigene Buchungs-Website',
   'landing.price.f.leadMgmt': 'Anfragen-Eingang & Bewertung',
-  'landing.price.f.onlineBookings': 'Online-Buchung & Kalender',
+  'landing.price.f.bookingRequests': 'Buchungsanfragen & Kalender',
   'landing.price.f.retention60': 'Galerien 60 Tage online',
   'landing.price.f.retention1y': 'Galerien 1 Jahr online',
   'landing.price.f.retention2y': 'Galerien 2 Jahre online',

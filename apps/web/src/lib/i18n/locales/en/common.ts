@@ -11,6 +11,9 @@ export const common = {
   'auth.emailPlaceholder': 'you@example.com',
   'auth.showPassword': 'Show password',
   'auth.hidePassword': 'Hide password',
+  'auth.audienceLabel': 'Sign in as',
+  'auth.audienceStudio': 'Studio',
+  'auth.audienceClient': 'Client portal',
 
   // ── Waiting out a rate limit / lockout ────────────────────────────────────
   // Interpolated into the messages that report a 429, so a refusal says how
@@ -55,6 +58,7 @@ export const common = {
   'upgrade.notNow': 'Not now',
   'upgrade.dialogTitle': 'This needs a bigger plan',
   'upgrade.dialogBody': 'This feature is not included in your current plan.',
+  'upgrade.dialogBodyLimit': 'Your current plan has reached its limit here.',
   'upgrade.dialogPlanLine': 'Available from {plan} upwards.',
   'upgrade.navLocked': 'Included from {plan}',
   'upgrade.contractsTitle': 'Contracts & e-sign',

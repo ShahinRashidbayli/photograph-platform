@@ -61,7 +61,6 @@ export const bookings = {
   'bookings.view.calendar': 'Calendar',
   'bookings.newBooking': 'New booking',
 
-  'bookings.stat.active': 'Active bookings',
   'bookings.stat.inDays_one': 'in {count} day',
   'bookings.stat.inDays_other': 'in {count} days',
 

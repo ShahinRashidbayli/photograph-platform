@@ -39,7 +39,7 @@ function renderHeader() {
   );
 }
 
-describe('DashboardHeader appearance', () => {
+describe('DashboardHeader theme', () => {
   beforeEach(() => {
     // Following the system, and the system is dark.
     act(() => useThemeStore.setState({ preference: 'system', systemTheme: 'dark', theme: 'dark' }));
@@ -50,30 +50,11 @@ describe('DashboardHeader appearance', () => {
     expect(screen.getByRole('button', { name: 'Switch to light theme' })).toBeInTheDocument();
   });
 
-  it('offers Light, Dark and System in the avatar menu, with the current one checked', async () => {
+  it('leaves the theme to the toggle, not the avatar menu', async () => {
     const user = setupUser();
     renderHeader();
     await user.click(screen.getByRole('button', { name: 'Account menu' }));
-    expect(screen.getByRole('group', { name: 'Appearance' })).toBeInTheDocument();
-    expect(screen.getByRole('menuitemradio', { name: 'System' })).toHaveAttribute(
-      'aria-checked',
-      'true'
-    );
-    expect(screen.getByRole('menuitemradio', { name: 'Light' })).toHaveAttribute(
-      'aria-checked',
-      'false'
-    );
-  });
-
-  it('makes Light an explicit choice and System the way back', async () => {
-    const user = setupUser();
-    renderHeader();
-    await user.click(screen.getByRole('button', { name: 'Account menu' }));
-
-    await user.click(screen.getByRole('menuitemradio', { name: 'Light' }));
-    expect(useThemeStore.getState()).toMatchObject({ preference: 'light', theme: 'light' });
-
-    await user.click(screen.getByRole('menuitemradio', { name: 'System' }));
-    expect(useThemeStore.getState()).toMatchObject({ preference: 'system', theme: 'dark' });
+    expect(screen.queryByRole('group', { name: 'Appearance' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitemradio')).not.toBeInTheDocument();
   });
 });

@@ -13,6 +13,7 @@ import { useRouter } from 'next/navigation';
 import {
   CLIENT_LOGIN,
   CUSTOMER_HOME,
+  PHOTOGRAPHER_LOGIN,
   nextAfterSignIn,
   withPreservedNext,
 } from '@/lib/login-redirect';
@@ -85,17 +86,18 @@ export default function LoginPage() {
   };
 
   return (
-    // Clients sign in via the "Client sign in" cross-link — they normally
-    // arrive on their photographer's own subdomain, so the platform login
-    // keeps that path low-emphasis rather than duplicating it here.
+    // Clients normally arrive on their photographer's own subdomain, but one
+    // who types the platform address lands here — so their sign-in is the
+    // other half of the switch above the form, not a pill in the corner.
     <AuthSplitLayout
       visualTitle={t('login.visualTitle')}
       visualSubtitle={t('login.visualSubtitle')}
-      crossLink={{
+      audienceSwitch={{
+        current: 'studio',
+        studioHref: withPreservedNext(PHOTOGRAPHER_LOGIN, search),
         // Keep `?next=` across the switch: a client sent here by the middleware
         // and correcting themselves should not lose the link that sent them.
-        href: withPreservedNext(CLIENT_LOGIN, search),
-        label: t('login.crossLink'),
+        clientHref: withPreservedNext(CLIENT_LOGIN, search),
       }}
     >
       <div style={s.header}>
@@ -134,13 +136,12 @@ export default function LoginPage() {
           value={password}
           onChange={setPassword}
           autoComplete="current-password"
+          labelAside={
+            <Link href="/forgot-password" style={{ ...s.link, fontSize: '0.85rem' }}>
+              {t('login.forgot')}
+            </Link>
+          }
         />
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 20 }}>
-          <Link href="/forgot-password" style={{ ...s.link, fontSize: '0.85rem' }}>
-            {t('login.forgot')}
-          </Link>
-        </div>
 
         <button
           type="submit"

@@ -241,14 +241,16 @@ describe('LeadsPage', () => {
     fakeInbox([{ ...LEAD, source: 'INSTAGRAM_BIO' }]);
     renderWithProviders(<LeadsPage />, { lang: 'en' });
 
-    expect(await screen.findByText('Bio link')).toBeInTheDocument();
+    // The badge by the name, and the source in the client card.
+    expect(await screen.findAllByText('Bio link')).toHaveLength(2);
   });
 
   it('says so in German too', async () => {
     fakeInbox([{ ...LEAD, source: 'INSTAGRAM_BIO' }]);
     renderWithProviders(<LeadsPage />, { lang: 'de' });
 
-    expect(await screen.findByText('Bio-Link')).toBeInTheDocument();
+    // The badge by the name, and the source in the client card.
+    expect(await screen.findAllByText('Bio-Link')).toHaveLength(2);
   });
 
   it('finds a lead by the occasion the screen shows, in German', async () => {
@@ -281,7 +283,7 @@ describe('LeadsPage', () => {
     const user = setupUser();
     renderWithProviders(<LeadsPage />, { lang: 'en' });
 
-    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    await user.click(await screen.findByRole('button', { name: 'Edit lead' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit lead' });
     const email = within(dialog).getByLabelText('Email *');
     expect(email).toHaveValue('klara@exmaple.de');
@@ -320,7 +322,7 @@ describe('LeadsPage', () => {
     const handle = await screen.findByRole('link', { name: 'Open @klara.weber on Instagram' });
     expect(handle).toHaveTextContent('@klara.weber');
     expect(handle).toHaveAttribute('href', 'https://www.instagram.com/klara.weber/');
-    expect(screen.getByText('Instagram DM')).toBeInTheDocument();
+    expect(screen.getAllByText('Instagram DM')).toHaveLength(2);
   });
 
   it('names the handle and the DM in German too', async () => {
@@ -330,16 +332,117 @@ describe('LeadsPage', () => {
     expect(
       await screen.findByRole('link', { name: '@klara.weber auf Instagram öffnen' })
     ).toBeInTheDocument();
-    expect(screen.getByText('Instagram-DM')).toBeInTheDocument();
+    expect(screen.getAllByText('Instagram-DM')).toHaveLength(2);
   });
 
   it('shows no handle and no DM on a bio-link Enquiry', async () => {
     fakeInbox([{ ...LEAD, source: 'INSTAGRAM_BIO', igUsername: 'klara.weber' }]);
     renderWithProviders(<LeadsPage />, { lang: 'en' });
 
-    expect(await screen.findByText('Bio link')).toBeInTheDocument();
+    // The badge by the name, and the source in the client card.
+    expect(await screen.findAllByText('Bio link')).toHaveLength(2);
     expect(screen.queryByText(/@klara\.weber/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Instagram DM/)).not.toBeInTheDocument();
+  });
+
+  const WAITING: Lead = { ...LEAD, id: 'l2', name: 'Lukas Braun', status: 'REPLIED' };
+  const BOOKED: Lead = { ...LEAD, id: 'l3', name: 'Selin Aydin', status: 'BOOKED' };
+  const DECLINED: Lead = { ...LEAD, id: 'l4', name: 'Oliver Grant', status: 'REJECTED' };
+  const rowNames = () =>
+    screen
+      .getAllByRole('button')
+      .filter((b) => b.className === 'ld-row')
+      .map(
+        (b) => /Klara Weber|Lukas Braun|Selin Aydin|Oliver Grant/.exec(b.textContent ?? '')?.[0]
+      );
+
+  it('sorts requests under tabs, a declined one only under All', async () => {
+    fakeInbox([LEAD, WAITING, BOOKED, DECLINED]);
+    const user = setupUser();
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    expect(await screen.findByRole('button', { name: 'To reply 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(rowNames()).toEqual(['Klara Weber']);
+
+    await user.click(screen.getByRole('button', { name: 'Waiting 1' }));
+    expect(rowNames()).toEqual(['Lukas Braun']);
+    expect(screen.getByRole('heading', { name: 'Lukas Braun' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Converted' }));
+    expect(rowNames()).toEqual(['Selin Aydin']);
+
+    await user.click(screen.getByRole('button', { name: 'All' }));
+    expect(rowNames()).toHaveLength(4);
+  });
+
+  it('opens on Waiting when nobody needs an answer', async () => {
+    fakeInbox([WAITING, BOOKED]);
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    expect(await screen.findByRole('button', { name: 'Waiting 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: 'To reply 0' })).toBeInTheDocument();
+  });
+
+  it('keeps a request open after it is answered, though it left the tab', async () => {
+    fakeInbox([LEAD, { ...LEAD, id: 'l5', name: 'Jonas Berg', createdAt: '2026-10-21T10:00:00Z' }]);
+    recordStatus();
+    const user = setupUser();
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    await user.click(await screen.findByRole('link', { name: 'Reply by email' }));
+
+    expect(screen.getByRole('button', { name: 'To reply 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getByRole('heading', { name: 'Klara Weber' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+  });
+
+  it('offers a match that is under another tab', async () => {
+    fakeInbox([LEAD, DECLINED]);
+    const user = setupUser();
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    await user.click(await screen.findByRole('button', { name: 'To reply 1' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Search leads' }), 'oliver');
+    await user.click(screen.getByRole('button', { name: 'Show 1 match in All' }));
+
+    expect(rowNames()).toEqual(['Oliver Grant']);
+  });
+
+  it('lists what has happened, newest first, without unknown actions', async () => {
+    fakeInbox([{ ...WAITING, source: 'INSTAGRAM_BIO' }]);
+    const entry = (id: string, action: string, createdAt: string) => ({
+      id,
+      action,
+      entityType: 'LEAD',
+      entityId: 'l2',
+      createdAt,
+    });
+    server.use(
+      http.get('/api/leads/:id/activity', () =>
+        HttpResponse.json([
+          entry('a3', 'LEAD_SOMETHING_NEW', '2026-10-22T10:00:00Z'),
+          entry('a2', 'LEAD_REPLIED', '2026-10-21T10:00:00Z'),
+          entry('a1', 'LEAD_CREATED', '2026-10-20T10:00:00Z'),
+        ])
+      )
+    );
+    renderWithProviders(<LeadsPage />, { lang: 'en' });
+
+    const card = await screen.findByRole('region', { name: 'Activity' });
+    await within(card).findByText('You replied');
+    const items = within(card).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent('You replied');
+    expect(items[1]).toHaveTextContent('Enquiry received via Bio link');
   });
 
   it('keeps the leads when only the inquiries fail', async () => {
@@ -398,7 +501,8 @@ describe('the request decision', () => {
     fakeRequests();
     renderWithProviders(<LeadsPage />, { lang: 'en' });
 
-    expect(await screen.findByText('Portal')).toBeInTheDocument();
+    // The badge by the name, and the source in the client card.
+    expect(await screen.findAllByText('Portal')).toHaveLength(2);
   });
 
   it('accepts with the Personal note typed into the dialog', async () => {

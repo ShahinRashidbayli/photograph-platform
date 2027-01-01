@@ -50,17 +50,6 @@ export const getDashboardStyles = (theme: DashboardTheme): Record<string, React.
       fontWeight: 450,
       fontFamily: fonts.mono,
     },
-    planBadge: {
-      display: 'inline-flex',
-      alignItems: 'center',
-      padding: '1px 8px',
-      borderRadius: '999px',
-      border: `1px solid ${c.border}`,
-      color: c.textMuted,
-      fontSize: '0.75rem',
-      fontWeight: 500,
-      lineHeight: 1.5,
-    },
     headerActions: {
       display: 'flex',
       gap: '8px',
@@ -237,6 +226,16 @@ export const getDashboardStyles = (theme: DashboardTheme): Record<string, React.
       height: '6px',
       borderRadius: '50%',
       flexShrink: 0,
+    },
+    // A lead's priority: signal bars and its word, with no pill (see the page).
+    leadPriority: {
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: '7px',
+      flexShrink: 0,
+      fontSize: '0.75rem',
+      fontWeight: 500,
+      whiteSpace: 'nowrap',
     },
     avatarBubble: {
       width: '34px',

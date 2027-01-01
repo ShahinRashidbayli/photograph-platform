@@ -9,7 +9,6 @@ import type { EnDashboard } from '../en/dashboard';
 export const dashboard: Record<keyof EnDashboard, string> = {
   // ── Dashboard overview ────────────────────────────────────────────────────
   'dashboard.welcome': 'Willkommen zurück, {name}',
-  'dashboard.planBadge': 'Tarif {plan}',
   'dashboard.subtitle': 'Hier ist Ihre Studio-Übersicht',
   'dashboard.clientSubtitle': 'Sehen Sie Ihre anstehenden Buchungen und Galerien.',
   'dashboard.viewPortfolio': 'Portfolio ansehen',

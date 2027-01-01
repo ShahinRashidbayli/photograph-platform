@@ -199,4 +199,53 @@ describe('DashboardPage', () => {
     expect(await screen.findByText('Maria Weber')).toBeInTheDocument();
     expect(await within(await tile('Bookings this month')).findByText('—')).toBeInTheDocument();
   });
+
+  // The priority is bars and a word, not a coloured pill: the word is what
+  // says High, Medium or Low to someone who cannot tell the colours apart.
+  it('names each recent lead’s priority in words', async () => {
+    const lead = (id: string, name: string, score: string, day: number) => ({
+      id,
+      name,
+      email: `${id}@example.de`,
+      message: '',
+      eventDate: null,
+      eventType: 'WEDDING',
+      budgetRange: '500_1000',
+      score,
+      status: 'NEW',
+      source: 'FORM',
+      createdAt: `2026-12-0${day}T10:00:00Z`,
+    });
+    server.use(
+      http.get('/api/leads', () =>
+        HttpResponse.json([
+          lead('l1', 'Sophie Wagner', 'HIGH', 3),
+          lead('l2', 'Felix Braun', 'MED', 2),
+          lead('l3', 'Mia Schulz', 'LOW', 1),
+        ])
+      )
+    );
+    renderWithProviders(<DashboardPage />, { lang: 'en' });
+
+    const row = async (name: string) => (await screen.findByText(name)).closest('a') as HTMLElement;
+    expect(within(await row('Sophie Wagner')).getByText('High')).toBeInTheDocument();
+    expect(within(await row('Felix Braun')).getByText('Medium')).toBeInTheDocument();
+    expect(within(await row('Mia Schulz')).getByText('Low')).toBeInTheDocument();
+  });
+
+  // An API built before the month's count existed answers without it; the
+  // tile printed "undefined".
+  it('shows a dash for this month when the summary has no count for it', async () => {
+    server.use(
+      http.get('/api/analytics/summary', () =>
+        HttpResponse.json({ year: 2027, bookedCents: 0, invoicedCents: 0, collectedCents: 0 })
+      )
+    );
+    renderWithProviders(<DashboardPage />, { lang: 'en' });
+
+    const thisMonth = await tile('Bookings this month');
+    expect(await within(await tile('Booked')).findByText('€0')).toBeInTheDocument();
+    expect(within(thisMonth).getByText('—')).toBeInTheDocument();
+    expect(within(thisMonth).queryByText('undefined')).not.toBeInTheDocument();
+  });
 });

@@ -55,8 +55,10 @@ export function SidebarLink({
         padding: '0 10px',
         marginBottom: '1px',
         borderRadius: '8px',
-        color: active ? c.text : c.textMuted,
-        opacity: locked || soon ? 0.55 : 1,
+        // Unavailable rows step down one text colour rather than fading: at
+        // 0.55 opacity the label and its "Soon" fell to about 2.4:1 on the
+        // dark sidebar, below AA. textSubtle still clears 4.5:1 in both themes.
+        color: active ? c.text : locked || soon ? c.textSubtle : c.textMuted,
         background: active ? c.primaryBg : 'transparent',
         textDecoration: 'none',
         fontWeight: active ? 550 : 450,

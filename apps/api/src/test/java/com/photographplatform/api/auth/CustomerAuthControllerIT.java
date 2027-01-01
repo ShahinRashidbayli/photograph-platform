@@ -244,7 +244,7 @@ class CustomerAuthControllerIT extends IntegrationTestBase {
     private ResponseEntity<AuthResponse> signInCustomer(String email, String subdomain) {
         reset(emailService);
         rest.postForEntity("/api/auth/customer/login-code/request",
-            new CustomerMagicLinkRequest(email, subdomain, null, null), Void.class);
+            new CustomerMagicLinkRequest(email, subdomain, null), Void.class);
         ResponseEntity<AuthResponse> verified = rest.postForEntity(
             "/api/auth/customer/login-code/verify",
             new CustomerLoginCodeVerifyRequest(email, subdomain, extractLoginCode()),

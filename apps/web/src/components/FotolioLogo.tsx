@@ -5,13 +5,10 @@ interface FotolioLogoProps {
   ariaLabel?: string;
 }
 
-// The badge is a mark beside the full name, not the name's first letter. It
-// used to be the "F" of "otolio", but the glyph sits left inside its tile, so
-// the tile's own empty right half split the word into "F otolio" at any gap.
 const LOGO_VARIANTS = {
-  brand: { icon: 24, text: 18, gap: 8 },
-  compact: { icon: 18, text: 15, gap: 6 },
-  hero: { icon: 40, text: 28, gap: 10 },
+  brand: { icon: 24, text: 18, gap: 4 },
+  compact: { icon: 18, text: 15, gap: 3 },
+  hero: { icon: 40, text: 28, gap: 6 },
 } as const;
 
 const THEME_MAP = {
@@ -21,13 +18,11 @@ const THEME_MAP = {
     text: '#111827',
     stroke: 'transparent',
   },
-  // A solid paper badge, the light one inverted. It used to be an 8% white
-  // tint, so on a dark ground the "F" floated with no tile around it.
   dark: {
-    badge: '#F6F1E9',
-    glyph: '#1C1A17',
+    badge: 'rgba(255, 255, 255, 0.08)',
+    glyph: '#FFFFFF',
     text: '#F3F4F6',
-    stroke: 'transparent',
+    stroke: 'rgba(255, 255, 255, 0.16)',
   },
 } as const;
 
@@ -86,7 +81,7 @@ export function FotolioLogo({
             textRendering: 'optimizeLegibility',
           }}
         >
-          Fotolio
+          otolio
         </span>
       )}
     </span>

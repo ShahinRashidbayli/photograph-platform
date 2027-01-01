@@ -53,8 +53,8 @@ paths:
   (left side of `AuthSplitLayout`) uses the landing faces and its `*accent*` word, as the
   step between landing and app — the form column stays Geist. The auth screens' primary
   action and links take the landing's orange as well (`accent` in `(auth)/auth.styles.ts`,
-  the same pair as `--lp-accent`), for the same reason; the rest of the form column stays
-  ink-on-paper. No uppercase/tracked eyebrow labels, no gradients, no glow
+  the same pair as `--lp-accent`), for the same reason, and so does the border of the open
+  half of the Studio / Client portal switch; the rest of the form column stays ink-on-paper. No uppercase/tracked eyebrow labels, no gradients, no glow
   shadows, weights ≤ 600. Hover/press come from `globals.css` classes (`ui-press`,
   `ui-btn-*`, `ui-row-hover` + `--ui-row-hover`), not `onMouseEnter`. A row that
   highlights on hover must be a link. Static style objects use `var(--ui-ink)` /

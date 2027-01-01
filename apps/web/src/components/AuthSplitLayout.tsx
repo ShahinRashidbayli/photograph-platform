@@ -45,8 +45,8 @@ interface AuthSplitLayoutProps {
   visualImage?: string;
   /**
    * Where the photo is anchored when the panel crops it (`background-position`).
-   * The default suits the default photo, whose photographer stands right of
-   * centre; a page passing its own `visualImage` passes the anchor for it.
+   * The default suits the default photo, whose photographer stands just right
+   * of its centre; a page passing its own `visualImage` passes the anchor for it.
    */
   visualPosition?: string;
   /** Max width of the centred form content. Register needs a touch more. */
@@ -56,7 +56,7 @@ interface AuthSplitLayoutProps {
 // Photography visuals for the brand panel, shipped in /public so they load with
 // no external request.
 // Credited, with the landing page's photographs, in `app/_landing/stock.ts`.
-const VISUAL_IMAGE = '/brand/auth-photographer-forest.webp';
+const VISUAL_IMAGE = '/brand/auth-photographer.webp';
 
 /**
  * "Your *studio*, …" → the starred word in the display face, the way the
@@ -82,7 +82,7 @@ export function AuthSplitLayout({
   visualTitle,
   visualSubtitle,
   visualImage = VISUAL_IMAGE,
-  visualPosition = '70% 30%',
+  visualPosition = '52% center',
   contentMaxWidth = 400,
 }: Readonly<AuthSplitLayoutProps>) {
   const { theme } = useThemeStore();

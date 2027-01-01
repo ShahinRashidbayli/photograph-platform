@@ -5,9 +5,8 @@
  * list, so replacing a file means replacing its entry too (or deleting it, for
  * a photograph of your own).
  *
- * All but one are Unsplash photographs from the years Unsplash published under
- * CC0, as mirrored on Wikimedia Commons (no API key, licence on record); the
- * exception, `authPhotographer`, is an AI-generated image (see its entry). The
+ * All of them are Unsplash photographs from the years Unsplash published under
+ * CC0, as mirrored on Wikimedia Commons (no API key, licence on record). The
  * first set came from Commons' general pool and looked like it: amateur frames
  * in a dozen colour casts. These were chosen as one body of work — soft, warm
  * light — and given one grade (warm, slightly desaturated, lifted blacks), so
@@ -113,17 +112,13 @@ export const STOCK = {
     source: `${COMMONS}Wedding_day_shoes_(Unsplash).jpg`,
   },
   // ── The sign-in pages' brand panel (components/AuthSplitLayout.tsx), credited here with the rest ───
-  // Not a photograph: an image generated with a Google AI tool (the original
-  // file carries Google's C2PA manifest, digital source type
-  // `trainedAlgorithmicMedia`). The WebP drops that manifest, so the Impressum
-  // says it instead — an AI image of a person should not pass as a photo.
   authPhotographer: {
-    src: '/brand/auth-photographer-forest.webp',
-    width: 896,
-    height: 1200,
-    by: 'KI-generiertes Bild',
-    licence: 'erstellt mit Google-KI',
-    source: 'Anmeldeseiten',
+    src: '/brand/auth-photographer.webp',
+    width: 1600,
+    height: 1067,
+    by: 'Evan Kirby',
+    licence: 'CC0',
+    source: `${COMMONS}Fall_photographer_(Unsplash).jpg`,
   },
   authClient: {
     src: '/brand/auth-client.webp',

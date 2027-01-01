@@ -259,7 +259,9 @@ function CustomerLoginInner() {
       setError(t('customerLogin.errorCodeFormat'));
       return;
     }
-    if (submittedCode.current === value) return;
+    // One check at a time: retyping the sixth digit while the server is still
+    // checking would otherwise send a second code before the first is answered.
+    if (verifying || submittedCode.current === value) return;
     submittedCode.current = value;
 
     setError('');

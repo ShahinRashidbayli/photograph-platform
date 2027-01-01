@@ -140,6 +140,28 @@ describe('CustomerLoginPage', () => {
         '222222',
       ]);
     });
+
+    it('sends no second code while the first is still being checked', async () => {
+      const user = setupUser();
+      let answer: (_res: unknown) => void = () => undefined;
+      mockedApi.post.mockImplementation((url: string) =>
+        url === '/api/auth/customer/login-code/verify'
+          ? (new Promise((resolve) => {
+              answer = resolve;
+            }) as never)
+          : Promise.resolve({ status: 204 } as never)
+      );
+      render();
+      await requestCode(user);
+
+      const field = await screen.findByLabelText('6-digit code');
+      await user.type(field, '123456');
+      await user.type(field, '{Backspace}7');
+      expect(verifyCalls()).toHaveLength(1);
+
+      await act(async () => answer({ status: 200, data: {} }));
+      await waitFor(() => expect(mockedNavigate).toHaveBeenCalledTimes(1));
+    });
   });
 
   /**

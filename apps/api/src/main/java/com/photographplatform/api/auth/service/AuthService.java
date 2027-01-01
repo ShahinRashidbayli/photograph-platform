@@ -373,11 +373,13 @@ public class AuthService {
     /**
      * Signs the user out on every device, this one included: every refresh
      * token dies and every access token issued so far is refused. The same two
-     * writes a password reset makes, without changing the password.
+     * writes a password reset makes, without changing the password — except that
+     * the refresh tokens are marked ended, not merely used (see
+     * {@link RefreshTokenRepository#endAllForUser}).
      */
     @Transactional
     public void logoutEverywhere(UUID userId, String ipAddress) {
-        refreshTokenRepository.invalidateAllForUser(userId);
+        refreshTokenRepository.endAllForUser(userId, OffsetDateTime.now(clock));
         sessionRevocation.revokeAllFor(userId);
         auditService.logQuietly("USER_LOGOUT_ALL_DEVICES", "USER", userId,
             SecurityUtils.currentTenantId(), userId, ipAddress);

@@ -204,6 +204,24 @@ class AuthControllerIT extends IntegrationTestBase {
         }
     }
 
+    /**
+     * A device still holding a token from before "sign out everywhere" must not
+     * take down the session the user opened afterwards (reuse detection would).
+     */
+    @Test
+    void aStaleDeviceAfterSigningOutEverywhereLeavesTheNewSessionAlone() {
+        register("Greta", "greta@test.com", "greta-foto");
+        ResponseEntity<AuthResponse> laptop = login("greta@test.com");
+        ResponseEntity<AuthResponse> phone = login("greta@test.com");
+        rest.exchange("/api/auth/logout-all", HttpMethod.POST,
+            new HttpEntity<>(writeHeaders(extractCookie(laptop, "access_token"))), Void.class);
+
+        ResponseEntity<AuthResponse> laptopAgain = login("greta@test.com");
+        assertThat(refresh(extractCookie(phone, "refresh_token"))).isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        assertThat(refresh(extractCookie(laptopAgain, "refresh_token"))).isEqualTo(HttpStatus.OK);
+    }
+
     /** Ending every session is not something an anonymous request gets to do. */
     @Test
     void signingOutOnAllDevicesNeedsASession() {

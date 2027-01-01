@@ -225,6 +225,10 @@ public abstract class IntegrationTestBase {
      * An account to mint a token for. A token whose user does not exist is
      * answered 401 before any role is looked at, so a test about roles needs
      * the row behind it.
+     *
+     * <p>A staff account is seeded as the studio's owner, and a studio has one
+     * owner ({@code uq_users_tenant_owner}): give each staff account its own
+     * {@link #seedTenant()}.
      */
     protected UUID seedAccount(UUID tenantId, String role) {
         UUID id = UUID.randomUUID();

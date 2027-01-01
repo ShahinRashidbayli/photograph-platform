@@ -7,7 +7,6 @@
 export const dashboard = {
   // ── Dashboard overview ────────────────────────────────────────────────────
   'dashboard.welcome': 'Welcome back, {name}',
-  'dashboard.planBadge': '{plan} Plan',
   'dashboard.subtitle': "Here's your studio overview",
   'dashboard.clientSubtitle': 'View your upcoming bookings and galleries.',
   'dashboard.viewPortfolio': 'View portfolio',

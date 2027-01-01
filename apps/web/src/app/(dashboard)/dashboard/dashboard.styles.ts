@@ -50,17 +50,6 @@ export const getDashboardStyles = (theme: DashboardTheme): Record<string, React.
       fontWeight: 450,
       fontFamily: fonts.mono,
     },
-    planBadge: {
-      display: 'inline-flex',
-      alignItems: 'center',
-      padding: '1px 8px',
-      borderRadius: '999px',
-      border: `1px solid ${c.border}`,
-      color: c.textMuted,
-      fontSize: '0.75rem',
-      fontWeight: 500,
-      lineHeight: 1.5,
-    },
     headerActions: {
       display: 'flex',
       gap: '8px',

@@ -58,14 +58,12 @@ public class CustomerAuthController {
         // The page's language: the code email is read right after asking for it.
         CustomerLanguage language = CustomerLanguage.fromCodeOrDefault(request.language());
         if (request.subdomain() == null || request.subdomain().isBlank()) {
-            service.requestLoginCodeByEmail(request.email(), request.fullName(), language,
-                ClientIp.from(httpRequest));
+            service.requestLoginCodeByEmail(request.email(), language, ClientIp.from(httpRequest));
             return;
         }
         service.requestLoginCode(
             request.subdomain(),
             request.email(),
-            request.fullName(),
             language,
             ClientIp.from(httpRequest)
         );

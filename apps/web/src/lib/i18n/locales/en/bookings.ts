@@ -249,6 +249,8 @@ export const bookings = {
   'requestSession.title': 'Request a session',
   'requestSession.subtitle':
     "Tell your photographer what you have in mind — they'll confirm the details and price.",
+  'requestSession.name': 'Your name *',
+  'requestSession.nameHelper': 'So your photographer knows who is asking. Asked once.',
   'requestSession.sessionType': 'Session type *',
   'requestSession.reply': 'Reply by email to {email}',
   'requestSession.budget': 'Budget range *',
@@ -264,6 +266,7 @@ export const bookings = {
   'requestSession.sentBody':
     'It is listed under “Your requests” until your photographer replies — by email, and here once the shoot is confirmed.',
   'requestSession.done': 'Done',
+  'requestSession.errName': 'Please enter your name.',
   'requestSession.errType': 'Please choose a session type.',
   'requestSession.errBudget': 'Please choose a budget range.',
   'requestSession.errDate': 'Please pick a preferred date.',

@@ -71,6 +71,7 @@ describe.each(['en', 'de'] as const)('a wrong sign-in code (%s)', (lang) => {
 
     await user.type(screen.getByLabelText(copy.email), 'maria@example.test');
     await user.click(screen.getByRole('button', { name: copy.send }));
+    // The sixth digit submits; pressing the button as well must not ask twice.
     await user.type(await screen.findByLabelText(copy.code), '123456');
     await user.click(screen.getByRole('button', { name: copy.submit }));
 

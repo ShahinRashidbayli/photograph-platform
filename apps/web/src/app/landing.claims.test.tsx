@@ -146,13 +146,28 @@ describe('the page carries no photo credits', () => {
 });
 
 describe('the sample booking tells one story', () => {
-  it('counts the same delivered photos in the gallery step and the gallery', () => {
-    asLocale('en');
+  // The contract on the phone names the fee and the deposit the next step
+  // shows as invoiced and received.
+  it.each([
+    ['en', '€2,400', '€480'],
+    ['de', '2.400 €', '480 €'],
+  ] as const)('agrees on the fee and the deposit across the steps (%s)', (lang, fee, deposit) => {
+    asLocale(lang);
     const { container } = render(<LandingPage />);
-    const counts = [...(container.textContent ?? '').matchAll(/([\d,]+) photos/g)].map((m) => m[1]);
-    expect(counts.length).toBeGreaterThanOrEqual(2);
-    expect(new Set(counts).size).toBe(1);
-    expect(container.textContent).not.toMatch(/\bnext\b/);
+    const text = (id: string) =>
+      (container.querySelector(id)?.textContent ?? '').replace(/\u00a0/g, ' ');
+    for (const step of ['#step-contract', '#step-payment']) {
+      expect(text(step)).toContain(fee);
+      expect(text(step)).toContain(deposit);
+    }
+  });
+
+  it('opens the gallery at the link the client gets', () => {
+    asLocale('en');
+    render(<LandingPage />);
+    const link = 'studio-berg.fotolio.app/g/lena-kaan';
+    expect(document.querySelector('#galleries .lp-browser')).toHaveTextContent(link);
+    expect(document.querySelector('.lp-link')).toHaveTextContent(link);
   });
 
   it('describes the gallery photographs in the page language', () => {

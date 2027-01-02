@@ -1,39 +1,48 @@
 'use client';
 
-import Image from 'next/image';
+import { Icon } from '@/components/Icon';
 import { useTranslation } from '@/lib/i18n';
-import { STOCK } from './stock';
+import { SAMPLE } from './mock';
+import { Avatar, IconTile } from './parts';
 
 /**
- * What the photographer's client gets, beside one photograph. Two lines of
- * its own: the FAQ further down answers the same questions as questions, and
- * the languages line sits in the German-market sheet right after it.
+ * What the photographer's client gets: a link. The link is the picture, the
+ * same one the gallery step shows in its address bar. Two lines of its own:
+ * the FAQ further down answers the same questions as questions.
  */
 export function ClientSide() {
   const { t } = useTranslation();
   return (
     <section className="lp-client" data-tone="theme" aria-labelledby="lp-client-title">
-      <div className="lp-wrap lp-client-grid">
-        <div className="lp-client-photo">
-          <Image
-            src={STOCK.veil.src}
-            alt={t('landing.gallery.alt.veil')}
-            fill
-            sizes="(max-width: 960px) 100vw, 40vw"
-          />
-        </div>
-        <div className="lp-client-copy">
+      <div className="lp-wrap">
+        <div className="lp-client-card">
           <h2 id="lp-client-title" className="lp-h2">
             {t('landing.client.title')}
             <em>{t('landing.client.titleEm')}</em>
           </h2>
+          <div className="lp-link" aria-hidden="true">
+            <Avatar name={SAMPLE.couple} />
+            <span>
+              {SAMPLE.galleryHost}
+              <b>{SAMPLE.galleryPath}</b>
+            </span>
+            <i>
+              <Icon name="arrow-right" size={20} />
+            </i>
+          </div>
           <dl className="lp-client-list">
             <div>
-              <dt>{t('landing.gallery.linkTitle')}</dt>
+              <dt>
+                <IconTile name="globe" />
+                {t('landing.gallery.linkTitle')}
+              </dt>
               <dd>{t('landing.client.linkText')}</dd>
             </div>
             <div>
-              <dt>{t('landing.gallery.retentionTitle')}</dt>
+              <dt>
+                <IconTile name="calendar" />
+                {t('landing.gallery.retentionTitle')}
+              </dt>
               <dd>{t('landing.client.retentionText')}</dd>
             </div>
           </dl>

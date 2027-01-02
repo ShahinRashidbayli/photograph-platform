@@ -52,27 +52,32 @@ paths:
   (`app/p/`) only, never in the app or auth screens. One exception: the auth brand panel
   (left side of `AuthSplitLayout`) uses the landing faces and its `*accent*` word, as the
   step between landing and app — the form column stays Geist. The auth screens' primary
-  action and links take the landing's orange as well (`accent` in `(auth)/auth.styles.ts`,
-  the same pair as `--lp-accent`), for the same reason, and so does the border of the open
+  action and links take the landing's orange as well (`accent` in `(auth)/auth.styles.ts`;
+  light is `--lp-accent`, dark a softer shade of it), for the same reason, and so does the border of the open
   half of the Studio / Client portal switch; the rest of the form column stays ink-on-paper. No uppercase/tracked eyebrow labels, no gradients, no glow
   shadows, weights ≤ 600. Hover/press come from `globals.css` classes (`ui-press`,
   `ui-btn-*`, `ui-row-hover` + `--ui-row-hover`), not `onMouseEnter`. A row that
   highlights on hover must be a link. Static style objects use `var(--ui-ink)` /
   `var(--ui-paper)`.
 - **Landing page** (`app/LandingPage.tsx` + `app/_landing/*`) is the one exception: its own
-  palette (warm light grey with white surfaces, warm charcoal in dark, ink text, one
-  burnt orange accent for the asks, the italic halves of headings and the step numbers)
-  as `--lp-*` vars and `.lp-*` classes in `globals.css`, a faint fixed dot grid behind
-  the page (none in the footer), and its own faces (`_landing/fonts.ts`, route-scoped;
-  Cormorant with its real italic for headings). The product pictures follow the theme.
+  palette as `--lp-*` vars and `.lp-*` classes in `globals.css` (neutral light grey with
+  white surfaces, charcoal in dark, ink text) and its own faces (`_landing/fonts.ts`,
+  route-scoped). Headings are Host Grotesk 500, large and tight, their second half
+  (`<em>`) in grey, never italic. Asks are pills: ink on light and white on dark
+  (`.lp-btn-ink`), or white with an orange arrow where they are large and on a dark ground
+  (`.lp-ask`). Orange is for details only: `--lp-orange` for marks in both themes,
+  `--lp-accent` where it is text. Photographs are the hero, the gallery and the closing
+  band; everything between is told with the product's own screens, an icon per step
+  (`IconTile`) and clients' initials (`Avatar`), and never repeats a hero photograph.
+  The product pictures follow the theme.
   The hero is a full-window photograph per kind of shoot (`_landing/scenes.ts`, the
-  request form's own kinds), the kind in giant Host Grotesk letters behind the cut-out
-  subject, its own orange (`--lp-orange`) in details only; the scenes take turns on a CSS
-  animation, with a pause button, and stand still under reduced motion. Each band declares
-  `data-tone`: the nav, every section and the footer follow the theme (`theme`); the two
-  photographs, the hero and the closing band, are dark in both (`dark`), and so is the bar
-  while it is over the hero (`data-scrolled='false'`). The auth brand panel (no `data-tone`) is dark in
-  both too. The light look keys off that attribute and `html[data-theme]`, never the
+  request form's own kinds), the kind in giant letters behind the cut-out subject; the
+  scenes take turns on a CSS animation, with a pause button, and stand still under reduced
+  motion. Each band declares `data-tone`: the nav, every section and the footer follow the
+  theme (`theme`); the two photographs, the hero and the closing band, are dark in both
+  (`dark`), and so is the bar while it is over the hero (`data-scrolled='false'`). The auth
+  brand panel (no `data-tone`) is dark in both too, and keeps the landing's former serif
+  (Cormorant). The light look keys off that attribute and `html[data-theme]`, never the
   theme store (the server renders the store's light default, so a dark first paint would
   be wrong until hydration); what differs by theme beyond colour — the logo — is in the
   markup twice, marked `data-theme-only`. `landing.claims.test.tsx`

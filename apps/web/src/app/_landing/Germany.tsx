@@ -3,7 +3,7 @@
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
 
 /**
- * The German market's four terms, as a sheet beside the heading. Each line is
+ * The German market's four terms, set as the page's biggest type. Each line is
  * a claim the product backs today (see the dictionary); none says more than
  * the feature does, so no "legally binding" and no certification.
  */
@@ -22,8 +22,8 @@ export function Germany() {
   const { t } = useTranslation();
   return (
     <section className="lp-germany" data-tone="theme" aria-labelledby="lp-de-title">
-      <div className="lp-wrap lp-de-grid">
-        <h2 id="lp-de-title" className="lp-de-title">
+      <div className="lp-wrap">
+        <h2 id="lp-de-title" className="lp-h2">
           {t('landing.de.title')}
         </h2>
         <dl className="lp-de">
@@ -34,7 +34,7 @@ export function Germany() {
                 <span className="lp-de-term" aria-hidden="true">
                   {r.term}
                 </span>
-                {t(r.title)}
+                <span>{t(r.title)}</span>
               </dt>
               <dd>{t(r.text)}</dd>
             </div>

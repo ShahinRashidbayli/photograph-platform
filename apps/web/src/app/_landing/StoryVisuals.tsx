@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { Icon } from '@/components/Icon';
 import { INTL_LOCALE, useTranslation, type TranslationKey } from '@/lib/i18n';
 import { CONTRACTS, INVOICES, LEADS, PAYMENTS, PAYMENTS_RECEIVED_CENTS, SAMPLE } from './mock';
-import { Chip } from './parts';
+import { Avatar, Chip } from './parts';
 import { STOCK, type StockPhoto } from './stock';
 
 /**
@@ -28,23 +28,24 @@ export function EnquiryVisual() {
         </span>
       </div>
       <ul className="lp-leads" aria-hidden="true">
-        {[...LEADS]
-          .sort((a, b) => b.score - a.score)
-          .map((l) => (
-            <li key={l.name}>
-              <div>
+        {LEADS.map((l, i) => (
+          <li key={l.name}>
+            <div className="lp-person">
+              <Avatar name={l.name} lead={i === 0} />
+              <span>
                 <b>{l.name}</b>
-                <span>
+                <span className="lp-muted">
                   {t(l.typeKey)} ·{' '}
                   {l.date ? format.dayMonth(l.date) : t('landing.product.dateOpen')}
                 </span>
-              </div>
-              <div className="lp-score">
-                <i style={{ ['--s' as string]: l.score / 100 }} />
-                <span className="lp-mono">{l.score}</span>
-              </div>
-            </li>
-          ))}
+              </span>
+            </div>
+            <div className="lp-score">
+              <i style={{ ['--s' as string]: l.score / 100 }} />
+              <span className="lp-mono">{l.score}</span>
+            </div>
+          </li>
+        ))}
       </ul>
       <div className="lp-panel-foot" aria-hidden="true">
         <span className="lp-ui-btn lp-ui-btn-ink">{t('landing.product.convert')}</span>
@@ -81,13 +82,6 @@ export function BookingVisual() {
     )
   );
   const month = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(first);
-  const when = new Intl.DateTimeFormat(locale, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(shoot);
 
   return (
     <figure className="lp-month lp-ui" aria-label={t('landing.story.calendarAria', { month })}>
@@ -123,20 +117,31 @@ export function BookingVisual() {
           );
         })}
       </div>
-      <div className="lp-pop lp-ui" aria-hidden="true">
-        <span className="lp-pop-k">{t('landing.story.enquiryAccepted')}</span>
-        <b>
-          {SAMPLE.couple} · {t('landing.mock.type.wedding')}
-        </b>
-        <span className="lp-num">{when}</span>
-      </div>
     </figure>
   );
 }
 
-/** Step 3: the contract as the client signs it on a phone, and the list it lands in. */
+/**
+ * Step 3: the contract as the client signs it on a phone, and the list it
+ * lands in. Its terms are the sample booking's own: the date the calendar
+ * shows, the fee on the invoice and the deposit that came in.
+ */
 export function ContractVisual() {
-  const { t } = useTranslation();
+  const { t, format } = useTranslation();
+  const terms: [TranslationKey, string][] = [
+    [
+      'landing.story.termService',
+      t('landing.story.termServiceText', { date: format.dateTime(SAMPLE.shootAt) }),
+    ],
+    [
+      'landing.story.termFee',
+      t('landing.story.termFeeText', {
+        fee: format.eur(SAMPLE.feeCents),
+        deposit: format.eur(SAMPLE.depositCents),
+      }),
+    ],
+    ['landing.story.termPictures', t('landing.story.termPicturesText')],
+  ];
   return (
     <figure className="lp-phone-row" aria-label={t('landing.product.contractsTitle')}>
       <div className="lp-phone" aria-hidden="true">
@@ -144,11 +149,14 @@ export function ContractVisual() {
         <div className="lp-phone-screen">
           <span className="lp-phone-from">{t('contracts.sign.from', { name: SAMPLE.studio })}</span>
           <b className="lp-phone-title">{t('landing.product.contractWedding')}</b>
-          <div className="lp-phone-lines">
-            {[100, 100, 70, 0, 100, 92, 100, 64, 0, 100, 86, 100, 58].map((w, i) =>
-              w ? <i key={i} style={{ width: `${w}%` }} /> : <br key={i} />
-            )}
-          </div>
+          <dl className="lp-terms">
+            {terms.map(([key, text]) => (
+              <div key={key}>
+                <dt>{t(key)}</dt>
+                <dd>{text}</dd>
+              </div>
+            ))}
+          </dl>
           <div className="lp-phone-sign">
             <span>{t('contracts.sign.heading')}</span>
             <span className="lp-phone-label">{t('contracts.sign.nameLabel')}</span>
@@ -162,11 +170,14 @@ export function ContractVisual() {
         </div>
       </div>
       <div className="lp-contract-list lp-ui" aria-hidden="true">
-        {CONTRACTS.map((c) => (
+        {CONTRACTS.map((c, i) => (
           <div key={c.name}>
-            <span>
-              <b>{c.name}</b>
-              <span className="lp-muted">{t(c.contractKey)}</span>
+            <span className="lp-person">
+              <Avatar name={c.name} lead={i === 0} />
+              <span>
+                <b>{c.name}</b>
+                <span className="lp-muted">{t(c.contractKey)}</span>
+              </span>
             </span>
             <Chip tone={c.tone}>{t(c.statusKey)}</Chip>
           </div>
@@ -189,11 +200,14 @@ export function PaymentVisual() {
           </span>
         </div>
         <ul className="lp-rows">
-          {PAYMENTS.map((p) => (
+          {PAYMENTS.map((p, i) => (
             <li key={`${p.name}-${p.typeKey}`}>
-              <span>
-                <b>{p.name}</b>
-                <span className="lp-muted">{t(p.typeKey)}</span>
+              <span className="lp-person">
+                <Avatar name={p.name} lead={i === 0} />
+                <span>
+                  <b>{p.name}</b>
+                  <span className="lp-muted">{t(p.typeKey)}</span>
+                </span>
               </span>
               <span className="lp-num">{format.eur(p.amountCents)}</span>
               <Chip tone={p.tone}>
@@ -203,13 +217,13 @@ export function PaymentVisual() {
           ))}
         </ul>
       </div>
-      <div className="lp-panel lp-panel-offset lp-ui" aria-hidden="true">
+      <div className="lp-panel lp-ui" aria-hidden="true">
         <div className="lp-panel-head">
           <b>{t('landing.product.invoicesTitle')}</b>
           <span className="lp-ui-btn">{t('landing.product.newInvoice')}</span>
         </div>
         <ul className="lp-rows">
-          {INVOICES.slice(0, 3).map((inv) => (
+          {INVOICES.slice(0, 2).map((inv) => (
             <li key={inv.number}>
               <span>
                 <b className="lp-mono">{inv.number}</b>
@@ -248,7 +262,10 @@ export function GalleryVisual() {
         <span />
         <span />
         <span />
-        <em>studio-berg.fotolio.app/g/lena-kaan</em>
+        <em>
+          {SAMPLE.galleryHost}
+          {SAMPLE.galleryPath}
+        </em>
       </div>
       <div className="lp-gallery-cover">
         <Image src={STOCK.field.src} alt="" fill sizes="(max-width: 960px) 100vw, 60vw" />

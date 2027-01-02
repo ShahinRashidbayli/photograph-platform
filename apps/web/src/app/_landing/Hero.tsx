@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { useTranslation } from '@/lib/i18n';
 import { HERO_CTA_ID } from './Nav';
+import { AskArrow } from './parts';
 import { SCENES, type Scene } from './scenes';
 
 /** The scene's numbers as the custom properties `.lp-scene` and `.lp-note` read. */
@@ -165,11 +166,9 @@ export function Hero() {
         </h1>
         <p>{t('landing.hero.lede')}</p>
         <div className="lp-hero-actions">
-          <Link id={HERO_CTA_ID} href="/register" className="lp-hero-ask">
+          <Link id={HERO_CTA_ID} href="/register" className="lp-ask">
             {t('landing.hero.ctaPrimary')}
-            <span>
-              <Icon name="arrow-right" size={17} strokeWidth={2} />
-            </span>
+            <AskArrow />
           </Link>
           <a href="#product" className="lp-hero-more">
             {t('landing.hero.ctaSecondary')}

@@ -151,6 +151,7 @@ export const STOCK = {
     licence: 'CC0',
     source: `${COMMONS}Wedding_Day_(Unsplash).jpg`,
   },
+  // As above: for the demo seed only.
   veil: {
     src: '/landing/stock/g-veil.webp',
     width: 900,

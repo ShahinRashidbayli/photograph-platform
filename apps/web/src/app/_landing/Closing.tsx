@@ -2,17 +2,16 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { Icon } from '@/components/Icon';
 import { useTranslation } from '@/lib/i18n';
 import { LandingLogo, SECTIONS } from './Nav';
+import { AskArrow } from './parts';
 import { STOCK } from './stock';
 
 /**
  * The last ask over one photograph, then a quiet footer.
  *
  * The band is dark in both themes: the words sit on the photograph under a
- * scrim, whatever the page around it is. The footer follows the theme and
- * carries no dot grid, so the page ends on plain ground.
+ * scrim, whatever the page around it is. The footer follows the theme.
  */
 export function Closing() {
   const { t } = useTranslation();
@@ -22,14 +21,14 @@ export function Closing() {
     <>
       <section className="lp-close" data-tone="dark" aria-labelledby="lp-close-title">
         <Image src={STOCK.sparks.src} alt="" fill sizes="100vw" />
-        <div className="lp-close-inner">
+        <div className="lp-wrap lp-close-inner">
           <h2 id="lp-close-title">{t('landing.close.title')}</h2>
           <p>{t('landing.close.text')}</p>
           {/* One ask: pricing sits directly above, so a "See pricing" here
               only sent people back up. */}
-          <Link href="/register" className="lp-btn lp-btn-paper">
+          <Link href="/register" className="lp-ask">
             {t('landing.close.cta')}
-            <Icon name="arrow-right" size={16} strokeWidth={1.75} />
+            <AskArrow />
           </Link>
         </div>
       </section>

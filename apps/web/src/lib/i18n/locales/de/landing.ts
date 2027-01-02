@@ -94,7 +94,6 @@ export const landing: Record<keyof EnLanding, string> = {
   'landing.gallery.alt.dress': 'Seine Hand auf dem Rücken ihres Kleides',
   'landing.gallery.alt.shoes': 'Ihre Schuhe, wartend auf dem Sessel',
   'landing.gallery.alt.bouquet': 'Hand in Hand neben dem Brautstrauß',
-  'landing.gallery.alt.veil': 'Unter dem Schleier, im Torbogen',
   'landing.gallery.alt.steps': 'Ihre Schuhe auf dem Holzsteg',
   'landing.gallery.meta': '{count} Fotos · Online bis {date}',
   'landing.gallery.downloadAll': 'Alle herunterladen',
@@ -112,7 +111,6 @@ export const landing: Record<keyof EnLanding, string> = {
   'landing.flow.paymentTitle': 'Zahlung',
   'landing.flow.paymentData': '{amount} eingegangen',
   'landing.flow.galleryTitle': 'Galerie',
-  'landing.flow.galleryData': '{count} Fotos ausgeliefert',
 
   // ── Die fünf Schritte als Kapitel ────────────────────────────────────────
   'landing.story.enquiryHead': 'Die guten Anfragen ',
@@ -130,7 +128,13 @@ export const landing: Record<keyof EnLanding, string> = {
   'landing.story.calendarAria': 'Kalender, {month}',
   'landing.story.month': 'Monat',
   'landing.story.week': 'Woche',
-  'landing.story.enquiryAccepted': 'Anfrage angenommen',
+  // The sample contract on the phone: a summary, never a template to copy.
+  'landing.story.termService': '§\u00a01 Leistung',
+  'landing.story.termServiceText': 'Fotografische Begleitung der Hochzeit am {date} Uhr.',
+  'landing.story.termFee': '§\u00a02 Honorar',
+  'landing.story.termFeeText': '{fee}, davon {deposit} als Anzahlung.',
+  'landing.story.termPictures': '§\u00a03 Bilder',
+  'landing.story.termPicturesText': 'Übergabe als Online-Galerie zum Herunterladen.',
   'landing.client.title': 'Für Ihre Kunden: ',
   'landing.client.titleEm': 'ein Link, kein Konto.',
   // Its own copy, not the FAQ's answers: those open with "Nein." to a

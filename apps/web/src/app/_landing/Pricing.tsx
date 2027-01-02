@@ -6,6 +6,7 @@ import { ComingSoon } from '@/components/ComingSoon';
 import { Icon } from '@/components/Icon';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
 import { PLAN_TIERS } from '@/lib/plans';
+import { AskArrow } from './parts';
 
 /** "Everything in Starter" heads its plan's list instead of being one of its rows. */
 const INHERITS = new Set<TranslationKey>([
@@ -17,7 +18,7 @@ const INHERITS = new Set<TranslationKey>([
  * The plans, from `PLAN_TIERS` — the same array the in-app Plan panel reads, so
  * the price that sold a plan and the price shown after signing up cannot drift.
  *
- * Three columns on one grid: each plan's name, price, button and list sit on
+ * Three cards on one grid: each plan's name, price, button and list sit on
  * shared lines (subgrid), whatever wraps, so the three read across as a table
  * without being one.
  */
@@ -153,9 +154,10 @@ export function Pricing() {
                     the one picked and checkout preselects the same period. */}
                 <Link
                   href={`/register?plan=${plan.id}&period=${yearly ? 'yearly' : 'monthly'}`}
-                  className={`lp-btn lp-btn-block ${plan.highlighted ? 'lp-btn-accent' : 'lp-btn-line'}`}
+                  className={plan.highlighted ? 'lp-ask' : 'lp-btn lp-btn-block lp-btn-line'}
                 >
                   {t('landing.pricing.choose', { plan: plan.tier })}
+                  {plan.highlighted && <AskArrow />}
                 </Link>
                 <div className="lp-plan-feats">
                   {inherits && <p>{t(inherits.labelKey)}</p>}

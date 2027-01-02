@@ -21,7 +21,7 @@ export const getAuthStyles = (theme: Theme) => {
   // The landing's orange (`--lp-accent`, #340; a softer shade of it in dark),
   // so the sign-in's one action and its links stay in the landing's colour. Light uses the
   // darker shade because it is also link text there (5.9:1 on the page);
-  // dark carries dark text on the fill, as the landing's buttons do.
+  // dark carries dark text on the fill, as the landing's orange marks do.
   const accent = isDark ? '#E58457' : '#A8431A';
   const accentHover = isDark ? '#EC9A74' : '#923A16';
   const onAccent = isDark ? '#161513' : '#FFFFFF';

@@ -184,9 +184,9 @@ textarea::placeholder {
 
 /* The form column scrolls inside itself so the brand panel beside it stays put
    on a short desktop window. */
-/* The auth brand panel's one accent word: the landing's display face, in the
-   landing's orange for a dark ground (`--lp-accent`, #340), so the step from
-   the landing to sign-in keeps one accent (see AuthSplitLayout's `withAccent`). */
+/* The auth brand panel's one accent word: the landing's former display face
+   (Cormorant), in the landing's orange for a dark ground, so the step from the
+   landing to sign-in keeps one accent (see AuthSplitLayout's `withAccent`). */
 .auth-visual-accent {
   font-family: var(--font-lp-display), Georgia, serif;
   font-style: italic;

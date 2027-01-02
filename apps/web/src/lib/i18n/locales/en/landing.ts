@@ -120,7 +120,7 @@ export const landing = {
   'landing.flow.galleryTitle': 'Gallery',
 
   // ── The five steps as chapters ───────────────────────────────────────────
-  // Each heading is two halves, the second set in italic.
+  // Each heading is two halves, the second set in grey.
   'landing.story.enquiryHead': 'The good enquiries ',
   'landing.story.enquiryHeadEm': 'first.',
   // Not "the date books itself": there is no availability or slot model. The

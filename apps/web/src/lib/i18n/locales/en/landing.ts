@@ -32,21 +32,17 @@ export const landing = {
 
   // ── Hero ─────────────────────────────────────────────────────────────────
   'landing.hero.title1': 'Run the business.',
-  'landing.hero.title2pre': 'Keep the ',
-  'landing.hero.title2accent': 'craft',
+  'landing.hero.title2': 'Keep the craft.',
   'landing.hero.lede':
     'Fotolio takes every shoot from the first enquiry to the delivered gallery — so you stay behind the camera.',
   'landing.hero.ctaPrimary': 'Start 14-day free trial',
   'landing.hero.ctaSecondary': 'See the product',
   // The button already says 14 days, so the note does not.
   'landing.hero.note': 'No credit card. Cancel any time.',
-  'landing.hero.artAria':
-    'Studio Berg’s booking page with a wedding enquiry filled in, and its steps through to the delivered gallery',
-  // The studio's booking page in the hero. Its labels are the real form's
-  // `request.*` keys (leads.ts); only the sample content lives here.
-  'landing.book.tagline': 'Wedding & family photography',
-  'landing.book.messageValue':
-    'Registry office in the morning, then a garden party with about 60 guests.',
+  // The strip at the foot of the hero: one scene per kind of shoot.
+  'landing.hero.kinds': 'Kinds of shoot',
+  'landing.hero.pause': 'Pause',
+  'landing.hero.play': 'Play',
 
   // ── Sample data shared by the previews ───────────────────────────────────
   'landing.mock.nav.leads': 'Leads',

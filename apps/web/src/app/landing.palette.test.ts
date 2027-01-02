@@ -100,7 +100,6 @@ const PAIRS: Pair[] = [
   ['accent', 'bg', TEXT, 'the step numbers and the italic accent'],
   ['accent', 'surface', TEXT, 'the recommended plan’s flag'],
   ['on-accent', 'accent', TEXT, 'the accent button'],
-  ['green', 'band', TEXT, 'the ticks at the foot of the hero’s window'],
   ['bg', 'text', TEXT, 'an ink button inside a picture'],
   ...['green', 'amber', 'grey'].map((tone): Pair => [tone, `${tone}-bg`, TEXT, 'a status chip']),
 ];
@@ -125,6 +124,22 @@ describe.each([
     const line = parse(value(tokens, 'line'));
     const ground = parse(value(tokens, 'bg'));
     expect(contrast(over(dot, ground), ground)).toBeLessThan(contrast(line, ground));
+  });
+});
+
+// The hero is dark in both themes, on tokens of its own. Words over the
+// photographs themselves are measured in a browser, not here; these are the
+// pairs the tokens promise.
+describe('the hero’s palette', () => {
+  const hero = declarations(".lp-hero,\n.lp-nav[data-scrolled='false']");
+  it.each([
+    ['text', 'bg', TEXT, 'the words where the photograph has faded out'],
+    ['bg', 'orange', TEXT, 'the arrow on the ask'],
+    ['accent', 'bg', RING, 'the focus ring and the clock'],
+  ] as Pair[])('%s on %s meets %s:1 (%s)', (fg, ground, floor) => {
+    expect(contrast(parse(value(hero, fg)), parse(value(hero, ground)))).toBeGreaterThanOrEqual(
+      floor
+    );
   });
 });
 

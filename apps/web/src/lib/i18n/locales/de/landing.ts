@@ -27,17 +27,16 @@ export const landing: Record<keyof EnLanding, string> = {
 
   // ── Hero ─────────────────────────────────────────────────────────────────
   'landing.hero.title1': 'Führen Sie Ihr Business.',
-  'landing.hero.title2pre': 'Bewahren Sie Ihr ',
-  'landing.hero.title2accent': 'Handwerk',
+  'landing.hero.title2': 'Bewahren Sie Ihr Handwerk.',
   'landing.hero.lede':
     'Fotolio führt jedes Shooting von der ersten Anfrage bis zur ausgelieferten Galerie — damit Sie hinter der Kamera bleiben.',
   'landing.hero.ctaPrimary': '14 Tage kostenlos testen',
   'landing.hero.ctaSecondary': 'Produkt ansehen',
   'landing.hero.note': 'Keine Kreditkarte. Jederzeit kündbar.',
-  'landing.hero.artAria':
-    'Die Buchungsseite von Studio Berg mit einer ausgefüllten Hochzeitsanfrage und den Schritten bis zur gelieferten Galerie',
-  'landing.book.tagline': 'Hochzeits- & Familienfotografie',
-  'landing.book.messageValue': 'Standesamt am Vormittag, danach Gartenfeier mit etwa 60 Gästen.',
+  // The strip at the foot of the hero: one scene per kind of shoot.
+  'landing.hero.kinds': 'Arten von Shootings',
+  'landing.hero.pause': 'Anhalten',
+  'landing.hero.play': 'Abspielen',
 
   // ── Beispieldaten ────────────────────────────────────────────────────────
   'landing.mock.nav.leads': 'Leads',

@@ -999,10 +999,11 @@ html .lp-root .lp-nav[data-scrolled='false'] [data-theme-only='dark'] {
   pointer-events: auto;
 }
 .lp-hero-copy h1 {
-  font-size: clamp(1.5rem, 2.1vw, 2.1rem);
+  max-width: 34rem;
+  font-size: clamp(1.6rem, 2.7vw, 2.75rem);
   font-weight: 500;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
 }
 .lp-hero-copy p {
   margin-top: 12px;
@@ -2185,6 +2186,8 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
   }
   /* The photograph fills the top of the window, the words sit under it. */
   .lp-hero {
+    /* A short phone scrolls a little: squeezed, the word met the bar or the headline. */
+    height: max(100svh, 760px);
     --stage-h: 74cqh;
     --subject-at: 50cqw;
     --head-at: 24cqh;
@@ -2242,13 +2245,30 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
   .lp-kind span {
     display: none;
   }
+  .lp-kind:has(+ .lp-play) {
+    margin-right: 32px;
+  }
+  /* A label that runs on fades out at the edge: cut hard, "Business" read as
+     "Bu". */
+  .lp-kinds::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 48px;
+    background: linear-gradient(to right, rgba(18, 18, 18, 0), #121212 48px);
+    pointer-events: none;
+  }
+  /* Wide enough to lie under the pause button, where there is one. */
+  @media (prefers-reduced-motion: no-preference) {
+    .lp-kinds::after {
+      width: 112px;
+    }
+  }
   .lp-play {
     position: sticky;
+    z-index: 1;
     right: 0;
     flex: none;
-    box-shadow:
-      0 0 0 10px #121212,
-      28px 0 0 14px #121212;
   }
   .lp-de-grid {
     row-gap: 28px;

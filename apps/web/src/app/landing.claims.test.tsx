@@ -1,6 +1,9 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { existsSync } from 'fs';
+import { join } from 'path';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import LandingPage from './LandingPage';
+import { SCENES } from './_landing/scenes';
 import { PLAN_TIERS } from '@/lib/plans';
 import { useLangStore } from '@/store/langStore';
 import { useThemeStore, type Theme } from '@/store/themeStore';
@@ -342,46 +345,94 @@ describe('the hero', () => {
   // "Run the business." / "Führen Sie Ihr Business."
   const heroOf = () => screen.getByRole('region', { name: /business/i });
 
-  // It pictured a dashboard with four euro amounts and a revenue chart, which
-  // read as accounting software. Money belongs in the payment step, where the
-  // feature is money.
-  it.each(['en', 'de'] as const)('shows no amounts of money (%s)', (lang) => {
-    asLocale(lang);
-    render(<LandingPage />);
-    expect(heroOf().textContent).not.toMatch(/€/);
-  });
+  const strip = (name: string) => within(heroOf()).getByRole('group', { name });
+  const open = (name: string) =>
+    within(strip(name))
+      .getAllByRole('button')
+      .filter((b) => b.getAttribute('aria-pressed') === 'true')
+      .map((b) => b.querySelector('strong')?.textContent);
 
-  it('pictures the client’s booking page in the page language', () => {
-    asLocale('de');
-    render(<LandingPage />);
-    expect(within(heroOf()).getByText('Shooting anfragen')).toBeInTheDocument();
-    expect(within(heroOf()).getByText('Anfrage senden')).toBeInTheDocument();
-  });
-
-  // The headline promises enquiry to gallery; the picture showed only the form.
+  // A first screen about one kind of shoot told every other photographer the
+  // product was for somebody else. These are the request form's own kinds.
   it.each([
     [
       'en',
-      ['Enquiry accepted', 'Contract signed', 'Deposit paid', 'Gallery delivered'],
-      /no credit card/i,
+      'Kinds of shoot',
+      ['Wedding', 'Portrait', 'Family', 'Newborn', 'Corporate', 'Engagement'],
     ],
     [
       'de',
-      ['Anfrage angenommen', 'Vertrag unterschrieben', 'Anzahlung bezahlt', 'Galerie geliefert'],
-      /keine kreditkarte/i,
+      'Arten von Shootings',
+      ['Hochzeit', 'Portrait', 'Familie', 'Neugeborene', 'Business', 'Verlobung'],
     ],
-  ] as const)(
-    'follows the enquiry to the gallery, and names the terms (%s)',
-    (lang, steps, note) => {
-      asLocale(lang);
-      render(<LandingPage />);
-      const shown = steps.map((step) => within(heroOf()).getByText(step));
-      shown.slice(1).forEach((el, i) => {
-        expect(shown[i].compareDocumentPosition(el)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-      });
-      expect(within(heroOf()).getByText(note)).toBeInTheDocument();
+  ] as const)('offers every kind of shoot, a wedding first (%s)', (lang, name, kinds) => {
+    asLocale(lang);
+    render(<LandingPage />);
+    const shown = [...strip(name).querySelectorAll('[aria-pressed] strong')];
+    expect(shown.map((el) => el.textContent)).toEqual(kinds);
+    expect(open(name)).toEqual([kinds[0]]);
+  });
+
+  // It once pictured a dashboard with four euro amounts and a revenue chart,
+  // which read as accounting software. One deposit, on the one booking shown,
+  // is a fact about the shoot.
+  it.each(['en', 'de'] as const)('shows one amount of money, the deposit (%s)', (lang) => {
+    asLocale(lang);
+    render(<LandingPage />);
+    const note = heroOf().querySelector('.lp-note') as HTMLElement;
+    expect(note.textContent?.match(/€/g)).toHaveLength(1);
+    expect(note).toHaveTextContent(
+      lang === 'en' ? /€480\s?Deposit paid/ : /480\s€\s?Anzahlung bezahlt/
+    );
+    expect(
+      within(heroOf()).getByText(lang === 'en' ? /no credit card/i : /keine kreditkarte/i)
+    ).toBeInTheDocument();
+  });
+
+  it('changes the word and the note with the kind that is picked, and stays there', async () => {
+    asLocale('en');
+    render(<LandingPage />);
+    await userEvent.click(within(heroOf()).getByRole('button', { name: /^Newborn/ }));
+    expect(open('Kinds of shoot')).toEqual(['Newborn']);
+    expect(heroOf().querySelector('.lp-scene[data-on] .lp-word')).toHaveTextContent('Newborn');
+    expect(heroOf().querySelector('.lp-note')).toHaveTextContent('Aylin Demir');
+    expect(heroOf()).not.toHaveAttribute('data-playing');
+  });
+
+  // The clock is a CSS animation on the open kind (globals.css); jsdom runs
+  // none, so the test says when it ends.
+  it('brings the next kind when the clock runs out, and the first after the last', () => {
+    asLocale('en');
+    render(<LandingPage />);
+    const seen = Array.from({ length: 6 }, () => {
+      fireEvent.animationEnd(within(heroOf()).getByRole('button', { pressed: true }));
+      return open('Kinds of shoot')[0];
+    });
+    expect(seen).toEqual(['Portrait', 'Family', 'Newborn', 'Corporate', 'Engagement', 'Wedding']);
+  });
+
+  // WCAG 2.2.2: what moves by itself for over five seconds can be stopped.
+  it('can be paused and set going again', async () => {
+    asLocale('en');
+    render(<LandingPage />);
+    expect(heroOf()).toHaveAttribute('data-playing');
+    await userEvent.click(within(heroOf()).getByRole('button', { name: 'Pause' }));
+    expect(heroOf()).not.toHaveAttribute('data-playing');
+    await userEvent.click(within(heroOf()).getByRole('button', { name: 'Play' }));
+    expect(heroOf()).toHaveAttribute('data-playing');
+  });
+
+  // Each scene is a photograph, its cut-out subject, and both again for
+  // phones. A missing file is a hole in the first screen that nothing else
+  // would report.
+  it('ships all four files of every scene', () => {
+    for (const { photo } of SCENES) {
+      for (const suffix of ['', '-cut', '-phone', '-cut-phone']) {
+        const file = photo.src.replace(/\.webp$/, `${suffix}.webp`);
+        expect([file, existsSync(join(process.cwd(), 'public', file))]).toEqual([file, true]);
+      }
     }
-  );
+  });
 
   // The first screen showed the same accented "Start free trial" twice, in the
   // bar and under the headline. The bar's waits until the hero's has gone.
@@ -413,10 +464,10 @@ describe('the hero', () => {
 });
 
 describe('the nav and the theme', () => {
-  // The nav, hero and photo grid used to be dark in both themes, so a toggle
-  // there changed only its own icon — and then the toggle was removed, leaving
-  // a visitor no way to choose. Now each band declares its tone (the
-  // stylesheet's light look keys off it) and the toggle is back. jsdom applies
+  // The toggle was once removed because the first screens were dark in both
+  // themes, leaving a visitor no way to choose. Each band declares its tone
+  // (the stylesheet's light look keys off it), and the toggle stays. The two
+  // photographs, the hero and the closing band, are the only dark ones. jsdom applies
   // no stylesheet, so colours are proven in `landing.palette.test.ts`; this
   // pins which bands follow the theme and what the visitor can do.
   const THEMES = [
@@ -452,22 +503,23 @@ describe('the nav and the theme', () => {
     expect(screen.getByRole('button', { name: 'Switch to light theme' })).toBeInTheDocument();
   });
 
-  it.each(THEMES)('lets every band but the closing one follow the theme (%s)', (theme) => {
+  it.each(THEMES)('lets every band that is not a photograph follow the theme (%s)', (theme) => {
     const { container } = renderAs(theme);
     // Every band declares its tone: a new section has to decide, rather than
     // inherit whichever look the stylesheet falls back to.
     for (const band of [
       screen.getByRole('banner'),
-      ...container.querySelectorAll('main > section'),
+      ...container.querySelectorAll('main > section:not(.lp-hero)'),
       screen.getByRole('contentinfo'),
     ]) {
       expect(band).toHaveAttribute('data-tone', 'theme');
     }
   });
 
-  it.each(THEMES)('keeps only the closing band dark (%s)', (theme) => {
+  it.each(THEMES)('keeps only the two photographs dark (%s)', (theme) => {
     const { container } = renderAs(theme);
     const closing = screen.getByRole('region', { name: /behind the camera/i });
-    expect([...container.querySelectorAll('[data-tone="dark"]')]).toEqual([closing]);
+    const hero = container.querySelector('.lp-hero');
+    expect([...container.querySelectorAll('[data-tone="dark"]')]).toEqual([hero, closing]);
   });
 });

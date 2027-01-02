@@ -12,8 +12,14 @@
  * light — and given one grade (warm, slightly desaturated, lifted blacks), so
  * frames by twenty photographers read as one studio's.
  *
- * Files are WebP: full-bleed frames 1600–1920px wide, tiles 900px on the long
- * edge (they render at ~320px). They are prepared by hand because the image
+ * The hero's six are graded apart from the rest: the ground darkened, easing
+ * into a lighter subject, so a white word can stand between the two. Each is
+ * four files: `x.webp`, the subject alone as `x-cut.webp`, and both again at
+ * 1600px as `-phone.webp`. The cut is taken from the graded frame, so replacing
+ * a photograph means making all four from the same one.
+ *
+ * Files are WebP: the hero 2880px wide, other full-bleed frames 1600–1920px,
+ * tiles 900px on the long edge (they render at ~320px). They are prepared by hand because the image
  * optimizer is off on purpose (next.config.mjs): whatever is in these folders
  * is exactly what a phone downloads.
  */
@@ -29,7 +35,56 @@ export type StockPhoto = {
 const COMMONS = 'https://commons.wikimedia.org/wiki/File:';
 
 export const STOCK = {
-  // ── The closing band, and the studio's booking page in the hero ──────────────
+  // ── The hero: one photograph per kind of shoot (scenes.ts) ───────────────────
+  heroWedding: {
+    src: '/landing/hero/wedding.webp',
+    width: 2880,
+    height: 1619,
+    by: 'Brian Hartley',
+    licence: 'CC0',
+    source: `${COMMONS}Wedding_couple_hug_on_cliff_(Unsplash).jpg`,
+  },
+  heroPortrait: {
+    src: '/landing/hero/portrait.webp',
+    width: 2880,
+    height: 1920,
+    by: 'Michael Mroczek',
+    licence: 'CC0',
+    source: `${COMMONS}The_Perfect_Portrait%3F_(Unsplash).jpg`,
+  },
+  heroFamily: {
+    src: '/landing/hero/family.webp',
+    width: 2880,
+    height: 1920,
+    by: 'Joshua Clay',
+    licence: 'CC0',
+    source: `${COMMONS}Children_at_water's_edge_(Unsplash).jpg`,
+  },
+  heroNewborn: {
+    src: '/landing/hero/newborn.webp',
+    width: 2880,
+    height: 1513,
+    by: 'Janko Ferlič',
+    licence: 'CC0',
+    source: `${COMMONS}Baby_feet_macro_in_Borås_(Unsplash).jpg`,
+  },
+  heroCorporate: {
+    src: '/landing/hero/corporate.webp',
+    width: 2880,
+    height: 1920,
+    by: 'Bram Naus',
+    licence: 'CC0',
+    source: `${COMMONS}Businessman_leaving_the_office_(Unsplash).jpg`,
+  },
+  heroEngagement: {
+    src: '/landing/hero/engagement.webp',
+    width: 2880,
+    height: 1922,
+    by: 'Kaci Baum',
+    licence: 'CC0',
+    source: `${COMMONS}Engaged_In_the_Desert_(Unsplash).jpg`,
+  },
+  // ── The closing band ─────────────────────────────────────────────────────────
   sparks: {
     src: '/landing/stock/hero-sparks.webp',
     width: 1600,
@@ -38,6 +93,7 @@ export const STOCK = {
     licence: 'CC0',
     source: `${COMMONS}Maldives_wedding_(Unsplash).jpg`,
   },
+  // Not on the page any more; the demo seed (scripts/seed-demo.sql) still uses it.
   embrace: {
     src: '/landing/stock/booking-embrace.webp',
     width: 800,

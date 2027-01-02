@@ -64,10 +64,14 @@ paths:
   burnt orange accent for the asks, the italic halves of headings and the step numbers)
   as `--lp-*` vars and `.lp-*` classes in `globals.css`, a faint fixed dot grid behind
   the page (none in the footer), and its own faces (`_landing/fonts.ts`, route-scoped;
-  Cormorant with its real italic for headings). The product pictures, the hero's booking
-  page included, follow the theme. Each band declares `data-tone`: the nav, hero, every
-  section and the footer follow the theme (`theme`); only the closing band, words on a
-  photograph, is dark in both (`dark`). The auth brand panel (no `data-tone`) is dark in
+  Cormorant with its real italic for headings). The product pictures follow the theme.
+  The hero is a full-window photograph per kind of shoot (`_landing/scenes.ts`, the
+  request form's own kinds), the kind in giant Host Grotesk letters behind the cut-out
+  subject, its own orange (`--lp-orange`) in details only; the scenes take turns on a CSS
+  animation, with a pause button, and stand still under reduced motion. Each band declares
+  `data-tone`: the nav, every section and the footer follow the theme (`theme`); the two
+  photographs, the hero and the closing band, are dark in both (`dark`), and so is the bar
+  while it is over the hero (`data-scrolled='false'`). The auth brand panel (no `data-tone`) is dark in
   both too. The light look keys off that attribute and `html[data-theme]`, never the
   theme store (the server renders the store's light default, so a dark first paint would
   be wrong until hydration); what differs by theme beyond colour — the logo — is in the

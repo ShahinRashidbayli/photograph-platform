@@ -434,6 +434,13 @@ html[data-theme='dark'] .lp-root [data-theme-only='light'],
 html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   display: none;
 }
+/* Over the hero the bar is dark whatever the theme, and so is its mark. */
+html .lp-root .lp-nav[data-scrolled='false'] [data-theme-only='light'] {
+  display: none;
+}
+html .lp-root .lp-nav[data-scrolled='false'] [data-theme-only='dark'] {
+  display: inline;
+}
 :where(.lp-root) a {
   color: inherit;
   text-decoration: none;
@@ -484,27 +491,11 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
 }
 
 /* Type: the display face for headings, its italic for the second half */
-.lp-h1,
 .lp-h2,
 .lp-h3 {
   font-family: var(--font-lp-display), Georgia, serif;
   font-weight: 500;
   text-wrap: balance;
-}
-.lp-h1 {
-  font-size: clamp(2.75rem, 4.3vw, 4.25rem);
-  line-height: 0.98;
-  letter-spacing: -0.02em;
-}
-.lp-h1 > span {
-  display: block;
-}
-.lp-h1-italic {
-  font-style: italic;
-  font-weight: 400;
-}
-.lp-accent {
-  color: var(--lp-accent);
 }
 .lp-h2 {
   font-size: clamp(2.4rem, 4vw, 3.6rem);
@@ -521,14 +512,6 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   font-style: italic;
   font-weight: 400;
   color: var(--lp-accent);
-}
-.lp-lede {
-  margin-top: 28px;
-  max-width: 28rem;
-  font-size: 1.125rem;
-  line-height: 1.6;
-  color: var(--lp-muted);
-  text-wrap: pretty;
 }
 .lp-p {
   margin-top: 20px;
@@ -597,14 +580,6 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
 .lp-btn-block {
   width: 100%;
 }
-.lp-textlink {
-  font-weight: 500;
-  font-size: 0.95rem;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 6px;
-  transition: color 200ms var(--lp-ease);
-}
 @media (hover: hover) {
   .lp-root .lp-btn-accent:hover {
     background: var(--lp-text);
@@ -618,9 +593,6 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   }
   .lp-btn:hover svg {
     translate: 3px 0;
-  }
-  .lp-textlink:hover {
-    color: var(--lp-accent);
   }
 }
 
@@ -680,8 +652,8 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   color: var(--lp-muted);
 }
 
-/* Nav: links centred, the ask in the accent. Clear at the top of the page, so the
-   dots run up to the edge; solid once the page scrolls under it. */
+/* Nav: links centred, the ask in the accent. Frosted over the hero's photograph,
+   and dark with it in both themes; solid, in the theme's ground, once the page scrolls. */
 .lp-nav {
   position: sticky;
   top: 0;
@@ -691,7 +663,9 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   transition: border-color 250ms var(--lp-ease);
 }
 .lp-nav[data-scrolled='false'] {
-  background: transparent;
+  background: rgba(24, 24, 24, 0.42);
+  backdrop-filter: blur(18px) saturate(1.3);
+  border-bottom-color: rgba(255, 255, 255, 0.12);
 }
 .lp-nav[data-scrolled='true'] {
   border-bottom-color: var(--lp-line);
@@ -722,6 +696,27 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   .lp-signin:hover {
     border-color: var(--lp-text);
   }
+  /* The links sit on a white pill here, so they take the light theme's accent
+     (--lp-accent is the hero's brighter orange over the photograph). */
+  .lp-nav[data-scrolled='false'] .lp-nav-links a:hover {
+    color: #a8431a;
+  }
+}
+/* One white pill, so the links read on any photograph behind them. */
+.lp-nav[data-scrolled='false'] .lp-nav-links {
+  gap: 0;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #161616;
+}
+.lp-nav[data-scrolled='false'] .lp-nav-links a {
+  padding: 9px 14px;
+}
+.lp-nav[data-scrolled='false'] .lp-signin,
+.lp-nav[data-scrolled='false'] .lp-menu-btn {
+  border-radius: 999px;
+  background: rgba(20, 20, 20, 0.35);
 }
 .lp-nav-right {
   justify-self: end;
@@ -820,180 +815,390 @@ html:not([data-theme='dark']) .lp-root [data-theme-only='dark'] {
   padding-top: 20px;
 }
 
-/* Hero: the words beside the studio's booking page, both on the page grid */
+/* Hero: one photograph across the window per kind of shoot, its name in giant
+   letters behind the subject, a strip at the foot to pick another. Dark in both
+   themes, like the bar over it: a photograph has no light version. */
+.lp-hero,
+.lp-nav[data-scrolled='false'] {
+  --lp-orange: #ff7a3d;
+  --lp-bg: #141414;
+  --lp-text: #ffffff;
+  --lp-band: rgba(255, 255, 255, 0.14);
+  --lp-line: rgba(255, 255, 255, 0.3);
+  --lp-accent: var(--lp-orange);
+  color: var(--lp-text);
+}
 .lp-hero {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 24px;
-  align-items: center;
-  min-height: min(calc(100svh - 64px), 820px);
-  padding-block: clamp(40px, 5vw, 72px);
+  position: relative;
+  container-type: size;
+  height: max(100svh, 620px);
+  /* Up under the bar: its 64px and its hairline. */
+  margin-top: -65px;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--lp-bg);
+  /* The part of the hero the photograph fills, and where in it the subject goes. */
+  --stage-h: 100cqh;
+  --subject-at: 55cqw;
+  --head-at: 33cqh;
+  /* The tallest the word gets, however short it is ("Familie"). */
+  --word-cap: 46cqh;
 }
-.lp-hero-copy {
-  grid-column: 1 / span 5;
+/* --w/--h: the photograph, covering the stage. --l/--t: its offset, which puts
+   the subject and the top of the head where .lp-hero says without uncovering an
+   edge. The word and the note are placed from the same four values, so they
+   stay on the subject at every window size. */
+.lp-scene,
+.lp-note {
+  --w: calc(max(100cqw, var(--stage-h) * var(--ar)) * var(--zoom));
+  --h: calc(var(--w) / var(--ar));
+  --l: clamp(100cqw - var(--w), var(--subject-at) - var(--w) * var(--subject), 0px);
+  --t: clamp(
+    var(--stage-h) - var(--h),
+    var(--head-at) - var(--h) * var(--head-in-photo),
+    var(--headroom, 0px)
+  );
 }
-.lp-hero-art {
-  grid-column: 6 / -1;
-  padding-left: clamp(0px, 2.5vw, 40px);
+.lp-scene {
+  position: absolute;
+  inset: 0;
+  --sink: var(--sink-wide);
+  opacity: 0;
+  transform-origin: 55% 60%;
 }
-.lp-actions {
-  margin-top: 36px;
+.lp-scene[data-on] {
+  z-index: 1;
+  opacity: 1;
+}
+/* The room above the head is the photograph's own sky, drawn on. */
+.lp-scene[data-headroom] {
+  --headroom: 12cqh;
+  background: #6c6c6c;
+}
+.lp-scene[data-headroom] .lp-scene-ground {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 16%);
+}
+.lp-scene img {
+  position: absolute;
+  left: var(--l);
+  top: var(--t);
+  width: var(--w);
+  height: var(--h);
+  max-width: none;
+}
+.lp-word {
+  --fs: min(92cqw / var(--em), var(--word-cap));
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--t) + var(--h) * var(--head-in-photo) + var(--fs) * var(--sink));
+  text-align: center;
+  font-size: var(--fs);
+  font-weight: 600;
+  line-height: 0;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.lp-word span {
+  display: inline-block;
+  padding-right: 0.02em;
+  translate: 0 -0.35em;
+}
+/* Under the words only: the subject and the big word keep the full light. */
+.lp-hero-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background:
+    linear-gradient(to top, rgba(14, 14, 14, 0.88) 0, rgba(14, 14, 14, 0.4) 22%, transparent 44%),
+    radial-gradient(ellipse 52% 40% at 8% 84%, rgba(14, 14, 14, 0.78) 0, transparent 100%);
+}
+
+/* One fact about the shoot, tied to the subject by a hairline */
+.lp-note {
+  position: absolute;
+  z-index: 2;
+  top: 62cqh;
+  left: calc(var(--l) + var(--w) * var(--note));
+  /* The page grid's right edge. */
+  right: calc(max(0px, 50cqw - 680px) + var(--lp-gutter));
   display: flex;
   align-items: center;
-  gap: 28px;
-  flex-wrap: wrap;
 }
-.lp-hero-note {
-  margin-top: 16px;
-  font-size: 0.875rem;
-  color: var(--lp-muted);
+.lp-note::before {
+  content: '';
+  order: 1;
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.55);
 }
-.lp-site {
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow:
-    0 1px 2px rgba(23, 23, 21, 0.05),
-    0 32px 64px -32px rgba(23, 23, 21, 0.3);
+.lp-note i {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  margin-right: 5px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: var(--lp-orange);
+  box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.24);
 }
-html[data-theme='dark'] .lp-site {
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.03) inset,
-    0 32px 64px -32px rgba(0, 0, 0, 0.9);
-}
-.lp-site-body {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-}
-.lp-site-cover {
-  position: relative;
-  background: var(--lp-band);
-}
-.lp-site-cover img {
-  object-fit: cover;
-  object-position: center 28%;
-}
-.lp-site-form {
-  padding: clamp(28px, 3.2vw, 48px);
+.lp-note-card {
+  order: 2;
+  flex: none;
+  width: 236px;
+  box-sizing: border-box;
+  padding: 16px 18px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 14px;
+  background: rgba(30, 30, 30, 0.46);
+  backdrop-filter: blur(18px) saturate(1.2);
   font-size: 0.82rem;
-}
-.lp-site-name {
-  font-family: var(--font-lp-display), Georgia, serif;
-  font-size: 1.75rem;
-  line-height: 1.1;
-}
-.lp-site-tagline {
-  margin-top: 4px;
-  font-size: 0.8rem;
-  color: var(--lp-muted);
-}
-.lp-site-title {
-  margin: 28px 0 14px;
-  padding-top: 20px;
-  border-top: 1px solid var(--lp-line-soft);
-  font-weight: 600;
-  font-size: 0.95rem;
-}
-.lp-site-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.lp-wide {
-  grid-column: 1 / -1;
-}
-.lp-site-label {
-  display: block;
-  margin-bottom: 5px;
-  font-size: 0.7rem;
-  color: var(--lp-muted);
-}
-.lp-site-input {
-  display: block;
-  position: relative;
-  padding: 9px 11px;
-  border: 1px solid var(--lp-line);
-  border-radius: 6px;
-  background: var(--lp-bg);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.lp-wide .lp-site-input {
-  white-space: normal;
   line-height: 1.45;
 }
-/* The select's chevron, drawn as two borders of a square. */
-.lp-site-input[data-select]::after {
-  content: '';
-  position: absolute;
-  right: 11px;
-  top: 50%;
-  width: 5px;
-  height: 5px;
-  border-right: 1.5px solid var(--lp-muted);
-  border-bottom: 1.5px solid var(--lp-muted);
-  translate: 0 -70%;
-  rotate: 45deg;
-}
-/* Outlined, not filled: a solid one competed with the page's own ask. */
-.lp-site-send {
-  display: inline-flex;
-  align-items: center;
-  height: 38px;
-  margin-top: 18px;
-  padding: 0 18px;
-  border: 1px solid var(--lp-line);
-  border-radius: 6px;
-  background: var(--lp-band);
+.lp-note-card strong {
+  display: block;
+  font-size: 1rem;
   font-weight: 500;
 }
-/* What became of the enquiry above: the window's own foot, one quiet line. */
-.lp-site-steps {
+.lp-note-card > span {
+  color: #dcdcdc;
+}
+.lp-note-card p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+.lp-note-card b {
+  font-size: 1rem;
+  font-weight: 500;
+}
+.lp-note-card svg {
+  margin-left: auto;
+  color: var(--lp-orange);
+}
+.lp-note-pill {
+  display: none;
+}
+
+/* The words and the asks */
+.lp-hero-copy {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 124px;
+  pointer-events: none;
+}
+.lp-hero-copy > * {
+  max-width: 25.5rem;
+}
+.lp-hero-copy a {
+  pointer-events: auto;
+}
+.lp-hero-copy h1 {
+  max-width: 34rem;
+  font-size: clamp(1.6rem, 2.7vw, 2.75rem);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+.lp-hero-copy p {
+  margin-top: 12px;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: #dedede;
+}
+.lp-hero-copy small {
+  display: block;
+  margin-top: 12px;
+  font-size: 0.82rem;
+  color: #cfcfcf;
+}
+.lp-hero-copy .lp-hero-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px 16px;
-  padding: 14px 20px;
-  border-top: 1px solid var(--lp-line);
-  background: var(--lp-band);
-  font-size: 0.78rem;
+  gap: 10px;
+  margin-top: 22px;
+  max-width: none;
 }
-.lp-site-steps li {
+.lp-root .lp-hero-ask,
+.lp-root .lp-hero-more {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  height: 50px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 200ms var(--lp-ease);
+}
+.lp-root .lp-hero-ask {
+  gap: 16px;
+  padding: 0 5px 0 22px;
+  background: #ffffff;
+  color: #141414;
+}
+.lp-hero-ask span {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--lp-orange);
+}
+.lp-root .lp-hero-more {
+  padding: 0 22px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(30, 30, 30, 0.4);
+  backdrop-filter: blur(12px);
+}
+
+/* The strip: the kinds of shoot, and the clock over the open one */
+.lp-kinds {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(16, 16, 16, 0.42);
+  backdrop-filter: blur(16px);
+}
+.lp-kinds > div {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) 44px;
+  align-items: center;
+  gap: 20px;
+}
+.lp-kind {
+  position: relative;
+  align-self: stretch;
+  padding: 18px 0 20px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+}
+.lp-kind::before {
+  content: '';
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 2px;
+  background: var(--lp-orange);
+  scale: 0 1;
+  transform-origin: 0 50%;
+}
+.lp-kind[aria-pressed='true']::before {
+  scale: 1 1;
+}
+.lp-kind strong {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+.lp-kind span {
+  color: #c4c4c4;
   white-space: nowrap;
 }
-.lp-site-steps svg {
-  flex: none;
-  color: var(--lp-green);
+/* Only where the scenes take turns: without motion there is nothing to pause. */
+.lp-play {
+  display: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #141414;
+  cursor: pointer;
 }
-/* Once, on load, in CSS: the content is in the server HTML either way. */
+@media (hover: hover) {
+  .lp-root .lp-hero-ask:hover,
+  .lp-play:hover {
+    background: #ffe9df;
+  }
+  .lp-root .lp-hero-more:hover {
+    background: rgba(255, 255, 255, 0.2);
+  }
+  .lp-kind:hover span {
+    color: inherit;
+  }
+}
+/* A laptop's short window: the word gives way, so the headline clears it. */
+@media (min-width: 961px) and (max-height: 800px) {
+  .lp-hero {
+    --head-at: 29cqh;
+    --word-cap: 37cqh;
+  }
+  .lp-hero-copy {
+    bottom: 104px;
+  }
+  .lp-hero-copy > * {
+    max-width: 29rem;
+  }
+  .lp-hero-copy .lp-hero-actions {
+    margin-top: 16px;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   html:has(.lp-root) {
     scroll-behavior: smooth;
   }
-  @keyframes lp-rise {
+  /* The scene that leaves stays whole under the one that arrives, so the
+     change never dips to black. */
+  .lp-scene {
+    transition:
+      opacity 0s 800ms,
+      scale 0s 800ms;
+  }
+  .lp-scene[data-on] {
+    scale: 1.03;
+    transition:
+      opacity 800ms var(--lp-ease),
+      scale 9s linear;
+  }
+  .lp-scene[data-on] .lp-word span {
+    animation: lp-word-rise 1100ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .lp-note,
+  .lp-note-pill {
+    animation: lp-fade 500ms 200ms var(--lp-ease) both;
+  }
+  .lp-kind::before {
+    transition: scale 400ms var(--lp-ease);
+  }
+  /* Its end is what brings the next scene (Hero.tsx). */
+  .lp-hero[data-playing] .lp-kind[aria-pressed='true']::before {
+    animation: lp-clock 6.5s linear;
+  }
+  .lp-hero:has(.lp-kinds:hover, .lp-kinds :focus-visible, .lp-hero-copy :focus-visible)
+    .lp-kind[aria-pressed='true']::before {
+    animation-play-state: paused;
+  }
+  .lp-play {
+    display: grid;
+  }
+  @keyframes lp-word-rise {
+    from {
+      translate: 0 0.02em;
+    }
+  }
+  @keyframes lp-fade {
     from {
       opacity: 0;
-      translate: 0 14px;
-    }
-    to {
-      opacity: 1;
-      translate: 0 0;
     }
   }
-  .lp-hero-copy > * {
-    animation: lp-rise 800ms var(--lp-ease) both;
-  }
-  .lp-hero-copy > :nth-child(2) {
-    animation-delay: 90ms;
-  }
-  .lp-hero-copy > :nth-child(3) {
-    animation-delay: 180ms;
-  }
-  .lp-hero-art {
-    animation: lp-rise 900ms var(--lp-ease) 260ms both;
+  @keyframes lp-clock {
+    from {
+      scale: 0 1;
+    }
   }
 }
 
@@ -1949,13 +2154,6 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
 }
 
 /* Breakpoints */
-@media (max-width: 1280px) {
-  /* Two and two: the German steps wrapped three and one. */
-  .lp-site-steps {
-    display: grid;
-    grid-template-columns: auto auto;
-  }
-}
 @media (max-width: 1180px) {
   /* The links centre in what is left: equal side columns clipped the ask. */
   .lp-nav-inner {
@@ -1981,15 +2179,96 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
   .lp-menu-btn {
     display: inline-flex;
   }
-  .lp-hero,
   .lp-de-grid,
   .lp-chapter-grid,
   .lp-client-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* The photograph fills the top of the window, the words sit under it. */
   .lp-hero {
-    row-gap: 56px;
-    min-height: 0;
+    /* A short phone scrolls a little: squeezed, the word met the bar or the headline. */
+    height: max(100svh, 760px);
+    --stage-h: 74cqh;
+    --subject-at: 50cqw;
+    --head-at: 24cqh;
+  }
+  .lp-scene {
+    --sink: var(--sink-phone);
+  }
+  .lp-hero-shade {
+    background: linear-gradient(to top, #141414 30%, rgba(20, 20, 20, 0.82) 46%, transparent 64%);
+  }
+  .lp-note {
+    display: none;
+  }
+  .lp-note-pill {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: fit-content;
+    margin-bottom: 14px;
+    padding: 8px 14px 8px 11px;
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    border-radius: 999px;
+    background: rgba(30, 30, 30, 0.5);
+    backdrop-filter: blur(14px);
+    font-size: 0.82rem;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .lp-note-pill strong {
+    font-weight: 500;
+  }
+  .lp-note-pill i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--lp-orange);
+  }
+  .lp-hero-copy {
+    bottom: 92px;
+  }
+  /* One row that scrolls sideways under the pause button. */
+  .lp-kinds > div {
+    display: flex;
+    gap: 26px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .lp-kinds > div::-webkit-scrollbar {
+    display: none;
+  }
+  .lp-kind {
+    flex: none;
+    min-height: 56px;
+  }
+  .lp-kind span {
+    display: none;
+  }
+  .lp-kind:has(+ .lp-play) {
+    margin-right: 32px;
+  }
+  /* A label that runs on fades out at the edge: cut hard, "Business" read as
+     "Bu". */
+  .lp-kinds::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 48px;
+    background: linear-gradient(to right, rgba(18, 18, 18, 0), #121212 48px);
+    pointer-events: none;
+  }
+  /* Wide enough to lie under the pause button, where there is one. */
+  @media (prefers-reduced-motion: no-preference) {
+    .lp-kinds::after {
+      width: 112px;
+    }
+  }
+  .lp-play {
+    position: sticky;
+    z-index: 1;
+    right: 0;
+    flex: none;
   }
   .lp-de-grid {
     row-gap: 28px;
@@ -1998,8 +2277,6 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
   .lp-client-grid {
     row-gap: 40px;
   }
-  .lp-hero-copy,
-  .lp-hero-art,
   .lp-de-title,
   .lp-de,
   .lp-chapter-text,
@@ -2008,9 +2285,6 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
   .lp-client-photo,
   .lp-client-copy {
     grid-column: 1 / -1;
-  }
-  .lp-hero-art {
-    padding-left: 0;
   }
   .lp-chapter-text {
     position: static;
@@ -2067,16 +2341,6 @@ html[data-theme='dark'] .lp-month-day[data-new] i {
   }
   .lp-nav-cta {
     display: none;
-  }
-  /* The booking page as a phone shows it: the photograph above the form. */
-  .lp-site-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .lp-site-cover {
-    height: 200px;
-  }
-  .lp-site-grid > :nth-child(-n + 2) {
-    grid-column: 1 / -1;
   }
   .lp-de {
     grid-template-columns: minmax(0, 1fr);

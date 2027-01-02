@@ -5,6 +5,7 @@ import com.photographplatform.api.auth.domain.User;
 import com.photographplatform.api.auth.repository.StaffInvitationRepository;
 import com.photographplatform.api.auth.repository.UserRepository;
 import com.photographplatform.api.auth.service.OwnershipGuard;
+import com.photographplatform.api.auth.service.SessionService;
 import com.photographplatform.api.auth.service.StaffInvitationService;
 import com.photographplatform.api.common.config.TenantContext;
 import com.photographplatform.api.common.exception.UnauthorizedException;
@@ -60,6 +61,7 @@ class LeaveStudioRoleTest {
         mock(EmailService.class),
         mock(PasswordEncoder.class),
         auditService,
+        mock(SessionService.class),
         Clock.systemUTC());
 
     @AfterEach

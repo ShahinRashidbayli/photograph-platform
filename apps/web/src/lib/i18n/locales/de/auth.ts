@@ -157,13 +157,13 @@ export const auth: Record<keyof EnAuth, string> = {
   'reset.title': 'Neues Passwort festlegen',
   'reset.subtitle': 'Mindestens {min} Zeichen, mit einem Buchstaben und einer Ziffer.',
   'reset.passwordLabel': 'Neues Passwort',
-  'reset.confirmLabel': 'Neues Passwort bestätigen',
+  'reset.signsOutElsewhere':
+    'Beim Speichern werden Sie hier angemeldet und überall sonst abgemeldet.',
   'reset.submit': 'Passwort aktualisieren',
   'reset.submitLoading': 'Wird aktualisiert…',
   'reset.errorLength': 'Das Passwort muss mindestens {min} Zeichen lang sein.',
   'reset.errorComposition':
     'Das Passwort muss mindestens einen Buchstaben und eine Ziffer enthalten.',
-  'reset.errorMismatch': 'Die beiden Passwörter stimmen nicht überein.',
   'reset.errorInvalidLink':
     'Dieser Link ist nicht mehr gültig. Fordern Sie einen neuen an und versuchen Sie es erneut.',
   'reset.errorGeneric':
@@ -173,12 +173,6 @@ export const auth: Record<keyof EnAuth, string> = {
   'reset.missingTitle': 'Dem Link fehlt sein Token',
   'reset.missingBody': 'Öffnen Sie den Link direkt aus der E-Mail oder fordern Sie einen neuen an.',
   'reset.requestNew': 'Neuen Link anfordern',
-  'reset.doneVisualTitle': 'Alles erledigt.',
-  'reset.doneVisualSubtitle': 'Melden Sie sich mit Ihrem neuen Passwort an.',
-  'reset.doneTitle': 'Passwort aktualisiert',
-  'reset.doneBody':
-    'Sie wurden sicherheitshalber überall sonst abgemeldet. Melden Sie sich mit dem neuen Passwort an, um fortzufahren.',
-  'reset.goToSignIn': 'Zur Anmeldung',
   'reset.backToSignIn': 'Zurück zur Anmeldung',
 
   // ── Registrierung: Bestätigung, Einwilligung, Verfügbarkeit ───────────────

@@ -6,7 +6,9 @@ import { http, HttpResponse, server } from '@/test-utils/msw';
 import { useAuthStore, type AuthUser } from '@/store/authStore';
 import { bookingsQueryKey } from '@/hooks/useBookings';
 import { useLogout } from '@/hooks/useAuth';
+import InvitePage from './invite/page';
 import LoginPage from './login/page';
+import ResetPasswordPage from './reset-password/page';
 import VerifyEmailPage from './verify-email/page';
 import AccountSettingsPage from '../(dashboard)/settings/page';
 
@@ -42,6 +44,62 @@ beforeEach(() => {
 });
 
 afterEach(() => useAuthStore.setState({ user: null }));
+
+describe('choosing a new password from a reset link', () => {
+  it('asks for the password once, with a way to show it', () => {
+    params = new URLSearchParams('token=reset-token');
+    renderWithProviders(<ResetPasswordPage />, { lang: 'en' });
+
+    expect(screen.getAllByLabelText(/password/i, { selector: 'input' })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Show password' })).toBeInTheDocument();
+  });
+
+  /** The answer is a session: nobody types the new password a second time. */
+  it('signs in and goes to the dashboard', async () => {
+    params = new URLSearchParams('token=reset-token');
+    let sent: unknown = null;
+    server.use(
+      http.post('/api/auth/password/reset', async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(ANNA);
+      })
+    );
+    const user = setupUser();
+    const { queryClient } = renderWithProviders(<ResetPasswordPage />, { lang: 'en' });
+    queryClient.setQueryDefaults(bookingsQueryKey(true), { gcTime: Infinity });
+    queryClient.setQueryData(bookingsQueryKey(true), [{ id: 'someone-elses-booking' }]);
+
+    await user.type(screen.getByLabelText('New password'), 'correct-horse-battery-9');
+    await user.click(screen.getByRole('button', { name: 'Update password' }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/dashboard'));
+    expect(sent).toEqual({ token: 'reset-token', password: 'correct-horse-battery-9' });
+    expect(useAuthStore.getState().user).toEqual(ANNA);
+    expect(queryClient.getQueryData(bookingsQueryKey(true))).toBeUndefined();
+  });
+});
+
+describe('accepting an invitation', () => {
+  it('signs the colleague in and goes to the dashboard', async () => {
+    params = new URLSearchParams('token=invite-token');
+    const carla: AuthUser = { ...ANNA, id: 'u2', email: 'carla@example.de', fullName: 'Carla' };
+    server.use(
+      http.get('/api/public/invitations', () =>
+        HttpResponse.json({ studioName: 'Studio Licht', email: 'carla@example.de' })
+      ),
+      http.post('/api/public/invitations/accept', () => HttpResponse.json(carla))
+    );
+    const user = setupUser();
+    renderWithProviders(<InvitePage />, { lang: 'en' });
+
+    await user.type(await screen.findByLabelText('Your name'), 'Carla');
+    await user.type(screen.getByLabelText('Choose a password'), 'correct-horse-battery-9');
+    await user.click(screen.getByRole('button', { name: 'Join the studio' }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/dashboard'));
+    expect(useAuthStore.getState().user).toEqual(carla);
+  });
+});
 
 describe('signing in', () => {
   /** The app moves between sessions without a page load, so the cache outlives them. */

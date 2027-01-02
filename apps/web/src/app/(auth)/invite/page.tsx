@@ -58,10 +58,8 @@ function InviteForm() {
     accept.mutate(
       { token, fullName, password },
       {
-        // The account exists but holds no session: signing in goes through the
-        // ordinary login form, which already handles lockout and rate limiting.
-        onSuccess: () =>
-          router.push(`/login?invited=1&email=${encodeURIComponent(preview?.email ?? '')}`),
+        // The answer is a session, so the new colleague goes straight in.
+        onSuccess: () => router.push('/dashboard'),
         onError: (err) => setError(extractApiError(err, t('invite.error'))),
       }
     );

@@ -183,22 +183,23 @@ public class AuthController {
     }
 
     /**
-     * Step 2: consume the token and set the new password. Every failure mode
-     * (unknown / expired / already-used token) returns the same 401, so the
-     * endpoint can't be used to probe token status.
+     * Step 2: consume the token, set the new password and sign the user in.
+     * Every failure mode (unknown / expired / already-used token) returns the
+     * same 401, so the endpoint can't be used to probe token status.
      *
-     * <p>Deliberately does NOT sign the user in. After a reset they land on the
-     * login page and enter the new password — which proves the reset did what
-     * they meant it to, and keeps a single place where a session is minted.
+     * <p>Every earlier session is ended first, so the one this answers with is
+     * the only one left — an intruder the reset was meant to eject stays out.
      */
     @PostMapping("/password/reset")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void resetPassword(
+    public AuthResponse resetPassword(
         @Valid @RequestBody ResetPasswordRequest request,
-        HttpServletRequest httpRequest
+        HttpServletRequest httpRequest,
+        HttpServletResponse response
     ) {
-        passwordResetService.reset(
+        AuthResult result = passwordResetService.reset(
             request.token(), request.password(), ClientIp.from(httpRequest));
+        cookies.setAuthCookies(response, result.accessToken(), result.refreshToken());
+        return result.response();
     }
 
     @PostMapping("/resend-verification")

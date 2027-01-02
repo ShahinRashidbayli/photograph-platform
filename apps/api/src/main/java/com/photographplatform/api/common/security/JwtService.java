@@ -5,6 +5,7 @@ import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Date;
 import java.util.Optional;
 import java.util.UUID;
@@ -50,7 +51,23 @@ public final class JwtService {
 
     /** A token for one session, so signing that session out revokes this token too. */
     public String generateToken(UUID userId, UUID tenantId, String role, UUID sessionId) {
-        long now = System.currentTimeMillis();
+        return generateToken(userId, tenantId, role, sessionId, Instant.EPOCH);
+    }
+
+    /**
+     * A session's token whose {@code iat} is no earlier than {@code notBefore}.
+     *
+     * <p>{@code iat} has whole-second resolution and the revocation check lets
+     * a token through only if it was issued <em>after</em> the user's last
+     * revocation. A session opened in the same second as a revocation — a
+     * password reset signs its user in straight away — would be refused on its
+     * first request. Stamping it at the next whole second is what lets the new
+     * session live while every token from that second stays dead. The parser
+     * does not check {@code iat} against the clock, so a stamp up to a second
+     * ahead changes nothing else.
+     */
+    public String generateToken(UUID userId, UUID tenantId, String role, UUID sessionId, Instant notBefore) {
+        long now = Math.max(System.currentTimeMillis(), notBefore.toEpochMilli());
         return Jwts.builder()
             .subject(userId.toString())
             .claim("tenant_id", tenantId.toString())

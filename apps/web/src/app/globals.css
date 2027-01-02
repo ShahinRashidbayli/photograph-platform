@@ -696,8 +696,10 @@ html .lp-root .lp-nav[data-scrolled='false'] [data-theme-only='dark'] {
   .lp-signin:hover {
     border-color: var(--lp-text);
   }
+  /* The links sit on a white pill here, so they take the light theme's accent
+     (--lp-accent is the hero's brighter orange over the photograph). */
   .lp-nav[data-scrolled='false'] .lp-nav-links a:hover {
-    color: #b23f0c;
+    color: #a8431a;
   }
 }
 /* One white pill, so the links read on any photograph behind them. */

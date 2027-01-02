@@ -6,6 +6,7 @@ import { ComingSoon } from '@/components/ComingSoon';
 import { Icon } from '@/components/Icon';
 import { useTranslation, type TranslationKey } from '@/lib/i18n';
 import { PLAN_TIERS } from '@/lib/plans';
+import { AskArrow } from './parts';
 
 /** "Everything in Starter" heads its plan's list instead of being one of its rows. */
 const INHERITS = new Set<TranslationKey>([
@@ -156,11 +157,7 @@ export function Pricing() {
                   className={plan.highlighted ? 'lp-ask' : 'lp-btn lp-btn-block lp-btn-line'}
                 >
                   {t('landing.pricing.choose', { plan: plan.tier })}
-                  {plan.highlighted && (
-                    <span>
-                      <Icon name="arrow-right" size={17} />
-                    </span>
-                  )}
+                  {plan.highlighted && <AskArrow />}
                 </Link>
                 <div className="lp-plan-feats">
                   {inherits && <p>{t(inherits.labelKey)}</p>}

@@ -30,3 +30,15 @@ export function IconTile({ name }: { name: IconName }) {
     </span>
   );
 }
+
+/**
+ * The arrow inside an `.lp-ask` pill, drawn once so the hero's, the
+ * recommended plan's and the closing band's asks cannot drift apart.
+ */
+export function AskArrow() {
+  return (
+    <span>
+      <Icon name="arrow-right" size={17} strokeWidth={2} />
+    </span>
+  );
+}

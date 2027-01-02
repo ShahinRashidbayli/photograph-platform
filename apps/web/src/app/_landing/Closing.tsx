@@ -2,9 +2,9 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { Icon } from '@/components/Icon';
 import { useTranslation } from '@/lib/i18n';
 import { LandingLogo, SECTIONS } from './Nav';
+import { AskArrow } from './parts';
 import { STOCK } from './stock';
 
 /**
@@ -28,9 +28,7 @@ export function Closing() {
               only sent people back up. */}
           <Link href="/register" className="lp-ask">
             {t('landing.close.cta')}
-            <span>
-              <Icon name="arrow-right" size={17} />
-            </span>
+            <AskArrow />
           </Link>
         </div>
       </section>

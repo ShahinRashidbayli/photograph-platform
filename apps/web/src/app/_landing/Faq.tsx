@@ -21,7 +21,7 @@ export function Faq() {
   const { t } = useTranslation();
   return (
     <section id="faq" className="lp-faq" data-tone="theme" aria-labelledby="lp-faq-title">
-      <div className="lp-faq-inner">
+      <div className="lp-wrap lp-faq-inner">
         <h2 id="lp-faq-title" className="lp-h2">
           {t('landing.faq.title')}
         </h2>

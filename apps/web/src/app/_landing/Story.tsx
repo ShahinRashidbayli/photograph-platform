@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from '@/lib/i18n';
-import { SAMPLE } from './mock';
+import type { IconName } from '@/components/Icon';
+import { LEADS, SAMPLE } from './mock';
+import { Avatar, IconTile } from './parts';
 import {
   BookingVisual,
   ContractVisual,
@@ -18,10 +20,11 @@ type Chapter = {
   head: string;
   headEm: string;
   text: string;
-  /** One fact from the sample booking, in the data face. */
-  data: string;
-  /** The gallery's picture runs wider than the text column. */
-  wide?: boolean;
+  icon: IconName;
+  /** The client the step is about and what just happened to them, pinned to the
+      screen. The gallery has none: it is the client's own view, and the page's
+      widest picture. */
+  client?: { name: string; fact: string };
   Visual: () => ReactElement;
 };
 
@@ -36,7 +39,8 @@ function useChapters(): Chapter[] {
       head: t('landing.story.enquiryHead'),
       headEm: t('landing.story.enquiryHeadEm'),
       text: t('landing.product.leadsText'),
-      data: t('landing.flow.enquiryData'),
+      icon: 'mail',
+      client: { name: LEADS[0].name, fact: t('landing.flow.enquiryData') },
       Visual: EnquiryVisual,
     },
     {
@@ -45,7 +49,11 @@ function useChapters(): Chapter[] {
       head: t('landing.story.bookingHead'),
       headEm: t('landing.story.bookingHeadEm'),
       text: t('landing.story.bookingText'),
-      data: t('landing.flow.bookingData', { date: format.dateTime(SAMPLE.shootAt) }),
+      icon: 'calendar',
+      client: {
+        name: SAMPLE.couple,
+        fact: t('landing.flow.bookingData', { date: format.dateTime(SAMPLE.shootAt) }),
+      },
       Visual: BookingVisual,
     },
     {
@@ -54,7 +62,11 @@ function useChapters(): Chapter[] {
       head: t('landing.story.contractHead'),
       headEm: t('landing.story.contractHeadEm'),
       text: t('landing.product.contractsText'),
-      data: t('landing.flow.contractData', { date: format.dayMonth(SAMPLE.contractSigned) }),
+      icon: 'contract',
+      client: {
+        name: SAMPLE.couple,
+        fact: t('landing.flow.contractData', { date: format.dayMonth(SAMPLE.contractSigned) }),
+      },
       Visual: ContractVisual,
     },
     {
@@ -63,7 +75,11 @@ function useChapters(): Chapter[] {
       head: t('landing.story.paymentHead'),
       headEm: t('landing.story.paymentHeadEm'),
       text: `${t('landing.product.paymentsText')} ${t('landing.product.invoicesText')}`,
-      data: t('landing.flow.paymentData', { amount: format.eur(SAMPLE.depositCents) }),
+      icon: 'card',
+      client: {
+        name: SAMPLE.couple,
+        fact: t('landing.flow.paymentData', { amount: format.eur(SAMPLE.depositCents) }),
+      },
       Visual: PaymentVisual,
     },
     {
@@ -72,8 +88,7 @@ function useChapters(): Chapter[] {
       head: t('landing.story.galleryHead'),
       headEm: t('landing.story.galleryHeadEm'),
       text: t('landing.gallery.lede'),
-      data: t('landing.flow.galleryData', { count: format.number(SAMPLE.galleryPhotos) }),
-      wide: true,
+      icon: 'gallery',
       Visual: GalleryVisual,
     },
   ];
@@ -198,27 +213,37 @@ export function Story() {
               chapterRefs.current[i] = el;
             }}
             data-index={i}
-            className="lp-chapter"
+            className="lp-wrap lp-chapter"
             aria-labelledby={`${c.id}-title`}
-            data-wide={c.wide || undefined}
+            data-wide={!c.client || undefined}
           >
-            <div className="lp-wrap lp-chapter-grid">
-              <div className="lp-chapter-text">
-                <span className="lp-chapter-num" aria-hidden="true">
-                  {stepNumber(i)}
-                </span>
-                <h3 id={`${c.id}-title`} className="lp-h3">
-                  <span className="lp-step-name">{c.step}</span>
-                  {c.head}
-                  <em>{c.headEm}</em>
-                </h3>
-                <p className="lp-p">{c.text}</p>
-                <span className="lp-data lp-mono">{c.data}</span>
-              </div>
-              <div className="lp-chapter-visual">
-                <c.Visual />
-              </div>
+            <div className="lp-chapter-text">
+              <span className="lp-step-name">
+                <IconTile name={c.icon} />
+                {c.step}
+              </span>
+              <h3 id={`${c.id}-title`} className="lp-h3">
+                {c.head}
+                <em>{c.headEm}</em>
+              </h3>
+              <p className="lp-p">{c.text}</p>
             </div>
+            {c.client ? (
+              <div className="lp-stage">
+                <div className="lp-fact">
+                  <Avatar name={c.client.name} lead />
+                  <span>
+                    <b>{c.client.name}</b>
+                    {c.client.fact}
+                  </span>
+                </div>
+                <div className="lp-screen">
+                  <c.Visual />
+                </div>
+              </div>
+            ) : (
+              <c.Visual />
+            )}
           </article>
         ))}
       </div>

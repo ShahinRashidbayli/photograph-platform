@@ -19,6 +19,7 @@ const COUPLE = 'Lena & Kaan';
 /** The partner who filled in the enquiry and signs the contract. */
 const CLIENT = 'Lena Hoffmann';
 
+/** Best score first, as the inbox lists them. */
 export const LEADS: {
   name: string;
   typeKey: TranslationKey;
@@ -32,6 +33,12 @@ export const LEADS: {
     score: 92,
   },
   {
+    name: 'Studio Weiß GmbH',
+    typeKey: 'landing.mock.type.business',
+    date: d(8, 12),
+    score: 74,
+  },
+  {
     name: 'Tom K.',
     typeKey: 'landing.mock.type.portrait',
     date: d(8, 4),
@@ -42,12 +49,6 @@ export const LEADS: {
     typeKey: 'landing.mock.type.family',
     date: null,
     score: 34,
-  },
-  {
-    name: 'Studio Weiß GmbH',
-    typeKey: 'landing.mock.type.business',
-    date: d(8, 12),
-    score: 74,
   },
 ];
 
@@ -171,10 +172,13 @@ export const SAMPLE = {
   client: CLIENT,
   weddingDate: d(7, 12),
   contractSigned: d(5, 2),
+  /** The fee the contract names; the couple's invoice is over the same amount. */
+  feeCents: 240_000,
   depositCents: 48_000,
-  // Told twice (the gallery step's figure and the gallery it pictures): one
-  // count, or the page contradicts itself.
   galleryPhotos: 248,
+  /** The gallery's address, in its browser bar and as the client's link. */
+  galleryHost: 'studio-berg.fotolio.app',
+  galleryPath: '/g/lena-kaan',
   /** The shoot slot the client picked — the "Booking" step's data. */
   shootAt: new Date(2026, 6, 12, 14, 0),
   galleryOnlineUntil: new Date(2027, 10, 30),

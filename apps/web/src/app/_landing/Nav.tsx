@@ -115,7 +115,7 @@ export function Nav() {
             <span>
               <Link
                 href="/register"
-                className="lp-btn lp-btn-accent lp-btn-sm"
+                className="lp-btn lp-btn-ink lp-btn-sm"
                 tabIndex={heroCtaInView ? -1 : undefined}
               >
                 {t('landing.nav.getStarted')}
@@ -146,11 +146,7 @@ export function Nav() {
           <Link href="/login" onClick={() => setMenuOpen(false)}>
             {t('landing.nav.signIn')}
           </Link>
-          <Link
-            href="/register"
-            className="lp-btn lp-btn-accent"
-            onClick={() => setMenuOpen(false)}
-          >
+          <Link href="/register" className="lp-btn lp-btn-ink" onClick={() => setMenuOpen(false)}>
             {t('landing.nav.getStarted')}
           </Link>
         </div>

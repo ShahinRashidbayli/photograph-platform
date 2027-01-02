@@ -99,7 +99,6 @@ export const landing = {
   'landing.gallery.alt.dress': 'His hand on the back of her dress',
   'landing.gallery.alt.shoes': 'Her shoes, waiting on the armchair',
   'landing.gallery.alt.bouquet': 'Hand in hand beside the bouquet',
-  'landing.gallery.alt.veil': 'Under the veil, in the doorway',
   'landing.gallery.alt.steps': 'Their shoes on the boardwalk',
   'landing.gallery.meta': '{count} photos · Online until {date}',
   'landing.gallery.downloadAll': 'Download all',
@@ -119,7 +118,6 @@ export const landing = {
   'landing.flow.paymentTitle': 'Payment',
   'landing.flow.paymentData': '{amount} received',
   'landing.flow.galleryTitle': 'Gallery',
-  'landing.flow.galleryData': '{count} photos delivered',
 
   // ── The five steps as chapters ───────────────────────────────────────────
   // Each heading is two halves, the second set in italic.
@@ -140,7 +138,13 @@ export const landing = {
   'landing.story.calendarAria': 'Calendar, {month}',
   'landing.story.month': 'Month',
   'landing.story.week': 'Week',
-  'landing.story.enquiryAccepted': 'Enquiry accepted',
+  // The sample contract on the phone: a summary, never a template to copy.
+  'landing.story.termService': '1. Service',
+  'landing.story.termServiceText': 'Photographic coverage of the wedding on {date}.',
+  'landing.story.termFee': '2. Fee',
+  'landing.story.termFeeText': '{fee}, of which {deposit} as a deposit.',
+  'landing.story.termPictures': '3. Pictures',
+  'landing.story.termPicturesText': 'Delivered as an online gallery to download.',
   'landing.client.title': 'For your clients: ',
   'landing.client.titleEm': 'one link, no account.',
   // Its own copy, not the FAQ's answers: those open with "No." to a

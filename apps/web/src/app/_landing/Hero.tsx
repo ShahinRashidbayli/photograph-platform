@@ -165,7 +165,7 @@ export function Hero() {
         </h1>
         <p>{t('landing.hero.lede')}</p>
         <div className="lp-hero-actions">
-          <Link id={HERO_CTA_ID} href="/register" className="lp-hero-ask">
+          <Link id={HERO_CTA_ID} href="/register" className="lp-ask">
             {t('landing.hero.ctaPrimary')}
             <span>
               <Icon name="arrow-right" size={17} strokeWidth={2} />

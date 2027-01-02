@@ -8,7 +8,7 @@ import { join } from 'path';
  * <p>jsdom does not apply the stylesheet, so no component test can measure a
  * rendered colour. This reads the `--lp-*` values for both themes straight
  * from `globals.css` — the values the browser paints — and checks the pairs
- * the page actually sets: text on each ground, the orange ask and accent, the
+ * the page actually sets: text on each ground, the asks, the orange accent, the
  * status chips and the focus ring. Changing a token so a pair drops below the
  * floor fails here, not in an audit after release.
  *
@@ -95,12 +95,11 @@ const PAIRS: Pair[] = [
     ['muted', ground, TEXT, 'secondary text'],
     ['accent', ground, RING, 'the focus ring'],
   ]),
-  // The accent as text: the step numbers on the ground, "Recommended" and
-  // "Enquiry accepted" on a card. Never on the band, where it falls short.
-  ['accent', 'bg', TEXT, 'the step numbers and the italic accent'],
+  // The accent as text: the step numbers on the ground, "Recommended" on a card.
+  ['accent', 'bg', TEXT, 'the step numbers'],
   ['accent', 'surface', TEXT, 'the recommended plan’s flag'],
-  ['on-accent', 'accent', TEXT, 'the accent button'],
-  ['bg', 'text', TEXT, 'an ink button inside a picture'],
+  ['on-accent', 'accent', TEXT, 'the tick on the contract'],
+  ['bg', 'text', TEXT, 'the ink button and the client’s card'],
   ...['green', 'amber', 'grey'].map((tone): Pair => [tone, `${tone}-bg`, TEXT, 'a status chip']),
 ];
 
@@ -115,15 +114,36 @@ describe.each([
     const ratio = contrast(over(parse(value(tokens, fg)), bg), bg);
     expect(ratio).toBeGreaterThanOrEqual(floor);
   });
+});
 
-  // The grid is a texture behind the text: every dot stays fainter against
-  // the ground than the hairlines that divide the sections, so none reads as
-  // a mark of its own.
-  it('keeps the dot grid fainter than a hairline', () => {
-    const dot = parse(value(tokens, 'dot'));
-    const line = parse(value(tokens, 'line'));
-    const ground = parse(value(tokens, 'bg'));
-    expect(contrast(over(dot, ground), ground)).toBeLessThan(contrast(line, ground));
+// Cards with a ground of their own redeclare the tokens they change.
+describe.each([
+  [
+    'the stage in dark mode',
+    { ...dark, ...declarations("html[data-theme='dark'] .lp-stage") },
+    'surface',
+  ],
+  ['the recommended plan', { ...light, ...declarations('.lp-plan[data-highlighted]') }, 'surface'],
+  [
+    'the recommended plan in dark mode',
+    {
+      ...dark,
+      ...declarations('.lp-plan[data-highlighted]'),
+      ...declarations("html[data-theme='dark'] .lp-plan[data-highlighted]"),
+    },
+    'surface',
+  ],
+  [
+    'initials and calendar entries on the dark stage',
+    { ...dark, ...declarations("html[data-theme='dark'] .lp-stage") },
+    'band',
+  ],
+] as const)('%s', (_where, tokens, ground) => {
+  const pairs = ground === 'band' ? ['text', 'muted'] : ['text', 'muted', 'accent'];
+  it.each(pairs)('keeps %s readable', (fg) => {
+    expect(contrast(parse(value(tokens, fg)), parse(value(tokens, ground)))).toBeGreaterThanOrEqual(
+      TEXT
+    );
   });
 });
 
@@ -131,7 +151,7 @@ describe.each([
 // photographs themselves are measured in a browser, not here; these are the
 // pairs the tokens promise.
 describe('the hero’s palette', () => {
-  const hero = declarations(".lp-hero,\n.lp-nav[data-scrolled='false']");
+  const hero = { ...light, ...declarations(".lp-hero,\n.lp-nav[data-scrolled='false']") };
   it.each([
     ['text', 'bg', TEXT, 'the words where the photograph has faded out'],
     ['bg', 'orange', TEXT, 'the arrow on the ask'],
@@ -145,8 +165,8 @@ describe('the hero’s palette', () => {
 
 describe('reading the palette', () => {
   it('finds the themes apart', () => {
-    expect(value(light, 'bg')).toBe('#ecebe7');
-    expect(value(dark, 'bg')).toBe('#161513');
+    expect(value(light, 'bg')).toBe('#f4f4f2');
+    expect(value(dark, 'bg')).toBe('#141414');
     expect(value(dark, 'surface')).not.toBe(value(light, 'surface'));
   });
 

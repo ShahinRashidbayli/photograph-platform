@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.awscore.AwsRequestOverrideConfiguration;
@@ -16,8 +17,10 @@ import software.amazon.awssdk.services.s3.model.Delete;
 import software.amazon.awssdk.services.s3.model.DeleteObjectsRequest;
 import software.amazon.awssdk.services.s3.model.DeleteObjectsResponse;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.ObjectIdentifier;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
@@ -75,6 +78,12 @@ public class R2StorageService {
             .apiCallAttemptTimeout(Duration.ofSeconds(30))
             .apiCallTimeout(Duration.ofSeconds(60))
             .build();
+
+    /** HTTP 404 without the {@code NoSuchKey} code, which some S3-compatible stores send. */
+    private static final int NOT_FOUND = 404;
+
+    /** HTTP 416: a range on an empty object, which has no first byte to start from. */
+    private static final int RANGE_NOT_SATISFIABLE = 416;
 
     private final S3Presigner presigner;
     private final S3Client s3Client;
@@ -169,6 +178,38 @@ public class R2StorageService {
                 .build();
         ResponseBytes<GetObjectResponse> resp = s3Client.getObjectAsBytes(getRequest);
         return resp.asByteArray();
+    }
+
+    /**
+     * Reads at most the first {@code maxBytes} of an object, for checking what
+     * an upload really is ({@code ImageSignature}) without pulling a 50 MB
+     * original into heap on the request thread.
+     *
+     * @return the leading bytes — fewer when the object is shorter — or empty
+     *         when there is no object under the key
+     */
+    public Optional<byte[]> readHead(String r2Key, int maxBytes) {
+        software.amazon.awssdk.services.s3.model.GetObjectRequest getRequest =
+            software.amazon.awssdk.services.s3.model.GetObjectRequest.builder()
+                .bucket(props.getBucket())
+                .key(r2Key)
+                .range("bytes=0-" + (maxBytes - 1))
+                // Called inside the complete-upload transaction, holding a connection.
+                .overrideConfiguration(SMALL_OBJECT_BUDGET)
+                .build();
+        try {
+            return Optional.of(s3Client.getObjectAsBytes(getRequest).asByteArray());
+        } catch (NoSuchKeyException ex) {
+            return Optional.empty();
+        } catch (S3Exception ex) {
+            if (ex.statusCode() == NOT_FOUND) {
+                return Optional.empty();
+            }
+            if (ex.statusCode() == RANGE_NOT_SATISFIABLE) {
+                return Optional.of(new byte[0]);
+            }
+            throw ex;
+        }
     }
 
     /**

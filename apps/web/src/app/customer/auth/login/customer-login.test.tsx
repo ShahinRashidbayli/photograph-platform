@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders, setupUser } from '@/test-utils/render';
 import CustomerLoginPage from './page';
 
@@ -50,6 +50,118 @@ describe('CustomerLoginPage', () => {
     expect(
       screen.getByText(/If a photographer has maria@example\.test on file/)
     ).toBeInTheDocument();
+  });
+
+  /** Sign-in asks for an address and a code; the first Enquiry asks for the name. */
+  it('asks for no name and sends none', async () => {
+    const user = setupUser();
+    mockedApi.post.mockResolvedValue({ status: 204 } as never);
+    render();
+
+    expect(screen.queryByLabelText(/name/i)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+    await requestCode(user);
+
+    await screen.findByText('Enter your code');
+    const body = mockedApi.post.mock.calls[0][1] as Record<string, unknown>;
+    expect(body).not.toHaveProperty('fullName');
+  });
+
+  it('says to keep the page open once', async () => {
+    const user = setupUser();
+    mockedApi.post.mockResolvedValue({ status: 204 } as never);
+    render();
+
+    await requestCode(user);
+    await screen.findByText('Enter your code');
+
+    expect(screen.getAllByText(/Keep this page open/)).toHaveLength(1);
+  });
+
+  describe('the code', () => {
+    const verifyCalls = () =>
+      mockedApi.post.mock.calls.filter(([url]) => url === '/api/auth/customer/login-code/verify');
+
+    afterEach(() => mockedNavigate.mockReset());
+
+    it('goes in when the sixth digit is typed, once even if Enter follows', async () => {
+      const user = setupUser();
+      mockedApi.post.mockResolvedValue({ status: 200, data: {} } as never);
+      render();
+      await requestCode(user);
+
+      const field = await screen.findByLabelText('6-digit code');
+      await user.type(field, '12345');
+      expect(verifyCalls()).toHaveLength(0);
+      await user.type(field, '6{Enter}');
+
+      await waitFor(() => expect(mockedNavigate).toHaveBeenCalledTimes(1));
+      expect(verifyCalls()).toHaveLength(1);
+      expect(verifyCalls()[0][1]).toMatchObject({ code: '123456' });
+    });
+
+    it('goes in when pasted, stray spaces and all', async () => {
+      const user = setupUser();
+      mockedApi.post.mockResolvedValue({ status: 200, data: {} } as never);
+      render();
+      await requestCode(user);
+
+      await user.click(await screen.findByLabelText('6-digit code'));
+      await user.paste(' 654 321 ');
+
+      await waitFor(() => expect(mockedNavigate).toHaveBeenCalledTimes(1));
+      expect(verifyCalls()).toHaveLength(1);
+      expect(verifyCalls()[0][1]).toMatchObject({ code: '654321' });
+    });
+
+    it('when wrong, empties the field and takes the right one on the same screen', async () => {
+      const user = setupUser();
+      mockedApi.post.mockImplementation((url: string, body: unknown) => {
+        if (url !== '/api/auth/customer/login-code/verify') {
+          return Promise.resolve({ status: 204 } as never);
+        }
+        return (body as { code: string }).code === '111111'
+          ? Promise.reject({ isAxiosError: true, response: { status: 401, data: {} } })
+          : Promise.resolve({ status: 200, data: {} } as never);
+      });
+      render();
+      await requestCode(user);
+
+      const field = await screen.findByLabelText('6-digit code');
+      await user.type(field, '111111');
+      expect(await screen.findByRole('alert')).toHaveTextContent("That code isn't valid");
+      expect(field).toHaveValue('');
+      expect(screen.getByText('Enter your code')).toBeInTheDocument();
+
+      await user.type(field, '222222');
+      await waitFor(() => expect(mockedNavigate).toHaveBeenCalledTimes(1));
+      expect(verifyCalls().map(([, b]) => (b as { code: string }).code)).toEqual([
+        '111111',
+        '222222',
+      ]);
+    });
+
+    it('sends no second code while the first is still being checked', async () => {
+      const user = setupUser();
+      let answer: (_res: unknown) => void = () => undefined;
+      mockedApi.post.mockImplementation((url: string) =>
+        url === '/api/auth/customer/login-code/verify'
+          ? (new Promise((resolve) => {
+              answer = resolve;
+            }) as never)
+          : Promise.resolve({ status: 204 } as never)
+      );
+      render();
+      await requestCode(user);
+
+      const field = await screen.findByLabelText('6-digit code');
+      await user.type(field, '123456');
+      await user.type(field, '{Backspace}7');
+      expect(verifyCalls()).toHaveLength(1);
+
+      await act(async () => answer({ status: 200, data: {} }));
+      await waitFor(() => expect(mockedNavigate).toHaveBeenCalledTimes(1));
+    });
   });
 
   /**
@@ -324,8 +436,8 @@ describe('CustomerLoginPage', () => {
       render();
 
       await requestCode(user);
+      // The sixth digit is the submit.
       await user.type(await screen.findByLabelText('6-digit code'), '123456');
-      await user.click(screen.getByRole('button', { name: 'Sign in →' }));
       await waitFor(() => expect(mockedNavigate).toHaveBeenCalledTimes(1));
       return mockedNavigate.mock.calls[0][0];
     }
@@ -361,5 +473,30 @@ describe('CustomerLoginPage', () => {
 
     expect(await screen.findByText('Lena Hoffmann')).toBeInTheDocument();
     expect(screen.getByLabelText('Email address')).toHaveValue('maria@example.test');
+  });
+
+  /**
+   * This page's own half of the switch keeps the whole query, so the studio
+   * hint survives; the studio half keeps only where the client was headed.
+   */
+  it('keeps the studio and the link across the Studio / Client portal switch', async () => {
+    mockSearch = new URLSearchParams('subdomain=studio-lichtblick&next=%2Fbookings%2F42');
+    mockedApi.get.mockResolvedValue({
+      data: { subdomain: 'studio-lichtblick', legalName: 'Lena Hoffmann' },
+    } as never);
+    render();
+    await screen.findByText('Lena Hoffmann');
+
+    const choice = screen.getByRole('navigation', { name: 'Sign in as' });
+    const portal = within(choice).getByRole('link', { name: 'Client portal' });
+    expect(portal).toHaveAttribute('aria-current', 'page');
+    expect(portal).toHaveAttribute(
+      'href',
+      '/customer/auth/login?subdomain=studio-lichtblick&next=%2Fbookings%2F42'
+    );
+    expect(within(choice).getByRole('link', { name: 'Studio' })).toHaveAttribute(
+      'href',
+      '/login?next=%2Fbookings%2F42'
+    );
   });
 });

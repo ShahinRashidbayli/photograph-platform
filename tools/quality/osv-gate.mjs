@@ -4,10 +4,10 @@
 //   node tools/quality/osv-gate.mjs --head head.json --base base.json [--summary $GITHUB_STEP_SUMMARY]
 //
 // head.json and base.json are OSV-Scanner reports of the merge commit and of
-// the main it lands on, scanned in the same job against the same advisory
+// the branch it lands on, scanned in the same job against the same advisory
 // database. That is the point of scanning both: an advisory published
 // overnight affects both sides alike and fails nothing here, so a pull request
-// is only ever stopped by what it brings in. What is already on main shows in
+// is only ever stopped by what it brings in. What is already there shows in
 // the code-quality report, where it is counted and named, and Dependabot opens
 // the upgrades for it.
 //
@@ -41,7 +41,7 @@ function load(path, side) {
 }
 
 const head = advisories(load(args.head, 'this pull request'));
-const before = new Set(advisories(load(args.base, 'main')).map((a) => a.key));
+const before = new Set(advisories(load(args.base, 'the branch it lands on')).map((a) => a.key));
 const added = head.filter((a) => isHigh(a) && !before.has(a.key));
 
 if (added.length === 0) {

@@ -1,25 +1,23 @@
 'use client';
 
 import { useTranslation } from '@/lib/i18n';
+import { ClientSide } from './_landing/ClientSide';
 import { Closing } from './_landing/Closing';
 import { Faq } from './_landing/Faq';
-import { FormatsBand } from './_landing/FormatsBand';
 import { lpFontClasses } from './_landing/fonts';
-import { GalleryShowcase } from './_landing/GalleryShowcase';
+import { Germany } from './_landing/Germany';
 import { Hero } from './_landing/Hero';
 import { Nav } from './_landing/Nav';
 import { Pricing } from './_landing/Pricing';
-import { ProductTabs } from './_landing/ProductTabs';
-import { Workflow } from './_landing/Workflow';
+import { Story } from './_landing/Story';
 
 /**
  * The public marketing page.
  *
  * One idea per section, in the order a photographer asks: what is it (hero),
- * who is it for (formats), what does it look like (product tabs), what do my
- * clients get (gallery), how does a shoot move (workflow), what does it cost
- * (pricing), what else they would ask first (FAQ), then the last ask and the
- * links.
+ * how does a shoot move through it (the five steps, each with its screen),
+ * what do my clients get, does it fit the German rules, what does it cost,
+ * what else they would ask first (FAQ), then the last ask and the links.
  *
  * No announcement strip above the bar: it was the loudest thing on the page
  * and carried changelog news for existing users, not a reason to sign up.
@@ -38,10 +36,9 @@ export default function LandingPage() {
       <Nav />
       <main id="main">
         <Hero />
-        <FormatsBand />
-        <ProductTabs />
-        <GalleryShowcase />
-        <Workflow />
+        <Story />
+        <ClientSide />
+        <Germany />
         <Pricing />
         <Faq />
       </main>

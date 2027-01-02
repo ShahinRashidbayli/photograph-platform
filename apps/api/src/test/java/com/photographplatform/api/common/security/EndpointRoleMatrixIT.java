@@ -116,6 +116,7 @@ class EndpointRoleMatrixIT extends IntegrationTestBase {
         publicEndpoint("POST /api/auth/customer/login-code/verify");
         publicEndpoint("POST /api/auth/login");
         publicEndpoint("POST /api/auth/logout");
+        publicButRequiresSession("POST /api/auth/logout-all");
         publicButRequiresSession("GET /api/auth/me");
         publicButRequiresSession("PATCH /api/auth/me");
         publicEndpoint("POST /api/auth/me/avatar/presign");
@@ -130,6 +131,7 @@ class EndpointRoleMatrixIT extends IntegrationTestBase {
         staffOnly("POST /api/billing/checkout");
         staffOnly("POST /api/billing/dev-plan");
         staffOnly("POST /api/billing/portal");
+        staffOnly("POST /api/billing/plan-change");
         staffOnly("POST /api/bookings");
         staffOnly("GET /api/bookings/conflicts");
         staffOnly("GET /api/bookings/{bookingId}/contracts");

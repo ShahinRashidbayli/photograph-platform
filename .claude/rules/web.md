@@ -42,29 +42,36 @@ paths:
   (Light · Dark · System) is the only way back to the system. The public portfolio
   keeps its own `p-theme`.
 - **Visual system** (ink-on-paper, `lib/design-tokens.ts`): the UI is colourless on
-  purpose — ink primary, warm graphite neutrals, colour only for status. Text on a
+  purpose — ink primary, warm graphite neutrals, colour only for status. One exception:
+  `chartAccent` (orange), for this year's series and the selected figure on Reports,
+  the open tab and the selected row on Leads and Bookings, and the latest activity on
+  Leads — marks and selection only, never text, never a status. Text on a
   `primary`/`primarySolid` fill is `c.onPrimary`, never `#fff` (dark mode inverts the
   fill). Page `<h1>` spreads `pageTitle` (Geist 600, tight tracking) — never a
   hand-rolled title. The Instrument Serif face is for the public portfolio
   (`app/p/`) only, never in the app or auth screens. One exception: the auth brand panel
   (left side of `AuthSplitLayout`) uses the landing faces and its `*accent*` word, as the
-  step between landing and app — the form column stays Geist. No uppercase/tracked eyebrow labels, no gradients, no glow
+  step between landing and app — the form column stays Geist. The auth screens' primary
+  action and links take the landing's orange as well (`accent` in `(auth)/auth.styles.ts`,
+  the same pair as `--lp-accent`), for the same reason, and so does the border of the open
+  half of the Studio / Client portal switch; the rest of the form column stays ink-on-paper. No uppercase/tracked eyebrow labels, no gradients, no glow
   shadows, weights ≤ 600. Hover/press come from `globals.css` classes (`ui-press`,
   `ui-btn-*`, `ui-row-hover` + `--ui-row-hover`), not `onMouseEnter`. A row that
   highlights on hover must be a link. Static style objects use `var(--ui-ink)` /
   `var(--ui-paper)`.
 - **Landing page** (`app/LandingPage.tsx` + `app/_landing/*`) is the one exception: its own
-  palette (warm paper, ink, charcoal — no accent hue; colour comes from the photos) as
-  `--lp-*` vars and `.lp-*` classes in `globals.css`, and its own faces
-  (`_landing/fonts.ts`, route-scoped); previews take `--pv-*`, which follow the theme
-  (the hero's booking page keeps the light set in both). Each band declares `data-tone`:
-  the nav, hero, photo grid and every other section follow the theme (`theme`); the
-  closing band/footer is dark in both (`dark`). The auth brand panel (no `data-tone`) is
-  dark in both too. The light look keys off that attribute and `html[data-theme]`, never
-  the theme store (the server
-  renders the store's light default, so a dark first paint would be wrong until
-  hydration); what differs by theme beyond colour — the hero's photograph, the nav's
-  mark — is in the markup twice, marked `data-theme-only`. `landing.claims.test.tsx`
+  palette (warm light grey with white surfaces, warm charcoal in dark, ink text, one
+  burnt orange accent for the asks, the italic halves of headings and the step numbers)
+  as `--lp-*` vars and `.lp-*` classes in `globals.css`, a faint fixed dot grid behind
+  the page (none in the footer), and its own faces (`_landing/fonts.ts`, route-scoped;
+  Cormorant with its real italic for headings). The product pictures, the hero's booking
+  page included, follow the theme. Each band declares `data-tone`: the nav, hero, every
+  section and the footer follow the theme (`theme`); only the closing band, words on a
+  photograph, is dark in both (`dark`). The auth brand panel (no `data-tone`) is dark in
+  both too. The light look keys off that attribute and `html[data-theme]`, never the
+  theme store (the server renders the store's light default, so a dark first paint would
+  be wrong until hydration); what differs by theme beyond colour — the logo — is in the
+  markup twice, marked `data-theme-only`. `landing.claims.test.tsx`
   pins the declarations and `landing.palette.test.ts` holds the listed text pairs to
   WCAG AA per theme. Plan rows come from `PLAN_TIERS`;
   claims are pinned in `landing.claims.test.tsx` — never picture a feature the product
@@ -124,7 +131,7 @@ on the server — React Query is client-only.
 - Unit: `*.test.ts(x)` next to the file. API-backed component: `*.msw.test.tsx` using
   `test-utils/msw.ts` + `test-utils/render.tsx` (provides QueryClient + locale).
 - Moving a screen onto hooks: a `<surface>.msw.test.tsx` that pins the behaviour kept, plus
-  one test per bug fixed — and run that test against the old file (`git show main:<path>`)
+  one test per bug fixed — and run that test against the old file (`git show origin/<release branch>:<path>`)
   to prove it fails there.
 - A test that `jest.mock`s a whole hooks module must spread `jest.requireActual(...)`, or
   every export added later breaks it (see `dashboard-key-warnings.test.tsx`).

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useResendVerification } from '@/hooks/useAuth';
 import { extractApiError } from '@/lib/helpers';
 import { useTranslation } from '@/lib/i18n';
+import { Alert, Button } from '@/components/ui';
 
 export function EmailVerifyToast() {
   // Holds the server-supplied message, or an empty string when the event
@@ -87,6 +88,15 @@ export function EmailVerifyToast() {
   );
 }
 
+/**
+ * The "confirm your email" notice at the top of every dashboard page.
+ *
+ * Theme tokens via `Alert`: it used to hardcode a cream palette that stayed
+ * light on the dark theme. On a phone (`.verify-banner` in globals.css) it is
+ * one short sentence with the resend action inline — the full message filled a
+ * quarter of the first screen on every page. A stylesheet breakpoint rather
+ * than `useMediaQuery`, so the server-rendered first paint is already right.
+ */
 export function VerifyEmailBanner({ email }: { email: string }) {
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [message, setMessage] = useState('');
@@ -95,6 +105,8 @@ export function VerifyEmailBanner({ email }: { email: string }) {
   const resendVerification = useResendVerification();
 
   function resend() {
+    // `busy` only changes the label; it does not stop a second click.
+    if (state === 'sending') return;
     setState('sending');
     setMessage('');
     resendVerification.mutate(undefined, {
@@ -110,47 +122,34 @@ export function VerifyEmailBanner({ email }: { email: string }) {
   }
 
   return (
-    <div
-      role="status"
-      style={{
-        margin: '12px 16px 0',
-        padding: '12px 16px',
-        borderRadius: 10,
-        border: '1px solid #FCD34D',
-        background: '#FFFBEB',
-        color: '#78350F',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12,
-        flexWrap: 'wrap',
-        fontSize: 14,
-      }}
-    >
-      <span style={{ flex: 1, minWidth: 220 }}>
-        <strong>{t('verify.bannerTitle')}</strong>{' '}
-        {state === 'sent' || state === 'error' ? message : t('verify.bannerBody', { email })}
-      </span>
-      <button
-        type="button"
-        onClick={resend}
-        disabled={state === 'sending' || state === 'sent'}
-        style={{
-          padding: '8px 14px',
-          borderRadius: 8,
-          border: '1px solid #B45309',
-          background: state === 'sent' ? '#FDE68A' : '#FFFFFF',
-          color: '#78350F',
-          fontWeight: 600,
-          fontSize: 13,
-          cursor: state === 'sending' || state === 'sent' ? 'not-allowed' : 'pointer',
-        }}
-      >
-        {state === 'sending'
-          ? t('verify.sending')
-          : state === 'sent'
-            ? t('verify.sent')
-            : t('verify.resend')}
-      </button>
+    <div className="verify-banner">
+      <Alert tone="warning" style={{ margin: '12px 16px 0' }}>
+        <div
+          className="verify-banner-row"
+          style={{ display: 'flex', alignItems: 'center', gap: 12 }}
+        >
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span className="verify-banner-full">
+              <strong>{t('verify.bannerTitle')}</strong>{' '}
+              {state === 'sent' || state === 'error' ? message : t('verify.bannerBody', { email })}
+            </span>
+            <span className="verify-banner-short">
+              {state === 'error' ? message : t('verify.bannerShort')}
+            </span>
+          </span>{' '}
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={resend}
+            busy={state === 'sending'}
+            busyLabel={t('verify.sending')}
+            disabled={state === 'sent'}
+            style={{ flexShrink: 0 }}
+          >
+            {state === 'sent' ? t('verify.sent') : t('verify.resend')}
+          </Button>
+        </div>
+      </Alert>
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useResetPassword } from '@/hooks/useAuth';
 import { AuthSplitLayout } from '@/components/AuthSplitLayout';
 import { AuthStatusCard } from '@/components/AuthStatusCard';
+import { PasswordField } from '@/components/PasswordField';
 import { getColors } from '@/lib/design-tokens';
 import { extractApiError } from '@/lib/helpers';
 import { useTranslation } from '@/lib/i18n';
@@ -28,12 +29,10 @@ function ResetPasswordForm() {
   const { t } = useTranslation();
 
   const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
   const resetPassword = useResetPassword();
-  const loading = resetPassword.isPending;
-  const [done, setDone] = useState(false);
-  const [focused, setFocused] = useState<'password' | 'confirm' | null>(null);
+  // Held through success: the dashboard is on its way.
+  const loading = resetPassword.isPending || resetPassword.isSuccess;
 
   const passwordProblem = (): string | null => {
     if (password.length < MIN_LENGTH) {
@@ -53,18 +52,14 @@ function ResetPasswordForm() {
       setError(problem);
       return;
     }
-    if (password !== confirm) {
-      setError(t('reset.errorMismatch'));
-      return;
-    }
 
     setError('');
     resetPassword.mutate(
       { token, password },
       {
-        onSuccess: () => {
-          setDone(true);
-        },
+        // The answer is a session — every earlier one has been ended — so
+        // there is nothing left to type: straight to the dashboard.
+        onSuccess: () => router.push('/dashboard'),
         onError: (err) => {
           // 401 covers unknown / expired / already-used alike: the backend refuses
           // to say which, so the link is simply "no longer usable".
@@ -114,32 +109,6 @@ function ResetPasswordForm() {
     );
   }
 
-  if (done) {
-    return (
-      <AuthSplitLayout
-        visualTitle={t('reset.doneVisualTitle')}
-        visualSubtitle={t('reset.doneVisualSubtitle')}
-      >
-        {/* Worth stating plainly: the reset revoked every existing session, so
-            anyone who was signed in as them (including an intruder) is out. */}
-        <AuthStatusCard tone="success" title={t('reset.doneTitle')} message={t('reset.doneBody')}>
-          <button
-            type="button"
-            onClick={() => router.push('/login')}
-            style={{ ...s.button, ...s.buttonPrimary }}
-          >
-            {t('reset.goToSignIn')}
-          </button>
-        </AuthStatusCard>
-      </AuthSplitLayout>
-    );
-  }
-
-  const inputStyle = (field: 'password' | 'confirm') => ({
-    ...s.input,
-    ...(focused === field ? s.inputFocus : {}),
-  });
-
   return (
     <AuthSplitLayout
       visualTitle={t('reset.visualTitle')}
@@ -157,51 +126,22 @@ function ResetPasswordForm() {
       )}
 
       <form onSubmit={handleSubmit} noValidate>
-        <div style={s.formGroup}>
-          <label style={s.label} htmlFor="reset-password">
-            {t('reset.passwordLabel')}
-          </label>
-          <input
-            id="reset-password"
-            type="password"
-            style={inputStyle('password')}
-            placeholder="••••••••••"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            onFocus={() => setFocused('password')}
-            onBlur={() => setFocused(null)}
-            autoComplete="new-password"
-            autoFocus
-          />
-        </div>
-
-        <div style={s.formGroup}>
-          <label style={s.label} htmlFor="reset-password-confirm">
-            {t('reset.confirmLabel')}
-          </label>
-          <input
-            id="reset-password-confirm"
-            type="password"
-            style={inputStyle('confirm')}
-            placeholder="••••••••••"
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-            onFocus={() => setFocused('confirm')}
-            onBlur={() => setFocused(null)}
-            autoComplete="new-password"
-          />
-        </div>
+        <PasswordField
+          id="reset-password"
+          label={t('reset.passwordLabel')}
+          value={password}
+          onChange={setPassword}
+          autoComplete="new-password"
+          placeholder="••••••••••"
+          autoFocus
+        >
+          <p style={s.helperText}>{t('reset.signsOutElsewhere')}</p>
+        </PasswordField>
 
         <button
           type="submit"
           style={{ ...s.button, ...s.buttonPrimary, ...(loading ? s.buttonDisabled : {}) }}
           disabled={loading}
-          onMouseEnter={(e) => {
-            if (!loading) Object.assign(e.currentTarget.style, s.buttonPrimaryHover);
-          }}
-          onMouseLeave={(e) => {
-            if (!loading) Object.assign(e.currentTarget.style, s.buttonPrimary);
-          }}
         >
           {loading ? t('reset.submitLoading') : t('reset.submit')}
         </button>

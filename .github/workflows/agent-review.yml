@@ -46,6 +46,20 @@ name: Agent — Review A Pull Request
 #   not approved. A failing verdict is for a human to read, and the merge is
 #   still a human's.
 #
+# THEN THE HAND-OFF
+#   On a CHANGES REQUESTED, the very last step labels the PR for whoever
+#   fixes what the review left. The agent says whether any of it needs a
+#   human first (a product or legal decision, no ticket, `.github/` or
+#   `.sandcastle/`, a choice no standard makes, anything it would have to
+#   assume). If so: `needs-a-human`, and its questions go in the verdict.
+#   You answer in a comment and label `agent:fix-review-findings` yourself.
+#   If not: the review puts `agent:fix-review-findings` on, and
+#   agent-rework.yml fixes it and hands back here. Two automatic rounds in a
+#   row at most: the third CHANGES REQUESTED stops at `needs-a-human`. The
+#   count is the verdicts carrying `<!-- factory:auto-rework -->` since the
+#   last stop, a stopped verdict or a rework run's `factory:rework-stopped`
+#   questions, so a label you put on after a stop starts it again at zero.
+#
 # WHAT IT NEEDS
 #   secrets.CLAUDE_CODE_OAUTH_TOKEN — the agent's auth token.
 #   secrets.FACTORY_PAT — the factory's one token. Only the steps that call
@@ -90,8 +104,68 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  review:
+  # ── The usage gate ────────────────────────────────────────────────────────
+  # Asks scripts/usage-gate.sh before the agent starts, whoever put the label
+  # on: the factory's own labels go on with the maintainer's PAT, so GitHub
+  # cannot tell them from a person's. Shut, it takes the label off and says
+  # why on the pull request. The nightly round puts it back by itself once
+  # the gate is open, on any pull request still without a verdict.
+  gate:
+    # Every other label on every other pull request stops here, for free.
     if: github.event.label.name == 'agent:review'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    permissions:
+      contents: read # the gate itself, from the default branch
+      actions: read # counting the agent runs since the last reading
+
+    outputs:
+      open: ${{ steps.gate.outputs.open }}
+
+    steps:
+      - name: Checkout the usage gate
+        # From the default branch: on a pull request the checkout would
+        # otherwise be the pull request's own copy of the gate.
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: scripts/usage-gate.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Ask the usage gate
+        id: gate
+        env:
+          CLAUDE_WEEKLY_USAGE: ${{ secrets.CLAUDE_WEEKLY_USAGE }}
+          # The read-only GITHUB_TOKEN, never FACTORY_PAT: code from the repo
+          # runs here.
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          GATE_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          # Any exit but 0, a crash included, keeps the gate shut.
+          if reason="$(./scripts/usage-gate.sh)"; then open=true; else open=false; fi
+          echo "Usage gate: $reason"
+          echo "open=$open" >> "$GITHUB_OUTPUT"
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
+
+      - name: Take the label off, and say why
+        if: steps.gate.outputs.open != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          REASON: ${{ steps.gate.outputs.reason }}
+        run: |
+          set -euo pipefail
+          gh pr edit "$NUMBER" --remove-label "agent:review"
+          gh pr comment "$NUMBER" --body "Not started: the usage gate is shut, ${REASON#closed: } The nightly round puts \`agent:review\` back once it is open. <!-- factory:status -->"
+
+  review:
+    needs: gate
+    if: needs.gate.outputs.open == 'true'
     runs-on: ubuntu-latest
     # The reviewer runs `mvn verify` too, with its Testcontainers suites.
     timeout-minutes: 45
@@ -120,6 +194,8 @@ jobs:
             --description "An agent run failed here. Its comment says how to retry" || true
           gh pr edit "$PR_NUMBER" --remove-label "agent:review" || true
           gh pr edit "$PR_NUMBER" --remove-label "agent:blocked" || true
+          # A fresh verdict decides the hand-off again.
+          gh pr edit "$PR_NUMBER" --remove-label "needs-a-human" || true
           gh pr edit "$PR_NUMBER" --add-label "agent:in-progress"
 
       - name: Checkout the pull request
@@ -146,10 +222,34 @@ jobs:
           #    which is the one thing here we do read from the PR. If there is
           #    no `Closes #n`, the Spec axis reports "no spec available"
           #    rather than inventing one.
-          gh pr view "$PR_NUMBER" --json body --jq .body > /tmp/pr-body.md
+          #
+          #    A Dependabot update has no ticket by design: the maintainer
+          #    decided on 2026-12-20 that dependency updates merge on a green
+          #    CI without one. It gets a spec of its own, checked first,
+          #    because its body quotes upstream release notes, and their
+          #    "Fixes #123" would name an unrelated issue of this repository.
+          gh pr view "$PR_NUMBER" --json body,author > /tmp/pr.json
+          jq -r .body /tmp/pr.json > /tmp/pr-body.md
+          author=$(jq -r 'select(.author.is_bot) | .author.login' /tmp/pr.json)
           issue=$(grep -oiE '(closes|fixes|resolves) #[0-9]+' /tmp/pr-body.md \
             | head -n1 | grep -oE '[0-9]+' || true)
-          if [ -n "$issue" ]; then
+          if [ "$author" = "app/dependabot" ]; then
+            cat > /tmp/review-spec.md <<'SPEC'
+          # A dependency update from Dependabot
+
+          This pull request has no ticket by design: dependency updates merge
+          on a green CI without one. This note is its spec. Do not ask for a
+          ticket, and do not stop the pull request for a person because it has
+          none.
+
+          Spec: PASS when the diff changes dependency versions (manifests,
+          lockfiles) and only what the update itself requires. CHANGES
+          REQUESTED for anything beyond that.
+
+          Standards as usual. Say too whether this is a major version, what its
+          release notes break, and whether this repository uses any of it.
+          SPEC
+          elif [ -n "$issue" ]; then
             gh issue view "$issue" --json number,title,body \
               --jq '"# Ticket #" + (.number|tostring) + ": " + .title + "\n\n" + .body' \
               > /tmp/review-spec.md
@@ -295,6 +395,55 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "number=${url##*/}" >> "$GITHUB_OUTPUT"
 
+      - name: Decide the hand-off
+        # Only the decision, written into the verdict before it is posted.
+        # The label goes on in the last step. No hand-off after a rejected
+        # push: the PR is blocked, and a person picks between two branches.
+        id: handoff
+        if: steps.push.outputs.fallback != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: |
+          set -euo pipefail
+          verdict=/tmp/review-verdict.md
+          if ! grep -qE '^## (Standards|Spec): CHANGES REQUESTED' "$verdict"; then
+            echo "Nothing requested, so nothing to hand off."
+            exit 0
+          fi
+          # Automatic rounds in a row: the earlier verdicts and rework stops,
+          # newest first, up to the first that was not an automatic hand-off.
+          # Only comments by people with write access count: anyone can type
+          # a marker into a public PR.
+          streak="$(gh pr view "$PR_NUMBER" --json comments --jq '
+            [.comments[]
+              | select((.authorAssociation | IN("OWNER", "MEMBER", "COLLABORATOR"))
+                  and (.body | contains("<!-- factory:verdict -->") or contains("<!-- factory:rework-stopped -->")))
+              | .body | contains("<!-- factory:verdict -->") and contains("<!-- factory:auto-rework -->")]
+            | reverse | (index(false) // length)')"
+          handoff="$RUNNER_TEMP/review-handoff.json"
+          if [ "$(jq -r '.needsHuman' "$handoff")" = "true" ]; then
+            label="needs-a-human"
+            {
+              echo ""
+              echo "**Waiting for a human.** Answer in a comment, then label \`agent:fix-review-findings\`:"
+              echo ""
+              jq -r '.questions[] | "- " + .' "$handoff"
+            } >> "$verdict"
+          elif [ "$streak" -lt 2 ]; then
+            label="agent:fix-review-findings"
+            {
+              echo ""
+              echo "**Handed to the rework run**, automatic round $((streak + 1)) of 2. <!-- factory:auto-rework -->"
+            } >> "$verdict"
+          else
+            label="needs-a-human"
+            {
+              echo ""
+              echo "**Waiting for a human.** Two automatic rework rounds did not settle this. Answer in a comment, then label \`agent:fix-review-findings\`."
+            } >> "$verdict"
+          fi
+          echo "label=$label" >> "$GITHUB_OUTPUT"
+
       - name: Post the verdict on the pull request
         if: always()
         env:
@@ -319,6 +468,8 @@ jobs:
             echo ""
             echo "Reviewed by the review workflow — [logs](${RUN_URL}). This run"
             echo "saw the diff, the standards and the ticket, and nothing else."
+            # How the next review and agent-rework.yml find the verdicts.
+            echo "<!-- factory:verdict -->"
           } >> /tmp/review-verdict.md
           # Uploads the agent's screenshots and swaps each /tmp/evidence path
           # in the body for its URL. nullglob: none means no --attach.
@@ -375,3 +526,18 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}
         run: gh pr edit "$PR_NUMBER" --remove-label "agent:in-progress" || true
+
+      - name: Hand off the findings
+        # Last, after in-progress is off: `agent:fix-review-findings` starts
+        # the rework run at once, and it puts its own in-progress on, which
+        # the step above must not take off again.
+        if: success() && steps.handoff.outputs.label != ''
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          LABEL: ${{ steps.handoff.outputs.label }}
+        run: |
+          gh label create "agent:fix-review-findings" --color 5319E7 \
+            --description "Ask the rework run to fix what the review left" || true
+          gh label create "needs-a-human" --color D93F0B \
+            --description "The factory stopped here" || true
+          gh pr edit "$PR_NUMBER" --add-label "$LABEL"

@@ -12,11 +12,11 @@ import { useLangStore, type Lang } from '@/store/langStore';
  * every screen reads it from there, synchronously. So for these hooks the
  * store is the cache: a mutation that returns the user writes it there.
  *
- * <p>Whenever the session changes hands — sign in, sign up, sign out — every
- * cached query is dropped. The app moves between them with client-side
- * navigation, so the cache outlives the session: without this, a studio that
- * signed in on the same tab as another saw that studio's bookings, leads and
- * invoices until each list refetched.
+ * <p>Whenever the session changes hands — sign in, sign up, a password reset,
+ * an accepted invitation, sign out — every cached query is dropped. The app
+ * moves between them with client-side navigation, so the cache outlives the
+ * session: without this, a studio that signed in on the same tab as another
+ * saw that studio's bookings, leads and invoices until each list refetched.
  */
 
 export function sessionUserKey() {
@@ -113,6 +113,23 @@ export function useLogout() {
   });
 }
 
+/**
+ * Signs out every device, this one included. Not best-effort like
+ * `useLogout`: when it fails the other devices are still signed in, and the
+ * user has to be told rather than shown a sign-in screen that suggests it
+ * worked. Clearing the user is the caller's, after navigating away — the same
+ * reason as `useLogout`.
+ */
+export function useLogoutEverywhere() {
+  const forget = useForgetSession();
+  return useMutation({
+    mutationFn: async () => {
+      await api.post('/api/auth/logout-all');
+    },
+    onSuccess: forget,
+  });
+}
+
 export interface SubdomainAvailability {
   subdomain: string;
   available: boolean;
@@ -151,12 +168,18 @@ export function useForgotPassword() {
   });
 }
 
+/**
+ * Sets the new password and signs in: the API ends every earlier session and
+ * answers with the new one, as sign-in does.
+ */
 export function useResetPassword() {
+  const signedIn = useSignedIn();
   return useMutation({
     // A missing token is sent as-is; the API answers 401, which the screen
     // shows as "this link is no longer usable".
-    mutationFn: (input: { token: string | null; password: string }) =>
-      api.post('/api/auth/password/reset', input, NO_REFRESH),
+    mutationFn: async (input: { token: string | null; password: string }) =>
+      (await api.post<AuthUser>('/api/auth/password/reset', input, NO_REFRESH)).data,
+    onSuccess: signedIn,
   });
 }
 
@@ -195,11 +218,13 @@ export function useInvitationPreview(token: string) {
   });
 }
 
-/** Creates the account but no session: signing in goes through the ordinary login. */
+/** Creates the colleague's account and signs them in, as sign-up does. */
 export function useAcceptInvitation() {
+  const signedIn = useSignedIn();
   return useMutation({
-    mutationFn: (input: { token: string; fullName: string; password: string }) =>
-      api.post('/api/public/invitations/accept', input, NO_REFRESH),
+    mutationFn: async (input: { token: string; fullName: string; password: string }) =>
+      (await api.post<AuthUser>('/api/public/invitations/accept', input, NO_REFRESH)).data,
+    onSuccess: signedIn,
   });
 }
 
@@ -211,7 +236,7 @@ export function useRequestLoginCode() {
   return useMutation({
     // Without a subdomain the server finds the studios that know the address
     // and emails a code for each (sign-in by email).
-    mutationFn: (input: { email: string; subdomain: string | null; fullName: string | null }) =>
+    mutationFn: (input: { email: string; subdomain: string | null }) =>
       api.post('/api/auth/customer/login-code/request', {
         ...input,
         language: useLangStore.getState().lang,

@@ -29,7 +29,7 @@ export type StockPhoto = {
 const COMMONS = 'https://commons.wikimedia.org/wiki/File:';
 
 export const STOCK = {
-  // ── Hero and the studio's booking page ────────────────────────────────────────
+  // ── The closing band, and the studio's booking page in the hero ──────────────
   sparks: {
     src: '/landing/stock/hero-sparks.webp',
     width: 1600,
@@ -111,79 +111,6 @@ export const STOCK = {
     licence: 'CC0',
     source: `${COMMONS}Wedding_day_shoes_(Unsplash).jpg`,
   },
-  forest: {
-    src: '/landing/stock/g-forest.webp',
-    width: 900,
-    height: 600,
-    by: 'photo-nic.co.uk',
-    licence: 'CC0',
-    source: `${COMMONS}Wedding_walk_dark_forest_path_(Unsplash).jpg`,
-  },
-  // ── One frame per kind of shoot ───────────────────────────────────────────────
-  wedding: {
-    src: '/landing/stock/f-wedding.webp',
-    width: 900,
-    height: 600,
-    by: 'Brooke Cagle',
-    licence: 'CC0',
-    source: `${COMMONS}Groom_follows_behind_bride_(Unsplash).jpg`,
-  },
-  portrait: {
-    src: '/landing/stock/f-portrait.webp',
-    width: 600,
-    height: 900,
-    by: 'Roksolana Zasiadko',
-    licence: 'CC0',
-    source: `${COMMONS}Soft_Curls_(Unsplash).jpg`,
-  },
-  family: {
-    src: '/landing/stock/f-family.webp',
-    width: 900,
-    height: 600,
-    by: 'Caroline Hernandez',
-    licence: 'CC0',
-    source: `${COMMONS}Father_and_Daughter_(Unsplash).jpg`,
-  },
-  newborn: {
-    src: '/landing/stock/f-newborn.webp',
-    width: 900,
-    height: 643,
-    by: 'Mindy Olson P',
-    licence: 'CC0',
-    source: `${COMMONS}Newborn_Baby_(Unsplash).jpg`,
-  },
-  business: {
-    src: '/landing/stock/f-business.webp',
-    width: 900,
-    height: 601,
-    by: 'rawpixel.com',
-    licence: 'CC0',
-    source: `${COMMONS}Man_working_on_laptop_outside_(Unsplash).jpg`,
-  },
-  couples: {
-    src: '/landing/stock/f-couples.webp',
-    width: 900,
-    height: 600,
-    by: 'Allef Vinicius',
-    licence: 'CC0',
-    source: `${COMMONS}Couple_embracing_in_cornfield_(Unsplash).jpg`,
-  },
-  event: {
-    src: '/landing/stock/f-event.webp',
-    width: 900,
-    height: 600,
-    by: 'Sweet Ice Cream Photography',
-    licence: 'CC0',
-    source: `${COMMONS}Wedding_reception_tables_and_benches_(Unsplash).jpg`,
-  },
-  reportage: {
-    src: '/landing/stock/f-reportage.webp',
-    width: 900,
-    height: 617,
-    by: 'Clem Onojeghuo',
-    licence: 'CC0',
-    source: `${COMMONS}Photographer_taking_a_picture_(Unsplash).jpg`,
-  },
   // ── The sign-in pages' brand panel (components/AuthSplitLayout.tsx), credited here with the rest ───
   authPhotographer: {
     src: '/brand/auth-photographer.webp',
@@ -202,9 +129,6 @@ export const STOCK = {
     source: `${COMMONS}Bride_and_groom_sit_by_pond_(Unsplash).jpg`,
   },
 } satisfies Record<string, StockPhoto>;
-
-/** The gallery cover at 144px, for the hero card's 44px thumbnail (not 1920px for 44). */
-export const STOCK_THUMB = '/landing/stock/cover-field-thumb.webp';
 
 /** One credit per photographer and licence, in first-use order. */
 export function stockCredits(): { by: string; licence: string; source: string }[] {

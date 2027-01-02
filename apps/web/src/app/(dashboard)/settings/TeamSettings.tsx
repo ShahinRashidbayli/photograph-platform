@@ -245,16 +245,7 @@ export function TeamSettings() {
 
       <ul style={{ listStyle: 'none', margin: '0 0 4px', padding: 0 }}>
         {members.map((m) => (
-          <li
-            key={m.id}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              padding: '12px 0',
-              borderTop: `1px solid ${c.border}`,
-            }}
-          >
+          <li key={m.id} style={{ ...rowStyle, borderTop: `1px solid ${c.border}` }}>
             <UserAvatar
               name={m.fullName ?? m.email}
               src={m.avatarUrl}
@@ -262,37 +253,34 @@ export function TeamSettings() {
               background={theme === 'light' ? '#ECEBE8' : '#252523'}
               color={theme === 'light' ? '#1C1917' : '#F5F5F4'}
             />
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div
-                style={{
-                  fontSize: '0.9rem',
-                  fontWeight: 600,
-                  color: c.text,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
+            <div style={rowTextStyle}>
+              <div style={{ ...ellipsis, fontSize: '0.9rem', fontWeight: 600, color: c.text }}>
                 {m.fullName ?? m.email}
               </div>
-              <div style={{ fontSize: '0.82rem', color: c.textMuted }}>{m.email}</div>
+              <div title={m.email} style={{ ...ellipsis, fontSize: '0.82rem', color: c.textMuted }}>
+                {m.email}
+              </div>
             </div>
-            <Badge tone={m.staffRole === 'OWNER' ? c.primaryText : undefined}>
-              {t(m.staffRole === 'OWNER' ? 'settings.team.roleOwner' : 'settings.team.roleMember')}
-            </Badge>
-            {/* The owner has no remove button, for anyone including themselves:
-                the studio would be left with no account able to manage billing
-                and nothing in the product could put one back. */}
-            {team.canManage && m.staffRole !== 'OWNER' && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setPendingRemoval(m)}
-                disabled={busy}
-              >
-                {t('settings.team.remove')}
-              </Button>
-            )}
+            <div style={rowActionsStyle}>
+              <Badge tone={m.staffRole === 'OWNER' ? c.primaryText : undefined}>
+                {t(
+                  m.staffRole === 'OWNER' ? 'settings.team.roleOwner' : 'settings.team.roleMember'
+                )}
+              </Badge>
+              {/* The owner has no remove button, for anyone including themselves:
+                  the studio would be left with no account able to manage billing
+                  and nothing in the product could put one back. */}
+              {team.canManage && m.staffRole !== 'OWNER' && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setPendingRemoval(m)}
+                  disabled={busy}
+                >
+                  {t('settings.team.remove')}
+                </Button>
+              )}
+            </div>
           </li>
         ))}
       </ul>
@@ -300,30 +288,25 @@ export function TeamSettings() {
       {liveInvites.length > 0 && (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
           {liveInvites.map((i) => (
-            <li
-              key={i.id}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                padding: '12px 0',
-                borderTop: `1px solid ${c.border}`,
-              }}
-            >
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: '0.9rem', color: c.text }}>{i.email}</div>
+            <li key={i.id} style={{ ...rowStyle, borderTop: `1px solid ${c.border}` }}>
+              <div style={rowTextStyle}>
+                <div title={i.email} style={{ ...ellipsis, fontSize: '0.9rem', color: c.text }}>
+                  {i.email}
+                </div>
                 <div style={{ fontSize: '0.82rem', color: c.textMuted }}>
                   {t('settings.team.invitedExpires', { date: format.dayMonth(i.expiresAt) })}
                 </div>
               </div>
-              <Badge tone={c.warningText} background={c.warningBg}>
-                {t('settings.team.statusPending')}
-              </Badge>
-              {team.canManage && (
-                <Button variant="ghost" size="sm" onClick={() => revoke(i.id)} disabled={busy}>
-                  {t('settings.team.revoke')}
-                </Button>
-              )}
+              <div style={rowActionsStyle}>
+                <Badge tone={c.warningText} background={c.warningBg}>
+                  {t('settings.team.statusPending')}
+                </Badge>
+                {team.canManage && (
+                  <Button variant="ghost" size="sm" onClick={() => revoke(i.id)} disabled={busy}>
+                    {t('settings.team.revoke')}
+                  </Button>
+                )}
+              </div>
             </li>
           ))}
         </ul>
@@ -469,6 +452,31 @@ export function TeamSettings() {
     </Card>
   );
 }
+
+// A member or invite row. It wraps so that on a phone the role badge and the
+// action drop below the name instead of squeezing it to an initial; the text
+// column keeps a floor width before that happens.
+const rowStyle: React.CSSProperties = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  columnGap: 12,
+  rowGap: 6,
+  padding: '12px 0',
+};
+const rowTextStyle: React.CSSProperties = { minWidth: 0, flex: '1 1 180px' };
+const rowActionsStyle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  flexShrink: 0,
+  marginLeft: 'auto',
+};
+const ellipsis: React.CSSProperties = {
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
 
 /** `ACCEPTED` → `Accepted`, to build the translation key for a status. */
 function titleCase(value: string): string {

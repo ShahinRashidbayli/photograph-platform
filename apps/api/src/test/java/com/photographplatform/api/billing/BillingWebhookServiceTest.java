@@ -274,4 +274,35 @@ class BillingWebhookServiceTest {
         assertThat(tenant.plan()).isEqualTo(Plan.PRO);
         assertThat(tenant.getCurrentPeriodEnd()).isNull();
     }
+
+    /**
+     * A second subscription beside the live one — a duplicate checkout, or one
+     * made by hand — must not take its place: its deletion would lock a Studio
+     * the stored subscription is still paying for.
+     */
+    @Test
+    void aDeletedStrangerSubscriptionDoesNotCancelTheLiveOne() {
+        tenant.setPlan(Plan.PRO);
+        tenant.applySubscription("sub_live", SubscriptionStatus.ACTIVE, null);
+
+        deliver(StripeEventFixture.subscriptionEvent(
+            "evt_" + UUID.randomUUID(), "customer.subscription.deleted", "sub_other", "cus_123",
+            tenantId.toString(), PRICE_STUDIO_YEARLY, "active", PERIOD_END));
+
+        assertThat(tenant.getSubscriptionStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(tenant.getStripeSubscriptionId()).isEqualTo("sub_live");
+        assertThat(tenant.plan()).isEqualTo(Plan.PRO);
+        verify(tenantRepository, never()).save(any());
+    }
+
+    @Test
+    void aNewSubscriptionReplacesOneThatHasEnded() {
+        tenant.applySubscription("sub_old", SubscriptionStatus.CANCELED, null);
+
+        deliver(event("customer.subscription.created", PRICE_PRO_MONTHLY, "active",
+            tenantId.toString()));
+
+        assertThat(tenant.getStripeSubscriptionId()).isEqualTo("sub_123");
+        assertThat(tenant.getSubscriptionStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
+    }
 }

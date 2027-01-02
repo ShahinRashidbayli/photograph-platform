@@ -1,7 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
+import { revalidatePhotographerLegal } from '@/lib/revalidate-photographer-legal';
 
-/** Mirrors `TenantLegalResponse` on the API: what the studio's Impressum renders. */
+/**
+ * Mirrors `TenantLegalResponse` on the API: what the studio's Impressum renders.
+ *
+ * <p>`legalResponsible` and `privacyContactEmail` are the stored values, null
+ * when left blank; the public pages read the fallbacks through
+ * `PhotographerLegal` instead.
+ */
 export interface TenantLegal {
   subdomain: string;
   legalName: string | null;
@@ -36,7 +43,14 @@ export function useSaveTenantLegal() {
   return useMutation({
     mutationFn: async (input: TenantLegalInput) =>
       (await api.put<TenantLegal>('/api/tenant/legal', input)).data,
-    onSuccess: (saved) => qc.setQueryData(tenantLegalKey(), saved),
+    onSuccess: async (saved) => {
+      qc.setQueryData(tenantLegalKey(), saved);
+      // The public pages are server-rendered and cached; without this the
+      // "View" link right after a save opened the previous Impressum (#114).
+      // A failure leaves them to expire on their own schedule, which is no
+      // reason to report a save that succeeded as failed.
+      await revalidatePhotographerLegal(saved.subdomain).catch(() => undefined);
+    },
   });
 }
 

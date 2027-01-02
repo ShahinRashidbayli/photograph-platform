@@ -77,6 +77,48 @@ class CustomerEmailLoginIT extends IntegrationTestBase {
         assertThat(session.getBody().role()).isEqualTo("CUSTOMER");
     }
 
+    /** Sign-in asks for no name: the account takes the one the studio booked. */
+    @Test
+    void theAccountABookingCreatesCarriesTheNameOnTheBooking() {
+        UUID studio = registerPhotographer("anna@test.com", "anna-foto");
+        book(studio, "maria@example.com");
+
+        request("maria@example.com");
+        ResponseEntity<AuthResponse> session = signIn("maria@example.com", codesSentTo("maria@example.com").get(0));
+
+        assertThat(session.getBody().fullName()).isEqualTo("Maria Klein");
+    }
+
+    /** Through the studio's own link, the same: the name comes from that studio's booking. */
+    @Test
+    void theStudiosLinkAlsoNamesABookedClientAfterTheBooking() {
+        UUID studio = registerPhotographer("anna@test.com", "anna-foto");
+        book(studio, "maria@example.com");
+
+        rest.postForEntity("/api/auth/customer/login-code/request",
+            new CustomerMagicLinkRequest("maria@example.com", "anna-foto", "en"), Void.class);
+        ResponseEntity<AuthResponse> session = rest.postForEntity("/api/auth/customer/login-code/verify",
+            new CustomerLoginCodeVerifyRequest("maria@example.com", "anna-foto",
+                codesSentTo("maria@example.com").get(0)), AuthResponse.class);
+
+        assertThat(session.getBody().fullName()).isEqualTo("Maria Klein");
+    }
+
+    /** Nobody booked them: the account starts nameless, and the first Enquiry asks. */
+    @Test
+    void aClientNobodyBookedStartsWithoutAName() {
+        registerPhotographer("anna@test.com", "anna-foto");
+
+        rest.postForEntity("/api/auth/customer/login-code/request",
+            new CustomerMagicLinkRequest("new@example.com", "anna-foto", "en"), Void.class);
+        ResponseEntity<AuthResponse> session = rest.postForEntity("/api/auth/customer/login-code/verify",
+            new CustomerLoginCodeVerifyRequest("new@example.com", "anna-foto",
+                codesSentTo("new@example.com").get(0)), AuthResponse.class);
+
+        assertThat(session.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(session.getBody().fullName()).isNull();
+    }
+
     @Test
     void aClientOfTwoStudiosGetsACodeForEachAndEachOpensItsOwn() {
         UUID anna = registerPhotographer("anna@test.com", "anna-foto");
@@ -161,7 +203,7 @@ class CustomerEmailLoginIT extends IntegrationTestBase {
     private ResponseEntity<Void> request(String email) {
         return rest.postForEntity("/api/auth/customer/login-code/request",
             // An English sign-in page: the email follows its language.
-            new CustomerMagicLinkRequest(email, null, null, "en"), Void.class);
+            new CustomerMagicLinkRequest(email, null, "en"), Void.class);
     }
 
     private ResponseEntity<AuthResponse> signIn(String email, String code) {

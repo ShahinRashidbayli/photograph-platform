@@ -8,9 +8,10 @@ import { Cormorant_Garamond, Host_Grotesk, JetBrains_Mono } from 'next/font/goog
  *
  * - Host Grotesk: the page's voice — a neo-grotesk, calm and exact.
  * - JetBrains Mono: data only (dates, amounts, invoice numbers), never labels.
- * - Cormorant Garamond: the photographer's own pages as pictured on this one
- *   (the studio name on the booking page, the gallery cover title) and the
- *   hero's one accent word, because that is the register those pages are set in.
+ * - Cormorant Garamond: the headlines, the photographer's own pages as
+ *   pictured on this one (the studio name on the booking page, the gallery
+ *   cover title) and the italic half of each heading. Loaded with its real
+ *   italic: a synthesised slant of the upright looks smeared at display size.
  */
 export const lpSans = Host_Grotesk({
   subsets: ['latin', 'latin-ext'],
@@ -28,7 +29,8 @@ export const lpMono = JetBrains_Mono({
 
 export const lpDisplay = Cormorant_Garamond({
   subsets: ['latin', 'latin-ext'],
-  weight: ['500'],
+  weight: ['400', '500'],
+  style: ['normal', 'italic'],
   display: 'swap',
   variable: '--font-lp-display',
 });

@@ -4,6 +4,7 @@ import com.photographplatform.api.audit.service.AuditService;
 import com.photographplatform.api.auth.domain.StaffInvitation;
 import com.photographplatform.api.auth.domain.StaffRole;
 import com.photographplatform.api.auth.domain.User;
+import com.photographplatform.api.auth.dto.AuthResult;
 import com.photographplatform.api.auth.repository.StaffInvitationRepository;
 import com.photographplatform.api.auth.repository.UserRepository;
 import com.photographplatform.api.common.exception.ConflictException;
@@ -55,6 +56,7 @@ public class StaffInvitationService {
     private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
+    private final SessionService sessionService;
     private final Clock clock;
 
     public StaffInvitationService(
@@ -66,6 +68,7 @@ public class StaffInvitationService {
         EmailService emailService,
         PasswordEncoder passwordEncoder,
         AuditService auditService,
+        SessionService sessionService,
         Clock clock
     ) {
         this.invitationRepository = invitationRepository;
@@ -76,6 +79,7 @@ public class StaffInvitationService {
         this.emailService = emailService;
         this.passwordEncoder = passwordEncoder;
         this.auditService = auditService;
+        this.sessionService = sessionService;
         this.clock = clock;
     }
 
@@ -245,7 +249,12 @@ public class StaffInvitationService {
 
     /**
      * Consumes an invitation, creating the colleague's account as a
-     * {@link StaffRole#MEMBER}.
+     * {@link StaffRole#MEMBER}, and signs them in.
+     *
+     * <p>The session is opened through {@link SessionService}, the same door
+     * sign-in uses, so whatever a sign-in asks for later an accepted invitation
+     * asks for too. Sending the colleague to the login form to type the
+     * password they chose a second ago proved nothing the token had not.
      *
      * <p>The seat limit is re-checked here, not only at invite time: seats can
      * be issued and then lost, either because the studio downgraded or because
@@ -253,7 +262,7 @@ public class StaffInvitationService {
      * is told the studio is full rather than silently overfilling it.
      */
     @Transactional
-    public User accept(String rawToken, String password, String fullName, String ipAddress) {
+    public AuthResult accept(String rawToken, String password, String fullName, String ipAddress) {
         StaffInvitation invitation = loadPending(rawToken);
         Tenant tenant = tenantRepository.findById(invitation.getTenantId())
             .orElseThrow(() -> new UnauthorizedException("Invalid or expired invitation"));
@@ -288,7 +297,7 @@ public class StaffInvitationService {
         invitation.setAcceptedAt(OffsetDateTime.now(clock));
         auditService.logQuietly("STAFF_INVITE_ACCEPTED", "USER", user.getId(),
             tenant.getId(), user.getId(), ipAddress);
-        return user;
+        return sessionService.open(user, tenant);
     }
 
     // ── Removing ──────────────────────────────────────────────────────────────

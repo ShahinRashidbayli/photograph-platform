@@ -439,6 +439,19 @@ public class Tenant {
     }
 
     /**
+     * True while a Stripe subscription exists that may still bill this
+     * tenant. A plan change must then go through that subscription: a second
+     * checkout would open a second subscription and charge twice.
+     *
+     * <p>The subscription id is what separates Stripe's trial from our own:
+     * both read TRIALING, but only a webhook writes the id.
+     */
+    public boolean hasLiveSubscription() {
+        return stripeSubscriptionId != null && !stripeSubscriptionId.isBlank()
+            && getSubscriptionStatus().isLive();
+    }
+
+    /**
      * True once every field §14 UStG requires on an invoice issuer is
      * present: the issuer's full name and address (Abs. 4 Nr. 1) and either
      * the Steuernummer or the Umsatzsteuer-ID (Abs. 4 Nr. 2).
@@ -550,8 +563,20 @@ public class Tenant {
         return business != null ? business : Normalize.trimToNull(legalName);
     }
 
-    /** §18 Abs. 2 MStV; falls back to the provider name for a sole trader. */
+    /**
+     * The stored §18 Abs. 2 MStV responsible person, null when the studio left it
+     * blank. What Settings edits; the public pages read
+     * {@link #effectiveLegalResponsible()}. This getter used to return the
+     * fallback itself, so the editor loaded the legal name into the empty field,
+     * the next save stored it, and a later change of legal name left the public
+     * Impressum naming the previous person.
+     */
     public String getLegalResponsible() {
+        return legalResponsible;
+    }
+
+    /** §18 Abs. 2 MStV as published: falls back to the provider name for a sole trader. */
+    public String effectiveLegalResponsible() {
         return legalResponsible == null || legalResponsible.isBlank()
             ? legalName : legalResponsible;
     }
@@ -560,8 +585,16 @@ public class Tenant {
         this.legalResponsible = legalResponsible;
     }
 
-    /** Art. 13(1)(b) GDPR contact; falls back to the Impressum address. */
+    /**
+     * The stored Art. 13(1)(b) GDPR contact, null when blank — see
+     * {@link #getLegalResponsible()} for why it does not apply the fallback.
+     */
     public String getPrivacyContactEmail() {
+        return privacyContactEmail;
+    }
+
+    /** Art. 13(1)(b) GDPR contact as published: falls back to the Impressum address. */
+    public String effectivePrivacyContactEmail() {
         return privacyContactEmail == null || privacyContactEmail.isBlank()
             ? legalEmail : privacyContactEmail;
     }

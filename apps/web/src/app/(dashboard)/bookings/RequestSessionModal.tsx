@@ -14,6 +14,11 @@ import { BUDGET_RANGES } from './customer.portal';
 type RequestSessionModalProps = {
   /** Where the photographer's answer goes — said in the footer so nobody wonders. */
   email: string | null;
+  /**
+   * The account has no name yet. Sign-in asks only for an address and a code,
+   * so the first request is where the studio learns who is asking.
+   */
+  askName?: boolean;
   onClose: () => void;
 };
 
@@ -29,6 +34,7 @@ const EVENT_TYPES: ReadonlyArray<{ value: string; labelKey: TranslationKey }> = 
 ];
 
 const EMPTY_FORM = {
+  fullName: '',
   eventType: '',
   budgetRange: '',
   proposedDate: '',
@@ -60,7 +66,7 @@ function chip(colors: ReturnType<typeof getBookingsColors>, active: boolean): Re
   };
 }
 
-export function RequestSessionModal({ email, onClose }: RequestSessionModalProps) {
+export function RequestSessionModal({ email, askName = false, onClose }: RequestSessionModalProps) {
   const { t, lang } = useTranslation();
   const { theme } = useThemeStore();
   const styles = useMemo(() => getBookingsStyles(theme), [theme]);
@@ -93,6 +99,7 @@ export function RequestSessionModal({ email, onClose }: RequestSessionModalProps
 
   function validate(): boolean {
     const errors: Record<string, string> = {};
+    if (askName && !form.fullName.trim()) errors.fullName = t('requestSession.errName');
     if (!form.eventType) errors.eventType = t('requestSession.errType');
     if (!form.budgetRange) errors.budgetRange = t('requestSession.errBudget');
     if (!form.proposedDate) {
@@ -123,6 +130,7 @@ export function RequestSessionModal({ email, onClose }: RequestSessionModalProps
         // The studio's Customer messages follow the portal language at the time of
         // asking; switching it later does not update the request (v1).
         language: lang,
+        fullName: askName ? form.fullName.trim() : null,
       },
       {
         onSuccess: () => setSent(true),
@@ -203,6 +211,35 @@ export function RequestSessionModal({ email, onClose }: RequestSessionModalProps
               {submitError && (
                 <div style={styles.actionError} role="alert">
                   {submitError}
+                </div>
+              )}
+
+              {askName && (
+                <div style={styles.formField}>
+                  <label style={styles.formLabel} htmlFor="rq-name">
+                    {t('requestSession.name')}
+                  </label>
+                  <input
+                    id="rq-name"
+                    type="text"
+                    value={form.fullName}
+                    onChange={(e) => update('fullName', e.target.value)}
+                    style={inputStyle('fullName')}
+                    autoComplete="name"
+                    maxLength={200}
+                    aria-invalid={!!fieldErrors.fullName}
+                    aria-describedby="rq-name-hint"
+                  />
+                  {fieldErrors.fullName ? (
+                    <span style={styles.fieldError}>{fieldErrors.fullName}</span>
+                  ) : (
+                    <span
+                      id="rq-name-hint"
+                      style={{ fontSize: fontSize.sm, color: colors.textSubtle }}
+                    >
+                      {t('requestSession.nameHelper')}
+                    </span>
+                  )}
                 </div>
               )}
 

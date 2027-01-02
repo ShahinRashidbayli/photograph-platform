@@ -13,16 +13,12 @@ export const auth = {
   'customerLogin.visualTitle': 'Your photos,\nyour *moments*',
   'customerLogin.visualSubtitle':
     'Sign in to follow your appointment, view your gallery and write to your photographer.',
-  'customerLogin.photographerSignIn': 'Photographer sign in',
   'customerLogin.title': 'Sign in as a client',
   'customerLogin.subtitle':
     'Enter your email and we’ll send you a 6-digit code. No password needed.',
   'customerLogin.emailLabel': 'Email address',
   'customerLogin.studioLabel': 'Your photographer',
   'customerLogin.studioChange': 'Change',
-  'customerLogin.fullNameLabel': 'Full name',
-  'customerLogin.optional': '(optional)',
-  'customerLogin.fullNameHelper': 'Only used the first time you sign in.',
   'customerLogin.submit': 'Send me a code →',
   'customerLogin.submitLoading': 'Sending code…',
   'customerLogin.footer':
@@ -54,7 +50,6 @@ export const auth = {
     'You’ve already requested several codes. You can ask for another in {wait}.',
 
   // ── Photographer login ────────────────────────────────────────────────────
-  'login.crossLink': 'Client sign in',
   // The brand panel beside the sign-in form. Addressed to a photographer
   // returning to their own studio — the screen used to fall back to
   // "Discover great photographers", which is what a *client* would be told.
@@ -167,12 +162,11 @@ export const auth = {
   'reset.title': 'Set a new password',
   'reset.subtitle': 'At least {min} characters, with a letter and a digit.',
   'reset.passwordLabel': 'New password',
-  'reset.confirmLabel': 'Confirm new password',
+  'reset.signsOutElsewhere': 'Saving signs you in here and out everywhere else.',
   'reset.submit': 'Update password',
   'reset.submitLoading': 'Updating…',
   'reset.errorLength': 'Password must be at least {min} characters.',
   'reset.errorComposition': 'Password must contain at least one letter and one digit.',
-  'reset.errorMismatch': 'The two passwords don’t match.',
   'reset.errorInvalidLink': 'This reset link is no longer valid. Request a new one and try again.',
   'reset.errorGeneric': 'Could not reset your password. Please try again.',
   'reset.missingVisualTitle': 'That link looks incomplete.',
@@ -180,12 +174,6 @@ export const auth = {
   'reset.missingTitle': 'Link is missing its token',
   'reset.missingBody': 'Open the link straight from the email, or request a fresh one.',
   'reset.requestNew': 'Request a new link',
-  'reset.doneVisualTitle': 'You’re all set.',
-  'reset.doneVisualSubtitle': 'Sign in with your new password.',
-  'reset.doneTitle': 'Password updated',
-  'reset.doneBody':
-    'You’ve been signed out everywhere else for safety. Sign in with your new password to continue.',
-  'reset.goToSignIn': 'Go to sign in',
   'reset.backToSignIn': 'Back to sign in',
 
   // ── Sign-up: confirmation, consent and live subdomain checking ────────────

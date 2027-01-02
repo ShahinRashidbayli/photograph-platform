@@ -3,6 +3,7 @@ package com.photographplatform.api.inquiry.service;
 import com.photographplatform.api.audit.service.AuditService;
 import com.photographplatform.api.auth.domain.User;
 import com.photographplatform.api.auth.repository.UserRepository;
+import com.photographplatform.api.auth.service.CustomerName;
 import com.photographplatform.api.auth.service.StudioOwnerLanguage;
 import com.photographplatform.api.booking.service.BookingConversionService;
 import com.photographplatform.api.common.domain.CustomerLanguage;
@@ -93,6 +94,7 @@ public class InquiryRequestService {
     private final BookingConversionService bookingConversionService;
     private final Clock clock;
     private final StudioOwnerLanguage studioOwnerLanguage;
+    private final CustomerName customerName;
 
     public InquiryRequestService(InquiryRequestRepository inquiryRepository,
                                  UserRepository userRepository,
@@ -102,7 +104,8 @@ public class InquiryRequestService {
                                  RateLimiter rateLimiter,
                                  BookingConversionService bookingConversionService,
                                  Clock clock,
-                                 StudioOwnerLanguage studioOwnerLanguage) {
+                                 StudioOwnerLanguage studioOwnerLanguage,
+                                 CustomerName customerName) {
         this.inquiryRepository = inquiryRepository;
         this.userRepository = userRepository;
         this.tenantRepository = tenantRepository;
@@ -112,6 +115,7 @@ public class InquiryRequestService {
         this.bookingConversionService = bookingConversionService;
         this.clock = clock;
         this.studioOwnerLanguage = studioOwnerLanguage;
+        this.customerName = customerName;
     }
 
     /**
@@ -133,6 +137,7 @@ public class InquiryRequestService {
             .orElseThrow(() -> new UnauthorizedException("Authentication required"));
         Tenant tenant = tenantRepository.findById(tenantId)
             .orElseThrow(() -> new UnauthorizedException("Authentication required"));
+        customerName.giveIfNameless(customer, req.fullName());
 
         String score = calculateScore(
             req.budgetRange(), req.eventType(), req.proposedDate(), LocalDate.now(clock));

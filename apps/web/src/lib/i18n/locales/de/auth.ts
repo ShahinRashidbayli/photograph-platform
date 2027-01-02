@@ -11,16 +11,12 @@ export const auth: Record<keyof EnAuth, string> = {
   'customerLogin.visualTitle': 'Ihre Fotos,\nIhre *Momente*',
   'customerLogin.visualSubtitle':
     'Melden Sie sich an, um Ihren Termin zu verfolgen, Ihre Galerie anzusehen und Ihrem Fotografen zu schreiben.',
-  'customerLogin.photographerSignIn': 'Anmeldung für Fotografen',
   'customerLogin.title': 'Als Kunde anmelden',
   'customerLogin.subtitle':
     'Geben Sie Ihre E-Mail-Adresse ein — wir schicken Ihnen einen 6-stelligen Code. Kein Passwort nötig.',
   'customerLogin.emailLabel': 'E-Mail-Adresse',
   'customerLogin.studioLabel': 'Ihr Fotograf',
   'customerLogin.studioChange': 'Ändern',
-  'customerLogin.fullNameLabel': 'Vollständiger Name',
-  'customerLogin.optional': '(optional)',
-  'customerLogin.fullNameHelper': 'Wird nur bei der ersten Anmeldung verwendet.',
   'customerLogin.submit': 'Code senden →',
   'customerLogin.submitLoading': 'Code wird gesendet…',
   'customerLogin.footer':
@@ -53,7 +49,6 @@ export const auth: Record<keyof EnAuth, string> = {
     'Sie haben bereits mehrere Codes angefordert. Sie können in {wait} einen weiteren anfordern.',
 
   // ── Photographer login ────────────────────────────────────────────────────
-  'login.crossLink': 'Als Kunde anmelden',
   'login.visualTitle': 'Ihr *Studio*, genau wie Sie es verlassen haben.',
   'login.visualSubtitle': 'Buchungen, Kunden und Galerien — alles an einem Ort.',
   'login.title': 'Willkommen zurück',
@@ -162,13 +157,13 @@ export const auth: Record<keyof EnAuth, string> = {
   'reset.title': 'Neues Passwort festlegen',
   'reset.subtitle': 'Mindestens {min} Zeichen, mit einem Buchstaben und einer Ziffer.',
   'reset.passwordLabel': 'Neues Passwort',
-  'reset.confirmLabel': 'Neues Passwort bestätigen',
+  'reset.signsOutElsewhere':
+    'Beim Speichern werden Sie hier angemeldet und überall sonst abgemeldet.',
   'reset.submit': 'Passwort aktualisieren',
   'reset.submitLoading': 'Wird aktualisiert…',
   'reset.errorLength': 'Das Passwort muss mindestens {min} Zeichen lang sein.',
   'reset.errorComposition':
     'Das Passwort muss mindestens einen Buchstaben und eine Ziffer enthalten.',
-  'reset.errorMismatch': 'Die beiden Passwörter stimmen nicht überein.',
   'reset.errorInvalidLink':
     'Dieser Link ist nicht mehr gültig. Fordern Sie einen neuen an und versuchen Sie es erneut.',
   'reset.errorGeneric':
@@ -178,12 +173,6 @@ export const auth: Record<keyof EnAuth, string> = {
   'reset.missingTitle': 'Dem Link fehlt sein Token',
   'reset.missingBody': 'Öffnen Sie den Link direkt aus der E-Mail oder fordern Sie einen neuen an.',
   'reset.requestNew': 'Neuen Link anfordern',
-  'reset.doneVisualTitle': 'Alles erledigt.',
-  'reset.doneVisualSubtitle': 'Melden Sie sich mit Ihrem neuen Passwort an.',
-  'reset.doneTitle': 'Passwort aktualisiert',
-  'reset.doneBody':
-    'Sie wurden sicherheitshalber überall sonst abgemeldet. Melden Sie sich mit dem neuen Passwort an, um fortzufahren.',
-  'reset.goToSignIn': 'Zur Anmeldung',
   'reset.backToSignIn': 'Zurück zur Anmeldung',
 
   // ── Registrierung: Bestätigung, Einwilligung, Verfügbarkeit ───────────────

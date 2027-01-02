@@ -55,7 +55,7 @@ const STRIPE: StripeConnectStatus = {
   commissionBps: 200,
 };
 
-function billing(subscriptionStatus: string) {
+function billing(subscriptionStatus: string, overrides: Record<string, unknown> = {}) {
   return {
     plan: 'PRO',
     subscriptionStatus,
@@ -63,9 +63,11 @@ function billing(subscriptionStatus: string) {
     currentPeriodEnd: null,
     subscriptionConfigured: true,
     manageable: true,
+    liveSubscription: false,
     writable: true,
     devPlanSwitch: false,
     lockReason: null,
+    ...overrides,
   };
 }
 
@@ -185,6 +187,14 @@ describe('SubscriptionSection', () => {
     ).toBeInTheDocument();
   });
 
+  it('names the plans on their buttons, not by their codes', async () => {
+    server.use(http.get('/api/billing', () => HttpResponse.json(billing('ACTIVE'))));
+    renderWithProviders(<SubscriptionSection />, { lang: 'de' });
+
+    expect(await screen.findByRole('button', { name: 'Studio wählen' })).toBeInTheDocument();
+    expect(screen.queryByText(/STUDIO|STARTER|\bPRO\b/)).not.toBeInTheDocument();
+  });
+
   /** The landing page opens on yearly; its plan card carries that choice here. */
   async function checkoutInterval() {
     let interval: unknown = null;
@@ -198,7 +208,7 @@ describe('SubscriptionSection', () => {
     const user = setupUser();
     renderWithProviders(<SubscriptionSection />, { lang: 'en' });
     const toggle = await screen.findByRole('checkbox', { name: 'Pay yearly' });
-    await user.click(screen.getByRole('button', { name: 'Choose STUDIO' }));
+    await user.click(screen.getByRole('button', { name: 'Choose Studio' }));
     await screen.findByText('Could not open the checkout. Please try again.');
     return { checked: (toggle as HTMLInputElement).checked, interval };
   }
@@ -210,5 +220,121 @@ describe('SubscriptionSection', () => {
 
   it('stays monthly when no period is carried', async () => {
     expect(await checkoutInterval()).toEqual({ checked: false, interval: 'MONTHLY' });
+  });
+
+  /**
+   * The trial runs on the plan picked at sign-up, so that plan reads as
+   * "current". It used to be disabled as "Pro (current)": a Studio trialling
+   * Pro could buy Starter or Studio, never Pro — during the trial or after.
+   */
+  describe('with no live subscription, the trialled plan is buyable', () => {
+    async function subscribeToTrialledPlan(status: ReturnType<typeof billing>) {
+      const asked: unknown[] = [];
+      server.use(
+        http.get('/api/billing', () => HttpResponse.json(status)),
+        http.post('/api/billing/checkout', async ({ request }) => {
+          asked.push(await request.json());
+          return HttpResponse.json({}, { status: 500 });
+        })
+      );
+      const user = setupUser();
+      renderWithProviders(<SubscriptionSection />, { lang: 'en' });
+
+      const subscribe = await screen.findByRole('button', { name: 'Subscribe to Pro' });
+      expect(subscribe).toBeEnabled();
+      expect(screen.queryByRole('button', { name: 'Pro (current)' })).not.toBeInTheDocument();
+      await user.click(subscribe);
+      await screen.findByText('Could not open the checkout. Please try again.');
+      return asked;
+    }
+
+    it('during the trial', async () => {
+      const asked = await subscribeToTrialledPlan(
+        billing('TRIALING', { trialEndsAt: '2027-01-05T00:00:00Z', manageable: false })
+      );
+      expect(asked).toEqual([{ plan: 'PRO', interval: 'MONTHLY' }]);
+    });
+
+    it('after the trial lapsed', async () => {
+      const asked = await subscribeToTrialledPlan(
+        billing('TRIALING', {
+          trialEndsAt: '2026-12-01T00:00:00Z',
+          manageable: false,
+          writable: false,
+          lockReason: 'Your free trial has ended.',
+        })
+      );
+      expect(asked).toEqual([{ plan: 'PRO', interval: 'MONTHLY' }]);
+    });
+  });
+
+  describe('with a live subscription', () => {
+    const subscribed = billing('ACTIVE', {
+      liveSubscription: true,
+      currentPeriodEnd: '2027-01-20T00:00:00Z',
+    });
+
+    it('keeps the paid plan disabled as current', async () => {
+      server.use(http.get('/api/billing', () => HttpResponse.json(subscribed)));
+      renderWithProviders(<SubscriptionSection />, { lang: 'en' });
+
+      expect(await screen.findByRole('button', { name: 'Pro (current)' })).toBeDisabled();
+    });
+
+    /** Checkout would open a second subscription; the portal changes the one there is. */
+    it('changes plan through the portal, never through checkout', async () => {
+      const asked: unknown[] = [];
+      let checkouts = 0;
+      server.use(
+        http.get('/api/billing', () => HttpResponse.json(subscribed)),
+        http.post('/api/billing/checkout', () => {
+          checkouts += 1;
+          return HttpResponse.json({}, { status: 500 });
+        }),
+        http.post('/api/billing/plan-change', async ({ request }) => {
+          asked.push(await request.json());
+          return HttpResponse.json({}, { status: 500 });
+        })
+      );
+      const user = setupUser();
+      renderWithProviders(<SubscriptionSection />, { lang: 'en' });
+
+      await user.click(await screen.findByRole('button', { name: 'Switch to Studio' }));
+
+      expect(
+        await screen.findByText('Could not open the billing portal. Please try again.')
+      ).toBeInTheDocument();
+      expect(asked).toEqual([{ plan: 'STUDIO', interval: 'MONTHLY' }]);
+      expect(checkouts).toBe(0);
+    });
+  });
+
+  it('explains, in the reader’s language, a checkout refused because a subscription is live', async () => {
+    server.use(
+      http.get('/api/billing', () => HttpResponse.json(billing('TRIALING'))),
+      http.post('/api/billing/checkout', () =>
+        HttpResponse.json(
+          { code: 'SUBSCRIPTION_ALREADY_LIVE', error: 'This studio already has a subscription.' },
+          { status: 409 }
+        )
+      )
+    );
+    const user = setupUser();
+    renderWithProviders(<SubscriptionSection />, { lang: 'de' });
+
+    await user.click(await screen.findByRole('button', { name: 'Studio wählen' }));
+
+    expect(await screen.findByText(/Dieses Studio hat bereits ein Abo/)).toBeInTheDocument();
+  });
+
+  /** The prices are net and Stripe Tax adds VAT at checkout, so the page has to say so. */
+  it.each([
+    ['en', 'Prices exclude VAT.'],
+    ['de', 'Alle Preise zzgl. gesetzlicher MwSt.'],
+  ] as const)('says the prices exclude VAT (%s)', async (lang, note) => {
+    server.use(http.get('/api/billing', () => HttpResponse.json(billing('TRIALING'))));
+    renderWithProviders(<SubscriptionSection />, { lang });
+
+    expect(await screen.findByText(note)).toBeInTheDocument();
   });
 });

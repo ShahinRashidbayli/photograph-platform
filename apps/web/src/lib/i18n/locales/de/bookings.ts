@@ -56,7 +56,6 @@ export const bookings: Record<keyof EnBookings, string> = {
   'bookings.view.calendar': 'Kalender',
   'bookings.newBooking': 'Neue Buchung',
 
-  'bookings.stat.active': 'Aktive Buchungen',
   'bookings.stat.inDays_one': 'in {count} Tag',
   'bookings.stat.inDays_other': 'in {count} Tagen',
 
@@ -246,6 +245,8 @@ export const bookings: Record<keyof EnBookings, string> = {
   'requestSession.title': 'Termin anfragen',
   'requestSession.subtitle':
     'Sagen Sie Ihrem Fotografen, was Sie vorhaben — er bestätigt Details und Preis.',
+  'requestSession.name': 'Ihr Name *',
+  'requestSession.nameHelper': 'Damit Ihr Fotograf weiß, wer anfragt. Wird nur einmal gefragt.',
   'requestSession.sessionType': 'Art des Termins *',
   'requestSession.reply': 'Antwort per E-Mail an {email}',
   'requestSession.budget': 'Budgetrahmen *',
@@ -260,6 +261,7 @@ export const bookings: Record<keyof EnBookings, string> = {
   'requestSession.sentBody':
     'Sie steht unter „Ihre Anfragen“, bis Ihr Fotograf antwortet — per E-Mail, und hier, sobald das Shooting bestätigt ist.',
   'requestSession.done': 'Fertig',
+  'requestSession.errName': 'Bitte geben Sie Ihren Namen ein.',
   'requestSession.errType': 'Bitte wählen Sie eine Art des Termins.',
   'requestSession.errBudget': 'Bitte wählen Sie einen Budgetrahmen.',
   'requestSession.errDate': 'Bitte wählen Sie ein Wunschdatum.',

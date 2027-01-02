@@ -20,6 +20,7 @@ import com.photographplatform.api.auth.service.EmailVerificationService;
 import com.photographplatform.api.auth.service.PasswordResetService;
 import com.photographplatform.api.common.exception.UnauthorizedException;
 import com.photographplatform.api.common.security.ClientIp;
+import com.photographplatform.api.common.security.SecurityUtils;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -117,20 +118,29 @@ public class AuthController {
         return result.response();
     }
 
+    /** Signs out this device; the user's other devices stay signed in. */
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void logout(
+    public void logout(HttpServletRequest request, HttpServletResponse response) {
+        // Idempotent — safe to call with no session, or one already ended.
+        authService.logout(SecurityUtils.currentSessionId(), refreshCookie(request));
+        cookies.clearAuthCookies(response);
+    }
+
+    /**
+     * Signs the user out on every device, this one included — Studio users
+     * and Customers alike. Needs a session, unlike {@code /logout}: ending
+     * every session is not something an anonymous request gets to do to
+     * anyone. Not CSRF-exempt for the same reason.
+     */
+    @PostMapping("/logout-all")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logoutEverywhere(
         @AuthenticationPrincipal String userId,
+        HttpServletRequest httpRequest,
         HttpServletResponse response
     ) {
-        // Idempotent — safe to call even when no user is authenticated.
-        if (userId != null && !userId.isBlank()) {
-            try {
-                authService.logout(UUID.fromString(userId));
-            } catch (IllegalArgumentException ignored) {
-                // Malformed principal — nothing to invalidate, still clear cookies.
-            }
-        }
+        authService.logoutEverywhere(requireUserId(userId), ClientIp.from(httpRequest));
         cookies.clearAuthCookies(response);
     }
 
@@ -173,22 +183,23 @@ public class AuthController {
     }
 
     /**
-     * Step 2: consume the token and set the new password. Every failure mode
-     * (unknown / expired / already-used token) returns the same 401, so the
-     * endpoint can't be used to probe token status.
+     * Step 2: consume the token, set the new password and sign the user in.
+     * Every failure mode (unknown / expired / already-used token) returns the
+     * same 401, so the endpoint can't be used to probe token status.
      *
-     * <p>Deliberately does NOT sign the user in. After a reset they land on the
-     * login page and enter the new password — which proves the reset did what
-     * they meant it to, and keeps a single place where a session is minted.
+     * <p>Every earlier session is ended first, so the one this answers with is
+     * the only one left — an intruder the reset was meant to eject stays out.
      */
     @PostMapping("/password/reset")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void resetPassword(
+    public AuthResponse resetPassword(
         @Valid @RequestBody ResetPasswordRequest request,
-        HttpServletRequest httpRequest
+        HttpServletRequest httpRequest,
+        HttpServletResponse response
     ) {
-        passwordResetService.reset(
+        AuthResult result = passwordResetService.reset(
             request.token(), request.password(), ClientIp.from(httpRequest));
+        cookies.setAuthCookies(response, result.accessToken(), result.refreshToken());
+        return result.response();
     }
 
     @PostMapping("/resend-verification")
@@ -247,13 +258,21 @@ public class AuthController {
         if (body != null && body.refreshToken() != null && !body.refreshToken().isBlank()) {
             return body.refreshToken();
         }
-        if (request.getCookies() != null) {
-            return Arrays.stream(request.getCookies())
-                .filter(c -> AuthCookieWriter.REFRESH_TOKEN_COOKIE.equals(c.getName()))
-                .map(Cookie::getValue)
-                .findFirst()
-                .orElseThrow(() -> new UnauthorizedException("No refresh token provided"));
+        String cookie = refreshCookie(request);
+        if (cookie == null) {
+            throw new UnauthorizedException("No refresh token provided");
         }
-        throw new UnauthorizedException("No refresh token provided");
+        return cookie;
+    }
+
+    private static String refreshCookie(HttpServletRequest request) {
+        if (request.getCookies() == null) {
+            return null;
+        }
+        return Arrays.stream(request.getCookies())
+            .filter(c -> AuthCookieWriter.REFRESH_TOKEN_COOKIE.equals(c.getName()))
+            .map(Cookie::getValue)
+            .findFirst()
+            .orElse(null);
     }
 }

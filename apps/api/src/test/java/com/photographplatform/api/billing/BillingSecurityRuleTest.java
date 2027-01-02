@@ -136,6 +136,19 @@ class BillingSecurityRuleTest {
             .andExpect(status().isOk());
     }
 
+    @Test
+    void photographerCanOpenAPlanChange() throws Exception {
+        when(billingService.openPlanChange(any()))
+            .thenReturn(new CheckoutSessionResponse("https://billing.stripe.com/p/session/test"));
+
+        mvc.perform(post("/api/billing/plan-change")
+                .header("Authorization", "Bearer " + tokenFor("PHOTOGRAPHER"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plan\":\"STUDIO\",\"interval\":\"MONTHLY\"}")
+                .with(xsrf()))
+            .andExpect(status().isOk());
+    }
+
     /**
      * The client is not the party being billed, and shares the tenant — so
      * every one of these has to be refused on the role, not on the tenant.
@@ -263,7 +276,7 @@ class BillingSecurityRuleTest {
     private static BillingStatusResponse stubStatus() {
         return new BillingStatusResponse(
             "STARTER", "TRIALING", OffsetDateTime.now().plusDays(7), null,
-            true, false, true, null, false);
+            true, false, false, true, null, false);
     }
 
     /**

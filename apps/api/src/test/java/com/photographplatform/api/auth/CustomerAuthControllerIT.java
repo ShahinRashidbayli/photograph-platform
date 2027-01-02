@@ -62,7 +62,7 @@ class CustomerAuthControllerIT extends IntegrationTestBase {
         // Step 1 — request a login code
         ResponseEntity<Void> reqResp = rest.postForEntity(
             "/api/auth/customer/login-code/request",
-            new CustomerMagicLinkRequest("maria@example.com", "anna-foto", "Maria K.", null),
+            new CustomerMagicLinkRequest("maria@example.com", "anna-foto", null),
             Void.class
         );
         assertThat(reqResp.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
@@ -99,11 +99,34 @@ class CustomerAuthControllerIT extends IntegrationTestBase {
         assertThat(meResp.getBody().role()).isEqualTo("CUSTOMER");
     }
 
+    /** Customers sign out per device and everywhere just like Studio users. */
+    @Test
+    void aCustomerSignsOutOneDeviceThenEveryDevice() {
+        registerPhotographer("gina@test.com", "gina-foto");
+        ResponseEntity<AuthResponse> laptop = signInCustomer("lisa@example.com", "gina-foto");
+        ResponseEntity<AuthResponse> phone = signInCustomer("lisa@example.com", "gina-foto");
+        ResponseEntity<AuthResponse> tablet = signInCustomer("lisa@example.com", "gina-foto");
+
+        rest.exchange("/api/auth/logout", HttpMethod.POST,
+            new HttpEntity<>(bearerHeaders(extractCookie(laptop, "access_token"))), Void.class);
+        assertThat(me(laptop)).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(me(phone)).isEqualTo(HttpStatus.OK);
+
+        HttpHeaders write = bearerHeaders(extractCookie(phone, "access_token"));
+        write.add(HttpHeaders.COOKIE, "XSRF-TOKEN=test-csrf-token");
+        write.add("X-XSRF-TOKEN", "test-csrf-token");
+        ResponseEntity<Void> everywhere = rest.exchange("/api/auth/logout-all", HttpMethod.POST,
+            new HttpEntity<>(write), Void.class);
+        assertThat(everywhere.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(me(phone)).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(me(tablet)).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
     @Test
     void usedCodeCannotBeReplayed() {
         registerPhotographer("bob@test.com", "bob-foto");
         rest.postForEntity("/api/auth/customer/login-code/request",
-            new CustomerMagicLinkRequest("alice@example.com", "bob-foto", null, null), Void.class);
+            new CustomerMagicLinkRequest("alice@example.com", "bob-foto", null), Void.class);
         String code = extractLoginCode();
 
         ResponseEntity<AuthResponse> first = rest.postForEntity(
@@ -124,12 +147,12 @@ class CustomerAuthControllerIT extends IntegrationTestBase {
         registerPhotographer("carol@test.com", "carol-foto");
 
         rest.postForEntity("/api/auth/customer/login-code/request",
-            new CustomerMagicLinkRequest("dave@example.com", "carol-foto", null, null), Void.class);
+            new CustomerMagicLinkRequest("dave@example.com", "carol-foto", null), Void.class);
         String firstCode = extractLoginCode();
         reset(emailService);
 
         rest.postForEntity("/api/auth/customer/login-code/request",
-            new CustomerMagicLinkRequest("dave@example.com", "carol-foto", null, null), Void.class);
+            new CustomerMagicLinkRequest("dave@example.com", "carol-foto", null), Void.class);
         String secondCode = extractLoginCode();
 
         // Resending must not leave two live codes — that would double an
@@ -151,7 +174,7 @@ class CustomerAuthControllerIT extends IntegrationTestBase {
     void wrongCodeReturns401() {
         registerPhotographer("frank@test.com", "frank-foto");
         rest.postForEntity("/api/auth/customer/login-code/request",
-            new CustomerMagicLinkRequest("guest@example.com", "frank-foto", null, null), Void.class);
+            new CustomerMagicLinkRequest("guest@example.com", "frank-foto", null), Void.class);
         String code = extractLoginCode();
 
         ResponseEntity<String> resp = rest.postForEntity(
@@ -185,7 +208,7 @@ class CustomerAuthControllerIT extends IntegrationTestBase {
         // happy path, but no email is sent.
         ResponseEntity<Void> resp = rest.postForEntity(
             "/api/auth/customer/login-code/request",
-            new CustomerMagicLinkRequest("ghost@example.com", "no-such-photographer", null, null),
+            new CustomerMagicLinkRequest("ghost@example.com", "no-such-photographer", null),
             Void.class
         );
         assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
@@ -199,7 +222,7 @@ class CustomerAuthControllerIT extends IntegrationTestBase {
         // Photographer's own email on their own subdomain — must NOT issue a code,
         // or passwordless login becomes a way around password auth.
         rest.postForEntity("/api/auth/customer/login-code/request",
-            new CustomerMagicLinkRequest("eve@test.com", "eve-foto", null, null), Void.class);
+            new CustomerMagicLinkRequest("eve@test.com", "eve-foto", null), Void.class);
         // Only sign-in mails count: Eve's own verification mail from
         // registration is still queued, and goes out with this drain.
         deliverQueuedEmail();
@@ -216,6 +239,24 @@ class CustomerAuthControllerIT extends IntegrationTestBase {
         // Photographer registration also triggers a verification email — flush so
         // extractLoginCode() picks up only the login-code mail.
         reset(emailService);
+    }
+
+    private ResponseEntity<AuthResponse> signInCustomer(String email, String subdomain) {
+        reset(emailService);
+        rest.postForEntity("/api/auth/customer/login-code/request",
+            new CustomerMagicLinkRequest(email, subdomain, null), Void.class);
+        ResponseEntity<AuthResponse> verified = rest.postForEntity(
+            "/api/auth/customer/login-code/verify",
+            new CustomerLoginCodeVerifyRequest(email, subdomain, extractLoginCode()),
+            AuthResponse.class);
+        assertThat(verified.getStatusCode()).isEqualTo(HttpStatus.OK);
+        return verified;
+    }
+
+    private HttpStatus me(ResponseEntity<AuthResponse> session) {
+        return HttpStatus.valueOf(rest.exchange("/api/auth/me", HttpMethod.GET,
+            new HttpEntity<>(bearerHeaders(extractCookie(session, "access_token"))), String.class)
+            .getStatusCode().value());
     }
 
     private String extractLoginCode() {

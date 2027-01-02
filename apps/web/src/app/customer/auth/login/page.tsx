@@ -9,6 +9,7 @@ import { extractApiError, httpStatus } from '@/lib/helpers';
 import { isRateLimited, retryAfterSeconds } from '@/lib/rate-limit';
 import { useRetryWait, useWaitText } from '@/lib/useRetryWait';
 import {
+  CLIENT_LOGIN,
   CUSTOMER_HOME,
   PHOTOGRAPHER_LOGIN,
   SUBDOMAIN_PATTERN,
@@ -19,7 +20,7 @@ import { hardNavigate } from '@/lib/navigation';
 import { useThemeStore } from '@/store/themeStore';
 import { useTranslation } from '@/lib/i18n';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useReducer, useState } from 'react';
+import { Suspense, useEffect, useReducer, useRef, useState } from 'react';
 import { getAuthStyles } from '../../../(auth)/auth.styles';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -56,7 +57,7 @@ function deriveSubdomainFromHost(): string | null {
 // ten seconds and then being unable to ask again for an hour.
 const RESEND_COOLDOWN_SECONDS = 30;
 
-type FocusField = 'email' | 'fullName' | 'code' | null;
+type FocusField = 'email' | 'code' | null;
 
 const CODE_LENGTH = 6;
 
@@ -119,7 +120,6 @@ function CustomerLoginInner() {
   const [requestedFor, setRequestedFor] = useState<string | null>(null);
   const [changingStudio, setChangingStudio] = useState(false);
   const [rememberedStudio, setRememberedStudio] = useState(false);
-  const [fullName, setFullName] = useState('');
   const [error, setError] = useState('');
   // Two instances: the first request and a resend show their busy state apart.
   const requestCode = useRequestLoginCode();
@@ -151,6 +151,11 @@ function CustomerLoginInner() {
   const [code, setCode] = useState('');
   const verifyCode = useVerifyLoginCode();
   const verifying = verifyCode.isPending;
+  // The code last sent to the server, so the sixth digit submits it once: a
+  // paste fires onChange and the Enter that may follow fires submit, and both
+  // would otherwise ask the server to check it. Cleared when the code fails, so
+  // the same six digits may be tried again after a typo elsewhere is fixed.
+  const submittedCode = useRef<string | null>(null);
 
   // Host-derived subdomain wins over the ?subdomain hint and is authoritative,
   // so we lock the field. Done in an effect (not useState init) because the
@@ -224,7 +229,6 @@ function CustomerLoginInner() {
       {
         email: trimmedEmail,
         subdomain: studio,
-        fullName: fullName.trim() || null,
       },
       {
         onSuccess: () => {
@@ -250,19 +254,22 @@ function CustomerLoginInner() {
     );
   };
 
-  const handleVerify = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (code.length !== CODE_LENGTH) {
+  const submitCode = (value: string) => {
+    if (value.length !== CODE_LENGTH) {
       setError(t('customerLogin.errorCodeFormat'));
       return;
     }
+    // One check at a time: retyping the sixth digit while the server is still
+    // checking would otherwise send a second code before the first is answered.
+    if (verifying || submittedCode.current === value) return;
+    submittedCode.current = value;
 
     setError('');
     verifyCode.mutate(
       {
         email: email.trim().toLowerCase(),
         subdomain: requestedFor,
-        code,
+        code: value,
       },
       {
         onSuccess: (res) => {
@@ -289,9 +296,25 @@ function CustomerLoginInner() {
           // Clear so the next attempt starts from an empty box rather than the
           // client having to select and delete six wrong digits on a phone.
           setCode('');
+          submittedCode.current = null;
         },
       }
     );
+  };
+
+  const handleVerify = (e: React.FormEvent) => {
+    e.preventDefault();
+    submitCode(code);
+  };
+
+  // Typing or pasting the sixth digit is the submit: there is nothing else to
+  // fill in, and on a phone the button sits under the keyboard.
+  const handleCodeChange = (raw: string) => {
+    // Strip non-digits rather than rejecting: pasted codes often carry a stray
+    // space from the email client.
+    const next = raw.replace(/\D/g, '').slice(0, CODE_LENGTH);
+    setCode(next);
+    if (next.length === CODE_LENGTH) submitCode(next);
   };
 
   const handleResend = () => {
@@ -299,11 +322,11 @@ function CustomerLoginInner() {
     setResendError('');
     setError('');
     setCode('');
+    submittedCode.current = null;
     resendCode.mutate(
       {
         email: email.trim().toLowerCase(),
         subdomain: requestedFor,
-        fullName: fullName.trim() || null,
       },
       {
         onSuccess: () => {
@@ -345,13 +368,18 @@ function CustomerLoginInner() {
 
   return (
     <AuthSplitLayout
-      crossLink={{
-        href: withPreservedNext(PHOTOGRAPHER_LOGIN, `?${searchParams}`),
-        label: t('customerLogin.photographerSignIn'),
+      audienceSwitch={{
+        current: 'client',
+        studioHref: withPreservedNext(PHOTOGRAPHER_LOGIN, `?${searchParams}`),
+        // This page: the whole query, so the studio hint (`?subdomain=`) survives.
+        clientHref: searchParams.toString() ? `${CLIENT_LOGIN}?${searchParams}` : CLIENT_LOGIN,
       }}
       // The result rather than the gear: a client cares about their photos.
       // The photographer sign-in keeps the camera.
       visualImage="/brand/auth-client.webp"
+      // Left of centre, so the couple lands on the panel's right side and the
+      // headline on the left sits on the scrim.
+      visualPosition="6% center"
       visualTitle={t('customerLogin.visualTitle')}
       visualSubtitle={t('customerLogin.visualSubtitle')}
     >
@@ -460,27 +488,6 @@ function CustomerLoginInner() {
               />
             </div>
 
-            <div style={s.formGroup}>
-              <label style={s.label} htmlFor="cust-fullname">
-                {t('customerLogin.fullNameLabel')}{' '}
-                <span style={{ fontWeight: 400, color: colors.textSubtle }}>
-                  {t('customerLogin.optional')}
-                </span>
-              </label>
-              <input
-                id="cust-fullname"
-                type="text"
-                style={inputStyle('fullName')}
-                placeholder="Maria Klein"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                onFocus={() => setFocused('fullName')}
-                onBlur={() => setFocused(null)}
-                autoComplete="name"
-              />
-              <div style={s.helperText}>{t('customerLogin.fullNameHelper')}</div>
-            </div>
-
             <button
               type="submit"
               style={{
@@ -526,8 +533,6 @@ function CustomerLoginInner() {
               ? t('customerLogin.sentBody', { email })
               : t('customerLogin.sentBodyAny', { email })}
           </p>
-          <div style={{ ...s.alertInfo, marginTop: 20 }}>{t('customerLogin.sentHint')}</div>
-
           {error && (
             <div style={{ ...s.alertError, marginTop: 16 }} role="alert">
               {error}
@@ -548,11 +553,11 @@ function CustomerLoginInner() {
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 pattern="\d*"
-                maxLength={CODE_LENGTH}
+                // No maxLength: the browser would cut a pasted " 123 456 " at
+                // six characters, before the spaces are stripped. The handler
+                // keeps six digits.
                 value={code}
-                // Strip non-digits rather than rejecting: pasted codes often
-                // carry a stray space from the email client.
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH))}
+                onChange={(e) => handleCodeChange(e.target.value)}
                 onFocus={() => setFocused('code')}
                 onBlur={() => setFocused(null)}
                 style={{
@@ -627,6 +632,7 @@ function CustomerLoginInner() {
             onClick={() => {
               setSubmitted(false);
               setCode('');
+              submittedCode.current = null;
               setError('');
               setResendDone(false);
               setResendError('');

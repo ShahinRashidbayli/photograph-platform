@@ -7,14 +7,16 @@ import {
   useBillingStatus,
   useDevSetPlan,
   useOpenBillingPortal,
+  useOpenPlanChange,
   useRefreshStripeConnect,
   useStartCheckout,
   useStripeConnectStatus,
   useStripeOnboardingLink,
   type BillingStatus,
 } from '@/hooks/useBilling';
-import { asyncError, asyncErrorText, type AsyncError } from '@/lib/async-error';
+import { apiErrorCode, asyncError, asyncErrorText, type AsyncError } from '@/lib/async-error';
 import { useTranslation } from '@/lib/i18n';
+import { planName } from '@/lib/plans';
 import { PlanActionButton, PlanComparison } from './PlanComparison';
 import { Alert, Button, Card, Field, Input, Select, useColors } from '@/components/ui';
 import type { BillingProfile, TaxMode } from '@/types/api';
@@ -443,10 +445,10 @@ export function StripeConnectSection() {
           >
             {status.commissionBps > 0
               ? t('settings.stripe.commission', {
-                  plan: status.plan,
+                  plan: planName(status.plan),
                   percent: percent(status.commissionBps),
                 })
-              : t('settings.stripe.noCommission', { plan: status.plan })}
+              : t('settings.stripe.noCommission', { plan: planName(status.plan) })}
           </p>
         )}
 
@@ -596,6 +598,7 @@ export function SubscriptionSection() {
   const statusQuery = useBillingStatus({ pollAfterCheckout: returnedFromCheckout });
   const checkout = useStartCheckout();
   const portal = useOpenBillingPortal();
+  const planChange = useOpenPlanChange();
   const devPlan = useDevSetPlan();
   const status = statusQuery.data ?? null;
   const loading = statusQuery.isLoading;
@@ -604,7 +607,7 @@ export function SubscriptionSection() {
   // so the visitor does not meet a different choice from the one they made.
   const [yearly, setYearly] = useState(searchParams.get('period') === 'yearly');
   // Held through success: each of these ends in a page navigation.
-  const busy = [checkout, portal, devPlan].some((m) => m.isPending || m.isSuccess);
+  const busy = [checkout, portal, planChange, devPlan].some((m) => m.isPending || m.isSuccess);
   const [actionError, setActionError] = useState<AsyncError | null>(null);
   const error =
     actionError ??
@@ -628,7 +631,31 @@ export function SubscriptionSection() {
         onSuccess: (url) => {
           globalThis.location.href = url;
         },
-        onError: (err) => setActionError(asyncError(err, 'settings.subscription.checkoutError')),
+        onError: (err) =>
+          setActionError(
+            // The server's sentence is English; this one has a translation.
+            apiErrorCode(err) === 'SUBSCRIPTION_ALREADY_LIVE'
+              ? { key: 'settings.subscription.alreadySubscribed' }
+              : asyncError(err, 'settings.subscription.checkoutError')
+          ),
+      }
+    );
+  }
+
+  /**
+   * A Studio that already pays changes plan through Stripe's portal, which
+   * prorates and invoices. A second checkout would open a second subscription
+   * and charge twice.
+   */
+  function changePlan(plan: BillingStatus['plan']) {
+    setActionError(null);
+    planChange.mutate(
+      { plan, interval: yearly ? 'YEARLY' : 'MONTHLY' },
+      {
+        onSuccess: (url) => {
+          globalThis.location.href = url;
+        },
+        onError: (err) => setActionError(asyncError(err, 'settings.subscription.portalError')),
       }
     );
   }
@@ -730,12 +757,10 @@ export function SubscriptionSection() {
                       color: c.primaryText,
                       border: `1px solid ${c.primaryBorder}`,
                       fontSize: '0.8rem',
-                      fontWeight: 700,
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.06em',
+                      fontWeight: 600,
                     }}
                   >
-                    {status.plan}
+                    {planName(status.plan)}
                   </span>
                   <span style={{ fontSize: '0.88rem', fontWeight: 600, color: state.tone }}>
                     {state.label}
@@ -788,15 +813,34 @@ export function SubscriptionSection() {
               currentPlan={status.plan}
               yearly={yearly && status.subscriptionConfigured}
               actionFor={(plan) => {
+                if (status.subscriptionConfigured && status.liveSubscription) {
+                  return (
+                    <PlanActionButton
+                      plan={plan}
+                      currentPlan={status.plan}
+                      busy={busy}
+                      onSelect={changePlan}
+                      label={t('settings.subscription.switchTo', { plan: planName(plan) })}
+                      currentLabel={t('settings.subscription.currentPlan', {
+                        plan: planName(plan),
+                      })}
+                    />
+                  );
+                }
                 if (status.subscriptionConfigured) {
+                  // Nothing paid for yet (or no longer): the plan the trial
+                  // runs on is only "current" in name and must be buyable.
                   return (
                     <PlanActionButton
                       plan={plan}
                       currentPlan={status.plan}
                       busy={busy}
                       onSelect={subscribe}
-                      label={t('settings.subscription.choose', { plan })}
-                      currentLabel={t('settings.subscription.currentPlan', { plan })}
+                      label={t('settings.subscription.choose', { plan: planName(plan) })}
+                      currentLabel={t('settings.subscription.subscribeTo', {
+                        plan: planName(plan),
+                      })}
+                      currentSelectable
                     />
                   );
                 }
@@ -807,8 +851,10 @@ export function SubscriptionSection() {
                       currentPlan={status.plan}
                       busy={busy}
                       onSelect={devSetPlan}
-                      label={t('settings.subscription.switchTo', { plan })}
-                      currentLabel={t('settings.subscription.currentPlan', { plan })}
+                      label={t('settings.subscription.switchTo', { plan: planName(plan) })}
+                      currentLabel={t('settings.subscription.currentPlan', {
+                        plan: planName(plan),
+                      })}
                     />
                   );
                 }
